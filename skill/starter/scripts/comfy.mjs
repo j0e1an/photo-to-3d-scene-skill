@@ -1,0 +1,79 @@
+// Talks to a ComfyUI image server on this computer or in the local network. Used by paint.mjs and sculpt.mjs.
+// Address, the first that answers: the environment variable COMFYUI_URL, the file ~/.config/photoreal/comfyui-url, http://127.0.0.1:8188
+import { existsSync, readFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+
+export const note = homedir() + '/.config/photoreal/comfyui-url',
+  servers = () => [process.env.COMFYUI_URL, existsSync(note) ? readFileSync(note, 'utf8') : '', 'http://127.0.0.1:8188'].map((s) => (s ?? '').trim().replace(/\/$/, '')).filter(Boolean)
+const json = async (url, body) => {
+  const r = await fetch(url, { signal: AbortSignal.timeout(20000), ...(body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}) }),
+    t = await r.text()
+  if (!r.ok) throw new Error(`${r.status} ${t.slice(0, 300)}`)
+  return JSON.parse(t)
+}
+export const files = async (url, node, field) => {
+  const v = (await json(`${url}/object_info/${node}`).catch(() => ({})))[node]?.input?.required?.[field]
+  return Array.isArray(v?.[0]) ? v[0] : (v?.[1]?.options ?? [])
+}
+/** Finds a model on the server that this script knows how to use. */
+async function painter(url) {
+  const [unets, clips, vaes] = await Promise.all([files(url, 'UNETLoader', 'unet_name'), files(url, 'CLIPLoader', 'clip_name'), files(url, 'VAELoader', 'vae_name')]),
+    pick = (l, re) => l.find((f) => re.test(f)),
+    vae = pick(vaes, /qwen_image_vae/i)
+  const own = existsSync('comfy-workflow.json') && readFileSync('comfy-workflow.json', 'utf8')
+  if (own) return { name: 'comfy-workflow.json', graph: (p, w, h, seed) => JSON.parse(own.replaceAll('"%PROMPT%"', () => JSON.stringify(p)).replaceAll('"%WIDTH%"', w).replaceAll('"%HEIGHT%"', h).replaceAll('"%SEED%"', seed)) }
+  for (const [unet, clip, type, steps, cfg] of [
+    [pick(unets, /krea2.*turbo/i), pick(clips, /qwen3vl_4b/i), 'krea2', 8, 1],
+    [pick(unets, /qwen_image(?!_edit)/i), pick(clips, /qwen_2\.5_vl_7b/i), 'qwen_image', 20, 4],
+  ])
+    if (unet && clip && vae)
+      return {
+        name: unet,
+        graph: (text, width, height, seed) => ({
+          1: { class_type: 'UNETLoader', inputs: { unet_name: unet, weight_dtype: 'default' } },
+          2: { class_type: 'CLIPLoader', inputs: { clip_name: clip, type, device: 'default' } },
+          3: { class_type: 'VAELoader', inputs: { vae_name: vae } },
+          4: { class_type: 'CLIPTextEncode', inputs: { text, clip: ['2', 0] } },
+          5: { class_type: 'ConditioningZeroOut', inputs: { conditioning: ['4', 0] } },
+          6: { class_type: 'EmptySD3LatentImage', inputs: { width, height, batch_size: 1 } },
+          7: { class_type: 'KSampler', inputs: { seed, steps, cfg, sampler_name: 'euler', scheduler: 'simple', denoise: 1, model: ['1', 0], positive: ['4', 0], negative: ['5', 0], latent_image: ['6', 0] } },
+          8: { class_type: 'VAEDecode', inputs: { samples: ['7', 0], vae: ['3', 0] } },
+          9: { class_type: 'PreviewImage', inputs: { images: ['8', 0] } }, // a preview: nothing is left in the output folder of the server
+        }),
+      }
+  return null
+}
+/** { url, painter } of the first server that answers. painter is null when it has no picture model that is known here. */
+export async function findServer() {
+  for (const url of servers()) {
+    const how = await json(url + '/system_stats').then(() => painter(url), () => undefined)
+    if (how !== undefined) return { url, painter: how }
+  }
+  return null
+}
+/** Runs a workflow and returns the first file it makes. */
+export async function run(url, graph) {
+  const { prompt_id: id } = await json(url + '/prompt', { prompt: graph })
+  for (const end = Date.now() + 900000; Date.now() < end; await new Promise((r) => setTimeout(r, 1000))) {
+    const h = (await json(`${url}/history/${id}`))[id]
+    if (!h) continue
+    const f = Object.values(h.outputs ?? {}).flatMap((o) => Object.values(o)).flat().find((x) => x?.filename)
+    if (!f) throw new Error(h.status?.messages?.find((m) => m[0] === 'execution_error')?.[1]?.exception_message ?? 'the server made nothing')
+    const r = await fetch(`${url}/view?${new URLSearchParams({ filename: f.filename, subfolder: f.subfolder ?? '', type: f.type })}`, { signal: AbortSignal.timeout(60000) })
+    if (!r.ok) throw new Error(`the server did not give the file: ${r.status}`)
+    return Buffer.from(await r.arrayBuffer())
+  }
+  throw new Error('nothing after 15 minutes')
+}
+export async function picture(server, text, w, h, seed) {
+  if (!server?.painter) throw new Error('the server has no picture model that is known here')
+  return run(server.url, server.painter.graph(text, w, h, seed))
+}
+export async function upload(url, png, name) {
+  const f = new FormData()
+  f.set('image', new Blob([png], { type: 'image/png' }), name)
+  f.set('overwrite', 'true')
+  const r = await fetch(url + '/upload/image', { method: 'POST', body: f, signal: AbortSignal.timeout(30000) })
+  if (!r.ok) throw new Error('the server did not take the picture: ' + r.status)
+  return (await r.json()).name
+}

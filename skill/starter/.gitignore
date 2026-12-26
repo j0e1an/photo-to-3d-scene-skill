@@ -3,3 +3,11 @@ dist
 shots
 public/tex
 public/photo
+public/models/*/*.gltf
+public/models/*/*.bin
+public/models/*/textures
+public/models/*/*.jpg
+public/models/*/*.png
+downloads
+status
+refs

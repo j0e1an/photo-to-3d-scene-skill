@@ -1,0 +1,110 @@
+// npm run studio -- "wall clock"        One object alone in even light, from four sides, beside its picture: shots/studio/<name>.jpg
+// npm run studio -- "wall clock" "crate"   several      npm run studio -- --all   everything in src/objects.ts
+// Quick: needs no baked light and no build. The object comes from src/objects.ts, or out of the scene if it is not there.
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { createServer } from 'vite'
+import { spawnSync } from 'node:child_process'
+import { launch } from './browser.mjs'
+import { stamp } from './stamp.mjs'
+import { record, result } from './status.mjs'
+import { itemPicture, slug } from './items.mjs'
+
+const words = process.argv.slice(2),
+  types = spawnSync('npx', ['tsc', '--noEmit'], { encoding: 'utf8' })
+if (types.status) {
+  console.error('STOP: repair these first:\n' + types.stdout.split('\n').filter((l) => /error/.test(l)).slice(0, 12).join('\n'))
+  process.exit(1)
+}
+const names = words.includes('--all') ? [...readFileSync('src/objects.ts', 'utf8').matchAll(/^  '?([^':/]+)'?: \(/gm)].map((m) => m[1]) : words.filter((w) => !w.startsWith('--'))
+if (!names.length) {
+  console.error('STOP: npm run studio -- "<name of an object>"')
+  process.exit(1)
+}
+mkdirSync('shots/studio', { recursive: true })
+const server = await createServer({ logLevel: 'error', server: { host: '127.0.0.1', port: 0, hmr: false, watch: null } })
+await server.listen()
+const browser = await launch(),
+  old = result('studio')?.objects ?? {},
+  objects = { ...old }
+let failed = 0
+for (const name of names) {
+  const page = await browser.newPage({ viewport: { width: 800, height: 600 } }),
+    errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text().slice(0, 400)))
+  await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/?${new URLSearchParams({ studio: name, freeze: '', clean: '', pr: '1', backend: 'webgl' })}`)
+  await page.waitForFunction(() => window.app || document.getElementById('step')?.textContent.includes('Could not start'), null, { timeout: 180000, polling: 200 })
+  if (!(await page.evaluate(() => !!window.app))) {
+    console.log(`FAIL  ${name}: ${(await page.evaluate(() => document.getElementById('step').textContent)).slice(0, 300)} ${errors[0] ?? ''}`)
+    failed++
+    await page.close()
+    continue
+  }
+  const o = await page.evaluate(() => {
+    const { objects, THREE } = window.app,
+      o = objects[0],
+      c = o.box.getCenter(new THREE.Vector3()),
+      s = o.box.getSize(new THREE.Vector3())
+    window.app.pause()
+    document.getElementById('load')?.remove()
+    return { c: c.toArray(), s: s.toArray(), lo: o.box.min.toArray(), hi: o.box.max.toArray(), parts: o.parts, prints: o.prints, models: o.models, colours: o.colours }
+  })
+  const [w, h, d] = o.s,
+    // distance at which the whole box fits into a lens of 30 degrees
+    fit = (across, up, deep) => (Math.max(up * 1.18, (across * 1.18) / 1.333) / 2) / Math.tan((15 * Math.PI) / 180) + deep / 2,
+    from = (turn, up, dist, at = o.c) => ({ name: 'studio', fov: 30, look: at, pos: [at[0] + Math.sin(turn) * Math.cos(up) * dist, at[1] + Math.sin(up) * dist, at[2] + Math.cos(turn) * Math.cos(up) * dist] }),
+    round = Math.hypot(w, d),
+    near = [o.c[0] - w * 0.12, o.lo[1] + h * 0.6, o.hi[2]],
+    views = [
+      ['three-quarter', from(0.55, 0.3, fit(round, h + d * 0.3, round * 0.6))],
+      ['front', from(0, 0.04, fit(w, h, d))],
+      ['side', from(-1.25, 0.16, fit(round, h + d * 0.15, round * 0.6))],
+      ['close', from(0.3, 0.12, Math.max(0.22, fit(w, h, 0) * 0.36), near)],
+    ],
+    pics = []
+  for (const [, v] of views) {
+    await page.evaluate((v) => (window.app.look(v), window.app.resume()), v)
+    await page.waitForFunction(() => window.app.frames >= 5, null, { timeout: 120000, polling: 100 })
+    await page.evaluate(() => window.app.pause())
+    pics.push((await page.screenshot({ timeout: 120000 })).toString('base64'))
+  }
+  await page.close()
+  const like = itemPicture(name),
+    sheet = await browser.newPage(),
+    file = `shots/studio/${slug(name)}.jpg`
+  const jpg = await sheet.evaluate(
+    async ([pics, like, title]) => {
+      const load = async (s) => createImageBitmap(await (await fetch(s)).blob()),
+        c = Object.assign(document.createElement('canvas'), { width: like ? 2000 : 1400, height: 1086 }),
+        g = c.getContext('2d'),
+        x0 = like ? 600 : 0
+      g.fillStyle = '#222'
+      g.fillRect(0, 0, c.width, c.height)
+      if (like) {
+        const p = await load(like),
+          k = Math.min(592 / p.width, 1050 / p.height)
+        g.drawImage(p, (592 - p.width * k) / 2, 36 + (1050 - p.height * k) / 2, p.width * k, p.height * k)
+      }
+      for (const [i, s] of pics.entries()) g.drawImage(await load('data:image/png;base64,' + s), x0 + (i % 2) * 700, 36 + Math.floor(i / 2) * 525, 696, 522)
+      g.fillStyle = '#fff'
+      g.font = '18px sans-serif'
+      if (like) g.fillText('LIKE THIS', 8, 24)
+      g.fillText(title, x0 + 8, 24)
+      return c.toDataURL('image/jpeg', 0.9)
+    },
+    [pics, like && `data:image/jpeg;base64,${readFileSync(like).toString('base64')}`, `YOURS: ${name}   ${o.s.map((v) => v.toFixed(2)).join(' x ')} m   ${o.parts} parts, ${o.prints} prints`],
+  )
+  await sheet.close()
+  writeFileSync(file, Buffer.from(jpg.split(',')[1], 'base64'))
+  const float = o.lo[1] > 0.02 && existsSync('src/objects.ts') && readFileSync('src/objects.ts', 'utf8').includes(name)
+  objects[name] = { name, file, size: o.s.map((v) => +v.toFixed(2)), parts: o.parts, prints: o.prints, models: o.models, colours: o.colours, stamps: [...new Set([...(old[name]?.stamps ?? []), stamp()])] }
+  console.log(`${name}   ${o.s.map((v) => v.toFixed(2)).join(' x ')} m   ${o.parts} parts, ${o.prints} prints   ${file}`)
+  if (float) console.log(`      its lowest point is ${o.lo[1].toFixed(2)} m above 0. Build it with its foot at y = 0; the height goes into src/layout.ts`)
+  if (o.lo[1] < -0.02) console.log(`      it reaches ${(-o.lo[1]).toFixed(2)} m below its foot`)
+  for (const e of new Set(errors)) (failed++, console.log('  !   ' + e))
+}
+await browser.close()
+await server.close()
+record('studio', !failed, { objects })
+console.log(failed ? `FAILED: ${failed}` : 'NOW OPEN the picture(s). LEFT is how it should look. Name the three clearest differences: outline, how full, surface, print, small parts.')
+process.exit(failed ? 1 : 0)

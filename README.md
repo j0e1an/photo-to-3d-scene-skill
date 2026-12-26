@@ -84,9 +84,20 @@ Run `npm run build` before `check` or `capture`, and `npm run bake` after moving
 
 ## Build your own: the AI skill
 
-[`skill/`](skill/) teaches an AI coding agent to build scenes like this one. It contains a starter room that already renders, an ordered task list with a "done when" for each step, size and colour tables, recipes for objects, a debugging table and a scoring sheet for the pictures.
+[`skill/`](skill/) teaches an AI coding agent to build scenes like this one, for any kind of place. It is written for weaker models too: nobody gets a whole room right in one go, so the work is cut into small steps, and `npm run next` always says what to do now and checks the result.
 
-![The starter room that the skill begins with](skill/references/shots/starter-01-hero-day.jpg)
+1. **On paper.** Real photographs, chosen with you. Where, when, what, who and how, in words. From that a panel of pictures of the whole scene, a list of every thing in it, and one picture for each thing.
+2. **Construction plan.** Place, height and size of everything, drawn to scale and checked: what overlaps, floats, or is hit by something that moves. Doors, trains and lifts get a way, a speed and real braking.
+3. **One object at a time.** Each stands alone in a small studio beside its picture until it is right: built in code, downloaded from free collections, or made from a picture. Then into the room, one by one.
+4. **Textures, then atmosphere:** lamps, reflections, sound, and rounds of comparing with the photographs.
+
+You are asked at four points: the photographs, the panel, the plan and the first object. An existing scene can be improved without building it again.
+
+Pictures and models of single things can be generated with a [ComfyUI](https://github.com/comfyanonymous/ComfyUI) server of your own (set `COMFYUI_URL`). It is optional: without one, the commands print the prompts for any other image tool.
+
+| | |
+| --- | --- |
+| ![Construction plan of a test room: place, size and order of each thing, and the way of the things that move](docs/skill-plan.jpg) | ![One object alone in the studio, from four sides](docs/skill-studio.jpg) |
 
 Copy it to the folder where your agent looks for skills, for example:
 
@@ -95,7 +106,7 @@ mkdir -p ~/.claude/skills
 cp -r skill ~/.claude/skills/photoreal-threejs-architect
 ```
 
-Then ask for a scene, such as "build a walkable, photorealistic hotel lobby". You can also use the starter without an agent:
+Then ask for a scene, such as "build a walkable, photorealistic hotel lobby". Or, for a scene you already have: "improve the lobby in /path/to/project with the photoreal skill". You can also use the starter without an agent:
 
 ```sh
 sh skill/scripts/new-project.sh /absolute/path/to/new-project
@@ -105,6 +116,7 @@ sh skill/scripts/new-project.sh /absolute/path/to/new-project
 
 - Developed and tested with software rendering. Frame rate on real graphics cards has not been measured; `P` shows yours.
 - Touch controls and sound have not been checked on real devices.
+- The skill's current workflow is new: its tools have been tested one by one, but no AI has built a complete scene with it yet. Extended brightness (HDR) has not been seen on such a display.
 - The station is inspired by the real one and is not an exact copy.
 
 ## Credits

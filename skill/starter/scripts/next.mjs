@@ -1,0 +1,367 @@
+// npm run next   Says what to do now, and only that. It reads the files and test results, so finished steps are recognised by themselves.
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { record, result } from './status.mjs'
+import { changedTools } from './tools.mjs'
+import { itemPicture } from './items.mjs'
+
+const read = f => (existsSync(f) ? readFileSync(f, 'utf8') : ''), blanks = t => (t.match(/___/g) ?? []).length
+const say = (title, text) => { console.log(`\nSTEP ${title}\n\n${text.trim()}\n\nWhen this is done, run "npm run next" again. Do not start with a later step.`); process.exit(0) }
+const photos = existsSync('refs') ? readdirSync('refs').filter(f => /^\d+\.jpg$/.test(f)) : []
+const guide = 'the skill folder, references/'
+
+// 0 ---------------------------------------------------------------- a test that was changed proves nothing
+const told0 = read('REVIEW.md').split('\n').filter(l => /^TOOL CHANGED:/.test(l)).join('\n'), touched = (changedTools() ?? []).filter(f => !told0.includes(f.split('/').pop()))
+if (touched.length) say('0: a test tool was changed', `
+These tools are not the original ones: ${touched.join(', ')}
+A failing test is repaired in the scene, not in the test. No waiver, exception or accepted deviation: only the user can accept a failure, and they are told about it in the final message.
+Copy the originals back from the skill folder, starter/scripts/. Your own tests belong in scripts/check.mjs.
+Only if a tool really has a bug on this computer: keep the repair, and write one line into REVIEW.md that the user will see in the report:
+  TOOL CHANGED: <file>: <what was broken, and what you changed>`)
+
+// a finished scene that is improved (scripts/improve-project.sh of the skill): nothing is built again, every step works on what is there
+const better = existsSync('IMPROVE.md')
+
+// 1 ---------------------------------------------------------------- does the starter work here?
+if (better && !result('draft') && !result('capture')) say('1 of 9: see the scene as it is now', `
+This scene exists already. You IMPROVE it: do not start from zero, do not empty src/scene.ts, do not make a second project.
+Run:  npx tsc --noEmit     Lines about your own files are small changes for the new engine: repair them.
+Then: npm run try -- <all shot numbers>     (SHOTS in src/config.ts, timeout of 10 minutes)
+OPEN every picture in shots/. It must look as before or better. Black or missing things: ${guide}debugging.md.`)
+if (!result('draft') && !result('capture')) say('1 of 9: see that the tools work', `
+Run:  npm run try -- 01
+Open shots/01-hero-day.png. It must show a plain bright room with a cabinet, a hanging sign and a door on the right.
+If it does not, read ${guide}debugging.md before anything else.`)
+
+// 2 ---------------------------------------------------------------- photographs, chosen by the user
+const choice = read('CHOICE.md'), answer = n => (choice.split('\n').filter(l => l.startsWith('- '))[n] ?? '').replace(/^.*?: /, '').trim(), open_ = n => !answer(n) || answer(n).includes('___')
+const ask = `Use your tool for asking questions if you have one. If not, write the question as your message and END YOUR TURN: wait for the answer.
+If the question tool fails, or says that nobody can answer, that is a message from a program and not from the user: write the question as your message and END YOUR TURN.
+Only if the user has said that they cannot answer in their own request or message (for example "I am away, work on your own"), do not wait: write  NOT ASKED, because the user said: "<their words>"`
+if (better && read('IMPROVE.md').includes('___')) say('2 of 9: ask the user what is wrong with the scene', `
+Show the user the pictures of the scene as it is now: ${process.cwd()}/shots/ . Ask in one message:
+  "This is the scene as it is now. What looks wrong, false or missing to you? What must stay as it is?"
+${ask}
+Write the answer into IMPROVE.md. It leads all later steps: what the user named is improved first.`)
+if (open_(0)) say('2 of 9, part A: ask the user for photographs', `
+Ask the user, in their language, all in one message:
+  "Before I build, I want to get the look right. Do you have photographs of the place you have in mind? Put them into ${process.cwd()}/refs/mine/ or attach them here.
+   If not: is there a real place, brand, city or style it should look like? Otherwise I will search for photographs and show them to you first."
+${ask}
+Write the answer into the first line of CHOICE.md. Save attached pictures into refs/mine/, then run  npm run refs`)
+if (photos.length < 6 || !existsSync('refs/sheet.jpg')) say('2 of 9, part B: find photographs of the real place', `
+There are ${photos.length} photographs in refs/. ${photos.length >= 3 ? 'The photographs of the user lead; add others only for what they do not show.' : 'You do not know what the place looks like until you have looked. Memory gives a cliche.'}
+Run with 2 to 4 searches of 2 or 3 simple English words:  npm run refs -- "<place> interior" "<place> <city or brand>" "<main object>"
+OPEN refs/sheet.jpg. Delete useless pictures from refs/ (wrong place, drawings), search again until 6 or more are good.
+Then open the 3 best ones singly.
+If the search fails or you have no internet, tell the user so and ask for photographs. Do not continue without any.`)
+if (open_(1) || open_(2) || open_(3) || open_(4)) say('2 of 9, part C: let the user choose', `
+Show the user the picture ${process.cwd()}/refs/sheet.jpg (attach it or give this path), and ask in one message:
+  "Are these the look you want? Tell me the numbers that are right, the ONE that comes closest, and what you would like different."
+Add in two sentences what you understood: brightness, mood, how full, how new or worn.
+${ask}
+If they say these are wrong, delete them, search again with their words, and ask again.
+Then fill in the rest of CHOICE.md with their words, and delete the photographs they rejected. If the user was not asked, choose the numbers yourself and write "my own choice" behind them.`)
+const main = answer(3).match(/\d\d/)?.[0]
+if (!main || !photos.includes(main + '.jpg')) say('2 of 9, part C: let the user choose', 'The line "Main photograph" in CHOICE.md must name one file that exists in refs/, with two digits, like 07.')
+
+// 3 ---------------------------------------------------------------- what is in them
+const reference = read('REFERENCE.md'), cited = new Set([...reference.matchAll(/\b(\d\d)\b(?=[^\n(]*\))/g)].map(m => m[1]).filter(n => photos.includes(n + '.jpg')))
+if (blanks(reference)) say('3 of 9: write down what you see', `
+Fill in REFERENCE.md (${blanks(reference)} blanks left). Keep the photographs open while you write.
+Name the photograph numbers behind each answer. The starter room is NOT a model for your scene: the photographs are, first of all refs/${main}.jpg, and the wishes in CHOICE.md.`)
+if (cited.size < 3) say('3 of 9: write down what you see', `
+REFERENCE.md names only ${cited.size} photograph(s) from refs/. Behind every answer write the numbers where you see it, like (02, 07). Open them again if you are not sure.`)
+
+// 4 ---------------------------------------------------------------- plan
+const brief = read('BRIEF.md'), [plan, table = ''] = brief.split('## Objects')
+const rows = table.split('\n').filter(l => /^\|/.test(l) && !/^\|\s*(-|Object )/.test(l)).map(l => l.split('|').slice(1, -1).map(c => c.trim())).filter(r => r.length >= 6)
+const looked = result('find'), kinds = new Set((looked?.searches ?? []).map(s => s.split(':')[0]))
+if (!looked?.offline && ((looked?.searches.length ?? 0) < 6 || !kinds.has('model') || !kinds.has('texture'))) say('4 of 9, part A: look what can be downloaded', `
+Scanned textures and models look more real than anything built from boxes. "npm run find" searches four free collections at once (${looked?.searches.length ?? 0} of at least 6 searches done).
+Go through refs/${main}.jpg and REFERENCE.md and search for the general things you see: seats, tables, plants, lamps, clocks, bins, crates, tools, food, floor and wall materials.
+  npm run find -- model "stool" "wall clock" "potted plant" "crate"
+  npm run find -- texture "wood floor" "plaster"
+  npm run find -- sky "city night"          only if one sees outdoors
+OPEN downloads/sheet.jpg after each. Take a thing only if it looks like the one in the photograph: same kind, age and style. An antique chair in a new office is worse than a simple one you build.
+Special things (machines, shop fittings, local products, signs) are not there: build those yourself.
+  npm run add -- model <id> <id>            npm run add -- texture <id>`)
+// the camera of the main photograph: without it, "similar" means nothing
+const match = result('match'), matched = match?.ok && match.photo === main && existsSync('match.json') && JSON.stringify(JSON.parse(read('match.json')).points) === match.points
+if (!matched) say('4 of 9, part B: measure the main photograph', `
+Your room must be THIS place, not one of the same kind. So find out where the photographer stood and how large things are.
+1. npm run match -- grid     OPEN shots/match/grid.jpg: refs/${main}.jpg with a ruler in %.
+2. Choose 10 to 14 fixed points in it that you can also place in your room: where walls meet the floor or ceiling, corners of shelves, counters, door frames, lamps. Near and far, left and right, at least 3 on the floor and 2 high up. No people, no loose things.
+3. Give each its place in the photograph (x, y in %) and in your room in metres (x, height, z). The view goes towards -z. Start from things of known size: door 2.1 m, floor tile 0.3 to 0.6 m, table 0.72 m, counter 0.9 to 1.1 m, a person 1.6 to 1.7 m.
+   npm run match -- grid --zoom=30,60    shows one place larger.
+4. Write them into match.json and run  npm run match  . It finds the camera and says which points do not fit. Correct and repeat until it says PASS.
+${match && !match.ok ? 'The last run did not pass: ' + match.errors.filter(e => e[1] > 5).map(e => `${e[0]} (${e[1]}%)`).join(', ') : ''}`)
+if (blanks(plan)) say('4 of 9, part C: where, when, what, who, how', `
+Fill in the upper part of BRIEF.md (${blanks(plan)} blanks left). Write whole sentences: they become pictures in the next part, and every later decision is taken from them.`)
+const panel = result('panel')
+if (!panel?.ok) say('4 of 9, part D: see the whole scene before building it', `
+Turn your words into a panel of pictures. Write panel.json (npm run panel without the file shows its form): "style" = what is true everywhere, from BRIEF.md and the photographs; "views" = main (the photograph refs/${main}.jpg), left, back, right, and one close detail or the outside. Wherever a real photograph shows a side, use its number; only the rest is painted.
+Run:  npm run panel     OPEN refs/invented/sheet.jpg. All must look like one place. The real photographs stay the measure; an invented picture is never shown as the real place.`)
+if (open_(7)) say('4 of 9, part D: show the panel to the user', `
+Show the user ${process.cwd()}/refs/invented/sheet.jpg and say plainly which views are invented. Ask in one message:
+  "This is how I imagine the whole scene, seen from several places. What is right, what is wrong or missing? What moves in it?"
+${ask}
+Write the answer into its line in CHOICE.md. What they do not like is changed in panel.json and made again.`)
+const thin = rows.filter(r => r.slice(0, 5).some(c => !c || c.includes('___')) || r[4].split(/[,;]/).length < 8)
+if (rows.length < 12 || thin.length) say('4 of 9, part E: list every thing in the scene', `
+Go through refs/${main}.jpg and refs/invented/sheet.jpg from left to right, near to far, floor to ceiling, and fill the table in BRIEF.md: one row for each kind of thing, also the small ones and those that move. It has ${rows.length} rows (12 or more are needed).
+Small things come first, then what carries them (goods before the shelf, cups before the counter).
+${thin.length ? `These rows are not complete, or name fewer than 8 parts (separate them with commas): ${thin.map(r => r[0]).slice(0, 8).join(', ')}` : ''}
+The sizes in match.json are measured: use them. Other sizes: ${guide}realism.md. Leave the LAST column as ___ for now.`)
+const faceless = rows.filter(r => !itemPicture(r[0]))
+if (faceless.length) say('4 of 9, part F: one picture for each thing', `
+You build each thing after ONE clear picture of it. Missing: ${faceless.map(r => r[0]).join(', ')}
+Best is a piece of a real photograph:   npm run item -- "${faceless[0][0]}" --crop=${main}:left,top,right,bottom     (in %, the ruler is in shots/match/grid.jpg)
+What no photograph shows clearly:       npm run item -- "${faceless[0][0]}"      paints it from its row in BRIEF.md. All that are left:  npm run item -- --all
+OPEN each one: is it the right kind, age and shape?`)
+// pictures for everything printed
+let art = []
+try { art = JSON.parse(read('art.json') || '[]') } catch { say('4 of 9, part G: pictures for everything that is printed', 'art.json is not valid JSON. Repair it, then run  npm run paint') }
+const counted = +(plan.split('\n').find(l => l.startsWith('- Printed and packed things'))?.replace(/^.*?: /, '').match(/\d+/)?.[0] ?? 0), need = Math.min(40, Math.max(6, Math.round(counted * 0.6))), painted = result('paint')
+if (art.length < need || !painted || (!painted.ok && !painted.prompts)) say('4 of 9, part G: pictures for everything that is printed', `
+Real places are full of designed things: packets, labels, magazines, posters, menus, notices, screens. One flat colour with one word on it looks like a toy.
+Write art.json, one line for each DIFFERENT thing you see in the photographs. You counted ${counted}; ${need} or more lines are needed, there are ${art.length}. A shop, library, bar or pharmacy needs 30 to 40.
+  { "id": "chips_salt", "form": "bag", "text": "<name in the language of the place>", "look": "<what is on it, which colours>" }
+Forms: bag, cup, can, bottle, carton, wrap, tray, book, poster, banner, picture. Use the forms you SEE most in the photograph, in the same proportions: many soft bags there means many bags here.
+Invented names, no real brands. Then run (long timeout, about 15 s a picture):  npm run paint
+OPEN art/sheet.jpg.
+Irregular solid things you see and could not download (fried food, pastry, figures, soft toys): lines with  "form": "solid", "look": "one ...", "height": 0.05   and then  npm run sculpt  (see "Models made from a picture" in ${guide}engine-guide.md).
+If no image server answers, the command tells you three other ways.
+Important signs with exact wording: draw the text yourself in src/prints.ts, painted letters are often wrong.`)
+
+// 5 ---------------------------------------------------------------- empty building with light
+const scene = readdirSync('src').filter(f => f.endsWith('.ts')).map(f => read('src/' + f)).join('\n'), review = read('REVIEW.md'), walk = result('walkaround')
+const holes = 'Run "npm run walkaround". Lines about holes must be ok now. Lines about parts, prints and colours will fail until step 8; ignore them for now.'
+const layout = read('src/layout.ts'), places = [...layout.matchAll(/^\s*\{ *name: *(['"`])(.+?)\1.*$/gm)].map(m => ({ name: m[2], ready: /ready: *true/.test(m[0]) }))
+const inScene = n => new RegExp(`b\\.object\\((['"\`])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\1`).test(scene), homeless = rows.filter(r => !places.some(p => p.name === r[0]) && !(better && inScene(r[0])))
+if (homeless.length) say('5 of 9, part A: the construction plan', `
+Decide where every thing stands BEFORE building any of it. Write one line for each in src/layout.ts: place (x, z), height of its foot (y), turn (ry), size, ready: false.
+Missing: ${homeless.map(r => r[0]).join(', ')}
+The measured points in match.json say where the large things are. A thing that repeats gets one line for each place, all with the same name.
+First correct ROOM, GRID and ENV in src/config.ts, because the plan uses them. Then run  npm run plan  and OPEN shots/plan.jpg.`)
+if (!result('plan')?.ok) say('5 of 9, part A: the construction plan', `
+Run:  npm run plan     ${result('plan') ? 'The last run found: ' + result('plan').bad.slice(0, 6).join('; ') : ''}
+It finds things that overlap, float or cannot be carried. Correct src/layout.ts until it passes, and OPEN shots/plan.jpg: same sides and distances as in refs/${main}.jpg, fronts (red points) turned to the people?`)
+const motion = plan.split('\n').find(l => l.startsWith('- What moves'))?.replace(/^.*?: /, '') ?? '', still = /^\W*(nothing|none|no)\b/i.test(motion)
+if (!still && !/^\s*\{ *name:/m.test(read('src/moves.ts'))) say('5 of 9, part B: how things move', `
+You wrote: ${motion.slice(0, 300)}
+Decide for each moving thing how it works physically, and write one line in src/moves.ts: which way, how fast, how quickly it speeds up and brakes, where and how long it stops, what starts it.
+Real values: automatic door 0.5 m/s, lift 1.6, tram 11, train entering a station 14 (it brakes with 1 m/s2), ceiling fan 120 rpm. Its place in src/layout.ts is where it rests. A door with two leaves is two things, each with its own line.
+Run:  npm run plan     It draws the way and fails if something stands in it. Nothing moves at all: write "nothing" behind "What moves" in BRIEF.md.`)
+if (/SAMPLE (START|END)/.test(read('src/scene.ts'))) say('5 of 9, part C: the empty building with grey blocks', `
+Read ${guide}engine-guide.md. Then:
+a) src/config.ts: sizes, GRID, ENV, REFLECTORS, KEY.cut, VIEWS (with ref: '07' = the photograph to compare with) and SHOTS.
+   The first view must stay  { name: '...', ...MATCH }  : that is the measured camera of refs/${main}.jpg. Make GRID, ENV and the walkable floor large enough for it.
+b) src/scene.ts: remove everything between SAMPLE START and SAMPLE END, and both lines, but keep K.placeAll(b, solid). Build ONLY floor, walls, ceiling, openings and what lies behind them, in plain colours, and simple rows of lamps. In buildMoving() leave  return movers()  .
+   K.placeAll puts a grey block at every place of your plan by itself. Textures come in step 7, the final light in step 8.
+   What you wrote under "Special light and matter" is switched on now, because it decides the light: ${guide}light-and-water.md.
+c) npm run try -- 01     and open the picture.
+d) npm run match -- scene     Something must stand at every measured point. Correct src/layout.ts until it passes.
+e) ${holes}`)
+// an improved scene: what the plan names is now a grey block; its old builder must go, or people bump into things that are not there
+const old = better ? (result('blockout')?.old ?? places.map(p => p.name).filter((n, i, a) => a.indexOf(n) === i && inScene(n))) : []
+if (old.length) say('5 of 9, part C: clear the old things out', `
+What stands in src/layout.ts is no longer drawn from the old code: a grey block marks its place, and it comes back when the new object is ready. That is right, do not repair the picture.
+Take the old calls out of buildStatic() and buildMoving() (also the solid.push that belongs to them, and small loose things that stood on them): ${old.join(', ')}
+Keep the old functions in their files only if you want to improve them; then call them from src/objects.ts. Leave floor, walls, ceiling, openings, lamps with b.light, and  K.placeAll(b, solid)  at the end of buildStatic().
+Run:  npx tsc --noEmit     npm run try -- 01     npm run match -- scene     (it says what is still built twice)
+OPEN shots/01-*.png: an empty building with grey blocks, lit by its lamps.`)
+if (better && !/\.\.\.MATCH/.test(read('src/config.ts'))) say('5 of 9: take the measured camera', `
+In src/config.ts the first entry of VIEWS becomes  { name: '...', ...MATCH }  : the measured camera of refs/${main}.jpg. If it lies outside GRID or the walkable floor, make those larger.
+Then npm run try -- 01  and open the picture beside the photograph.`)
+if (!/\.\.\.MATCH/.test(read('src/config.ts'))) say('5 of 9: the first view has lost its camera', `In src/config.ts the first entry of VIEWS must be  { name: '...', ...MATCH }  . It is the measured camera of refs/${main}.jpg; look at other things with other views.`)
+if (!result('blockout')?.ok) say('5 of 9: put the large things where they stand in the photograph', `
+Run:  npm run match -- scene     (after npm run try -- 01)
+${result('blockout') ? 'Not there yet: ' + result('blockout').bad.join(', ') : ''}
+${better ? 'Move and resize the things that are there until it passes, and take away what the photograph does not have. A large thing that is missing altogether gets a line in src/layout.ts.' : 'Correct places and sizes in src/layout.ts until it passes.'} Then open shots/01-*.png beside refs/${main}.jpg.`)
+if (!walk || (walk.share > 0.002 && !review.includes('## Surfaces'))) say('5 of 9: close the holes', holes)
+// the picture that is compared with the main photograph
+const hero = () => Object.entries(result('compare')?.notes ?? {}).find(([k, v]) => v.ref === main && !k.includes('night')), dark = (hero()?.[1].say ?? []).filter(s => /DARK|MUCH BLACK/.test(s))
+if (!result('compare') || blanks(review.split('## Round')[0])) say(better ? '5 of 9: compare the scene as it is with the photograph' : '5 of 9: compare the empty building with the real one', better ? `
+Run:  npm run try -- <all shot numbers>   and then   npm run compare
+OPEN the pictures in shots/compare/. Real is LEFT, yours is RIGHT. Correct brightness, ceiling, lamps, wall and floor colour now: every object is judged in this light.
+Then write the ten clearest differences into REVIEW.md, the largest first. Look at the THINGS: which are plain boxes, bare print or the wrong shape beside the real ones?` : `
+Run:  npm run try -- <all shot numbers>   and then   npm run compare
+OPEN the pictures in shots/compare/. Real is LEFT, yours is RIGHT. Compare ceiling, lamps, brightness, wall and floor colour. TOO EMPTY is normal now; TOO DARK is not.
+The edges of the blocks must lie where the edges of the real things lie. Correct building, blocks and lamps until they agree. Then answer the question under "Empty room" in REVIEW.md.`)
+if (dark.length && !review.includes('## Round')) say('5 of 9: the light is not the light of the photograph', `
+${hero()[0]}: ${dark.join('\n')}
+More rows of lamps, stronger b.light, paler walls and ceiling: do it now, every object is judged in this light. Then npm run try -- 01 and npm run compare.`)
+if (open_(5)) say('5 of 9: show the layout to the user', `
+Show the user ${process.cwd()}/shots/plan.jpg and ${process.cwd()}/shots/compare/${hero()?.[0] ?? '01-hero-day'}.jpg, and how to walk around in it (npm run lan, then the address with port 5191). Ask in one message:
+  "${better ? 'This is the layout beside your photograph, before I improve the single things.' : 'This is the construction plan, and the layout in grey blocks beside your photograph.'} Is the size, the arrangement and the light right? What looks wrong?"
+${ask}
+Write the answer into its line in CHOICE.md, and repair what they named before you go on.`)
+
+// 6 ---------------------------------------------------------------- one object at a time
+const made = result('studio')?.objects ?? {}, has = n => Object.keys(made).find(k => k.toLowerCase() === n.toLowerCase())
+const written = rows.filter(r => has(r[0]) && r[5] && !r[5].includes('___')), known = result('judged')?.names
+if (known) {
+  const fresh = written.filter(r => !known.includes(r[0]))
+  if (fresh.length > 1) say('6 of 9: judged too many at once', `
+You wrote ${fresh.length} judgements in one go: ${fresh.map(r => r[0]).join(', ')}. That is guessing, not looking.
+Put ___ back into the last column of all of them except "${fresh[0][0]}".`)
+}
+const hollow = written.find(r => r[5].length < 60 || /no change|looks good|looks correct|none needed/i.test(r[5]) || (made[has(r[0])].stamps?.length ?? 2) < 2)
+if (hollow) say(`6 of 9: judge again: ${hollow[0]}`, `
+${(made[has(hollow[0])].stamps?.length ?? 2) < 2 ? 'This object was photographed only once, so nothing was repaired after looking.' : 'The judgement does not say what differs from the photograph.'} A first version is never like the photograph.
+OPEN ${made[has(hollow[0])].file} (left: how it should look). Compare outline, colours, how full it is, print, small parts. Repair the three clearest differences,
+run  npm run studio -- "${hollow[0]}"  , look again, and write in its row what differed and what you repaired.
+Bolts and boxes added only to raise the number of parts do not count: add what the photograph shows.`)
+record('judged', true, { names: written.map(r => r[0]) })
+if (written.length && open_(6)) say('6 of 9: show the first finished object to the user', `
+Show the user ${process.cwd()}/${made[has(written[0][0])].file} (left: the real one or the picture you build after). Ask in one message:
+  "This is the first finished object. Everything else will be built like this. Does it look like the real one? What is wrong or missing?"
+${ask}
+Write the answer into its line in CHOICE.md, and repair what they named before you go on.`)
+const index = rows.findIndex(r => r[5].includes('___') || !r[5] || !has(r[0]))
+if (index >= 0) {
+  const r = rows[index], name = r[0], done = has(name)
+  const how = `   - goods, packets, bottles, books -> K.goods / K.stock with the pictures of npm run paint ("Goods" in ${guide}engine-guide.md)
+   - general things (chairs, plants, crates, clocks, food) -> npm run find -- model "..." , npm run add , K.model
+   - irregular solid things (fried food, pastry, figures) -> npm run sculpt makes a model from a picture
+   - machines, fittings, furniture with straight edges, signs -> built from parts in code; read "How to build an object" in ${guide}realism.md the first time`
+  if (!done) say(`6 of 9: ${better && inScene(name) ? 'improve' : 'make'} ONE object (${index + 1} of ${rows.length}): ${name}`, `
+Forget the room. Only this thing counts now.
+1. OPEN ${itemPicture(name)}. Size ${r[1]} m. Parts: ${r[4]}
+2. Choose how to make it:
+${how}
+3. ${better && inScene(name) ? `It exists: grep -rn "b.object('${name}'" src . Improve its function there, or make it new in src/objects.ts under the same name; then take the old call out of the scene and give it a line in src/layout.ts. Keep what is right.` : `Write it in src/objects.ts (large ones in a file of their own, src/<name>.ts):  '${name}': (b) => { ... }   at the origin, foot at y = 0, front to +z.`}
+   An object may use smaller ones that are finished: call their functions inside b.at(x, y, z, ry, () => ...).
+4. npm run studio -- "${name}"     (half a minute, no room and no light needed)
+   OPEN the picture it names: left the model, right yours.`)
+  say(`6 of 9: judge this object (${index + 1} of ${rows.length}): ${name}`, `
+OPEN ${made[has(name)].file}. Left is how it should look, right is yours.${better ? ' What the user named in IMPROVE.md comes first.' : ''}
+Name the three clearest differences: outline and proportions, how full, surface, print, small parts. Repair them, run  npm run studio -- "${name}"  and look again. Go on until it could be taken for the real thing.
+If it does not get better after three tries, choose another way to make it:
+${how}
+Then replace ___ in the last column of its row in BRIEF.md with what differed and what you repaired. "Looks good" is not an answer.`)
+}
+// placing: one at a time
+const waiting = [...new Set(places.filter(p => !p.ready).map(p => p.name))], placed = [...new Set(places.filter(p => p.ready).map(p => p.name))], before = result('placed')?.names, drafted = result('draft')
+if (before) {
+  const fresh = placed.filter(n => !before.includes(n))
+  if (fresh.length > 1) say('6 of 9: placed too many at once', `You set ${fresh.join(', ')} to ready together. If something is wrong, you cannot see which one it was. Set all but "${fresh[0]}" back to ready: false.`)
+  if (fresh.length && !drafted?.fresh) say(`6 of 9: look at ${fresh[0]} in the room`, `Run:  npm run try -- 01     OPEN the picture. Right place, right size beside its neighbours, right way round, standing on what carries it? Correct src/layout.ts.`)
+}
+record('placed', true, { names: placed })
+if (waiting.length) {
+  const order = result('plan')?.order ?? [], next = order.find(n => waiting.includes(n)) ?? waiting[0]
+  say(`6 of 9: put the finished objects into the scene, one by one: ${next} (${waiting.length} left)`, `
+In src/layout.ts set  ready: true  for "${next}" only (all lines with this name). Correct its size there to the real one that the studio printed.
+Run:  npm run plan     then     npm run try -- 01     and OPEN the picture.
+Does it stand where the photograph has it, at the right size beside its neighbours, the right way round? Correct its line, not the object.
+The order comes from the plan: what stands on the floor, then what stands on it, then walls, then ceiling.`)
+}
+
+// 7 ---------------------------------------------------------------- surfaces, then behaviour
+const grey = readdirSync('src').filter(f => f.endsWith('.ts') && f !== 'build.ts').flatMap(f => read('src/' + f).split('\n')).filter(l => /K\.grey\(/.test(l.replace(/\/\/.*/, ''))).length
+if (grey) say('6 of 9: grey blocks are left', `${grey} line(s) in src/ still use K.grey. Each stands for a real thing: build that thing (add a row in BRIEF.md) and remove the block.`)
+const skin = review.split('## Surfaces')[1]?.split(/^## /m)[0] ?? '', bare = ['floor', 'walls', 'ceiling', 'largest object'].filter(s => !skin.split('\n').some(l => l.toLowerCase().startsWith('- ' + s + ':') && l.length > 50 && !l.includes('___')))
+if (bare.length) say('7 of 9, part A: textures everywhere', `
+All things are in their places. Now nothing may stay a flat colour that is not one in the photograph.
+Go through floor, walls, ceiling, skirting, door frames, the largest object, wood, metal, fabric:
+  npm run find -- texture "..."   and   npm run add -- texture <id>   ->  K.scan('<id>', { tint, scale }), with { floor: true } for floors
+  nothing suitable: npm run surface makes one; exact joints with K.scan(..., { joint })     dirt and wear where the photographs have them: K.wear
+Run  npm run try -- 01  after each one and OPEN it: right size of the pattern, right colour, no visible repeats?
+Then write in REVIEW.md, under the heading "## Surfaces", one line each:  - floor: <material used> | <what differed from the photograph, what you changed>
+Missing: ${bare.join(', ')}`)
+const check = result('check')
+if (!check || !check.ok || !check.fresh) say('7 of 9, part B: movement', `
+Walk through src/moves.ts: does each thing start, speed up, brake and stop as a real one does? Can one walk through the open door, and not through the closed one?
+Write one test in scripts/check.mjs for every wall type, door and moving thing, and one for each feature the user named that does something (see "Tests" in ${guide}engine-guide.md).
+Run:  npm run build     then     npm run check
+${check && !check.ok ? 'The last run FAILED. Do not change a test only to make it pass: first find out who is right, the test or the scene.' : ''}`)
+
+// 8 ---------------------------------------------------------------- atmosphere, then rounds of comparing whole views
+const air = review.split('## Atmosphere')[1]?.split(/^## /m)[0] ?? '', flat = ['lamps', 'brightness', 'reflections', 'second mood', 'sound'].filter(s => !air.split('\n').some(l => l.toLowerCase().startsWith('- ' + s + ':') && l.length > 45 && !l.includes('___')))
+if (flat.length) say('8 of 9, part A: atmosphere', `
+Until now the light was only good enough to work in. Now make it the light of refs/${main}.jpg.
+- lamps: number, rows, colour and strength as in the photograph; light in cases, signs and screens; shadows under things (LIGHT.fine where many small things stand)
+- brightness: how bright are the ceiling, the floor and the darkest corner beside those in the photograph?
+- reflections: which surfaces mirror the lamps (REFLECTORS, roughness, glass, water)?
+- second mood: what stays on, what goes off? A shop that is open at night is as bright as by day
+- sound: what does one hear here (src/engine/audio.ts, ECHO)?
+Change ONE thing at a time, npm run try -- 01, npm run compare, OPEN it. See ${guide}light-and-water.md.
+Then write in REVIEW.md, under the heading "## Atmosphere", one line each:  - lamps: <what differed, what you changed>
+Missing: ${flat.join(', ')}`)
+const lazy = /no change|no geometry change|left for|check (it )?later|intended|acceptable|good enough|none needed|already (added|fixed|done|repaired)|fixed: *(-|n\/a)?\s*$/i
+const repairs = t => t.split('\n').filter(l => /^\s*[-*\d]/.test(l) && /(fixed|repaired):/i.test(l) && !lazy.test(l) && !l.includes('___') && l.length > 70)
+// the same repair told twice counts once: compare the words after "fixed:" of each line with those of all earlier rounds
+const words = l => new Set((l.split(/(?:fixed|repaired):/i)[1] ?? '').toLowerCase().match(/[\p{L}\d]{4,}/gu) ?? []), same = (a, b) => { const x = words(a), y = words(b), n = [...x].filter(w => y.has(w)).length; return n >= 5 && n / Math.min(x.size, y.size) > 0.45 }
+const rounds = review.split(/^## Round/m).slice(1), told = rounds.map((t, i) => repairs(t).filter(l => rounds.slice(0, i).some(e => repairs(e).some(o => same(l, o)))))
+const twice = told.findIndex(t => t.length)
+if (twice >= 0) say('8 of 9: repairs written twice', `
+Round ${twice + 1} in REVIEW.md repeats repairs of an earlier round:
+${told[twice].slice(0, 5).map(l => '  ' + l.trim().slice(0, 150)).join('\n')}
+Look at shots/compare/ again and replace these lines by differences that are still there, and repair those.`)
+const full = rounds.filter(t => repairs(t).length >= 5).length, log = result('rounds'), seen = log?.seen ?? []
+if (rounds.length > full) say('8 of 9: this round is not complete', `
+Round ${rounds.findIndex(t => repairs(t).length < 5) + 1} in REVIEW.md has ${repairs(rounds.find(t => repairs(t).length < 5)).length} real repairs; 5 are needed. A line counts when it says what differs from the photograph AND what you changed:
+  - <shot>: <difference> -> fixed: <what you did>
+Lines such as "no change needed", "left for later", "intended" do not count. If the measurements are fine, look with your eyes: run  npm run compare  and answer its questions a) to f).`)
+if (full > seen.length + 1) say('8 of 9: too many rounds at once', `
+You wrote ${full - seen.length} rounds in one go. A round is: look, repair, photograph again, look again. Remove all but the first new one and run "npm run next" again.`)
+if (full > seen.length) {
+  const cmp = result('compare')
+  if (!cmp?.fresh) say('8 of 9: look at your repairs', `
+You wrote round ${full}, but there is no comparison of the repaired scene yet.
+Run:  npm run try -- <all shot numbers>   then   npm run compare   and OPEN the pictures: did the repairs work?`)
+  if (seen.includes(cmp.stamp)) say('8 of 9: nothing was changed', `Round ${full} names repairs, but src/ is the same as before. Make the repairs first.`)
+  seen.push(cmp.stamp); record('rounds', true, { seen })
+}
+// far emptier than the photograph after three rounds: up to two more
+const far = Object.entries(result('compare')?.notes ?? {}).filter(([, v]) => v.mine && v.mine.busy < v.real.busy * 0.7).map(([k]) => k)
+if (full < 3 || !walk.ok || (far.length && full < 5 && !result('capture')?.fresh)) say(`8 of 9: compare whole views, round ${Math.min(full, 3) + 1}${full < 3 ? ' of at least 3' : ''}`, `
+1. npm run try -- <all shot numbers>    npm run compare    npm run walkaround     (one after the other, with a timeout of 10 minutes)
+2. OPEN every picture in shots/compare/ and answer the questions a) to f) that compare prints.
+3. Repair the 5 worst differences. The largest surfaces and the things nearest to the camera first. Not only what the scripts mention.
+4. In REVIEW.md add "## Round ${full + 1}" with 5 or more lines, worst first:  - <shot>: <difference from the photograph> -> fixed: <what you did>
+5. npm run try and npm run compare again, look whether it worked, then npm run next.
+Never solve a problem by turning a camera away from it.${full >= 3 ? '\nThree rounds are written, but walkaround still fails: fill the places it names.' : ''}${full >= 3 && far.length ? `\nThree rounds are written, but these are still much emptier than their photographs: ${far.join(', ')}. Build the missing THINGS that compare points to.` : ''}`)
+
+// the pictures nobody planned: a visitor turns round, looks at the feet, steps up to the wall
+const around = result('around'), turned = around ? around.shots.filter(s => s !== 'main') : [], part = review.split('## Around')[1]?.split(/^## /m)[0] ?? '', unsaid = turned.filter(s => !part.split('\n').some(l => l.trim().toLowerCase().startsWith('- ' + s + ':') && l.length > 60 && !lazy.test(l) && !l.includes('___')))
+if (!around || unsaid.length) say('8 of 9: turn round', `
+The main view is what you worked on. Now look where you did not:  npm run around     (timeout of 10 minutes)
+OPEN shots/around/sheet.jpg and then every picture in shots/around/ singly. Each must be as convincing as "main": as full, as detailed, as well lit.
+Look for bare walls, empty floor, blurred or stretched surfaces up close, things that float or end in the air, a back side nobody built.
+Repair the worst, run npm run try -- 01 and npm run around again. Then write in REVIEW.md, under the heading "## Around", one line for each picture:
+  - back: <what was worse than in the main view> -> fixed: <what you did>
+${unsaid.length ? 'Still missing or too vague: ' + unsaid.join(', ') : ''}`)
+record('turned', true, { stamps: [...new Set([...(result('turned')?.stamps ?? []), around.stamp])] })
+if (result('turned').stamps.length < 2) say('8 of 9: turn round once more', 'You wrote what you repaired, but there is no second set of pictures. Run:  npm run around   , OPEN shots/around/sheet.jpg and see whether it worked.')
+
+// the main view decides: no end while the measurements say that it is clearly another picture
+const [shot, h] = hero() ?? [], left = (h?.say ?? []).filter(s => /TOO/.test(s))
+if (!shot) say('8 of 9: the main view is missing', `No day photograph of the first view is compared with refs/${main}.jpg. SHOTS in src/config.ts needs one, then npm run try and npm run compare.`)
+if (left.length && !/^MAIN VIEW:/m.test(review)) {
+  if (full < 7) say(`8 of 9: the main view does not look like the photograph yet, round ${full + 1}`, `
+shots/compare/${shot}.jpg:
+  ${left.join('\n  ')}
+Do another round for this view only: name the 5 largest differences, repair them, npm run try -- ${shot.slice(0, 2)}, npm run compare, and write "## Round ${full + 1}" in REVIEW.md with 5 lines as before.
+Fine lines and dots on things that are already there do not help. Missing THINGS, wrong shapes, pale pictures and weak light do.`)
+  say('8 of 9: ask the user about the main view', `
+After ${full} rounds these differences are left in shots/compare/${shot}.jpg:
+  ${left.join('\n  ')}
+Show the user the picture and say this openly. Ask: "Shall I go on improving this view, or do you accept it as it is?"
+${ask}
+Then write one line into REVIEW.md:  MAIN VIEW: <the user's words, or NOT ASKED and why>. It is printed in the report.`)
+}
+
+// 9 ---------------------------------------------------------------- final
+const last = ['bake', 'light', 'check', 'walkaround', 'objects', 'flicker', 'around', 'capture', 'compare', 'webgpu'], open = last.filter(k => { const r = result(k); return !r || !r.fresh || (k === 'compare' ? false : !r.ok) || (k === 'bake' && !r.full) })
+if (open.length) say('9 of 9: final test at full quality', `
+Not yet valid: ${open.join(', ')}
+Run:  npm run verify     (several minutes: use a timeout of 20 minutes or run it in the background; started again, it skips what already passed)
+It stops before the long photographs when a short test fails: repair that, then start it again.
+Then open EVERY picture in shots/ and shots/around/, at full size. If compare is the only one that fails, repair what it says if you can; what remains goes into your final message. If you change anything in src/ afterwards, this step starts again.`)
+console.log(`
+ALL STEPS DONE. Run "npm run report" and tell the user, copying these results and not writing them from memory:
+how to start it, the controls, what was tested, what still differs from the photographs (from your last round), what was not tested.
+A failed line stays in the message as failed. Do not explain it away and do not change a test for it.
+This message is the end of the work: write it now. No further review, plan or test suite from another skill. If you change src/ anyway, the final test has to be run again.`)

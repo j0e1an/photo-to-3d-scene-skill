@@ -1,0 +1,206 @@
+// Downloaded assets: loads what `npm run add` saved, before the scene is built. Models go through the Builder like
+// everything else, so they get baked light, throw baked shadows and appear in the tests.
+import * as THREE from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { ART, MODELS, SKIES, TEXTURES } from '../assets'
+import { type Builder, S, type Surf, print } from './kit'
+
+const base = import.meta.env.BASE_URL
+interface Piece {
+  part: string
+  geo: THREE.BufferGeometry
+  surf: Surf
+}
+const models = new Map<string, Piece[]>(),
+  skies = new Map<string, HTMLCanvasElement>(),
+  arts = new Map<string, HTMLCanvasElement>(),
+  means = new Map<string, number[]>()
+const image = async (src: string) => createImageBitmap(await (await fetch(src)).blob())
+function paper(w: number, h: number) {
+  const c = document.createElement('canvas')
+  c.width = w
+  c.height = h
+  return [c, c.getContext('2d', { willReadFrequently: true })!] as const
+}
+const lin = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+function mean(pic: CanvasImageSource) {
+  const [, g] = paper(16, 16)
+  g.drawImage(pic, 0, 0, 16, 16)
+  const d = g.getImageData(0, 0, 16, 16).data,
+    o = [0, 0, 0]
+  for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) o[k] += d[i + k] / 255 / 256
+  return o
+}
+/** Linear mean colour of a downloaded texture, for the baker. */
+export const textureMean = (id: string) => means.get(id) ?? [0.5, 0.5, 0.5]
+
+async function loadModel(id: string) {
+  const info = MODELS[id],
+    gltf = await new GLTFLoader().loadAsync(base + info.file),
+    out: Piece[] = [],
+    canvases = new Map<string, HTMLCanvasElement>()
+  gltf.scene.updateMatrixWorld(true)
+  const whole = new THREE.Box3().setFromObject(gltf.scene).getSize(new THREE.Vector3())
+  const todo: THREE.Mesh[] = []
+  gltf.scene.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh) todo.push(o as THREE.Mesh)
+  })
+  for (const mesh of todo) {
+    let top: THREE.Object3D = mesh
+    while (top.parent && top.parent !== gltf.scene) top = top.parent
+    const m = mesh.material as THREE.MeshPhysicalMaterial,
+      geo = new THREE.BufferGeometry()
+    // plain floats: files may store packed integers, which the builder would read wrongly
+    for (const k of ['position', 'normal', 'uv']) {
+      const a = mesh.geometry.attributes[k]
+      if (!a) continue
+      const n = a.itemSize,
+        f = new Float32Array(a.count * n)
+      for (let i = 0; i < a.count; i++) for (let j = 0; j < n; j++) f[i * n + j] = a.getComponent(i, j)
+      geo.setAttribute(k, new THREE.BufferAttribute(f, n))
+    }
+    geo.setIndex(mesh.geometry.index ? Array.from(mesh.geometry.index.array) : null)
+    if (!geo.attributes.normal) geo.computeVertexNormals()
+    geo.applyMatrix4(mesh.matrixWorld)
+    let rough = m.roughness ?? 0.6,
+      metal = m.metalness ?? 0
+    const orm = m.roughnessMap?.image as CanvasImageSource | undefined
+    if (orm) {
+      const [, r, k] = mean(orm)
+      rough *= r
+      metal *= k
+    }
+    rough = Math.min(1, Math.max(0.1, Math.round(rough * 10) / 10)) // few steps, so that parts can be drawn together
+    metal = metal > 0.5 ? 0.9 : 0
+    const colour = m.color.getHex()
+    let surf: Surf
+    if (m.transmission > 0 || (m.transparent && !m.map)) surf = S(colour, 0.05, 0, { kind: 'glass', opacity: 0.12 })
+    else if (m.map && geo.attributes.uv) {
+      const uv = geo.attributes.uv as THREE.BufferAttribute
+      let [u0, u1, v0, v1] = [1e9, -1e9, 1e9, -1e9]
+      for (let i = 0; i < uv.count; i++) {
+        u0 = Math.min(u0, uv.getX(i))
+        u1 = Math.max(u1, uv.getX(i))
+        v0 = Math.min(v0, uv.getY(i))
+        v1 = Math.max(v1, uv.getY(i))
+      }
+      // the shared picture sheet cannot repeat: a texture that repeats is drawn several times
+      const ou = Math.floor(u0 + 1e-3),
+        ov = Math.floor(v0 + 1e-3),
+        nu = Math.min(4, Math.max(1, Math.ceil(u1 - 1e-3) - ou)),
+        nv = Math.min(4, Math.max(1, Math.ceil(v1 - 1e-3) - ov))
+      const pic = m.map.image as ImageBitmap,
+        alpha = info.alpha?.[m.name],
+        cut = !!alpha || m.alphaTest > 0 || m.transparent
+      const px = Math.min(pic.width, Math.max(whole.x, whole.y, whole.z) < 0.35 ? 512 : 1024),
+        cell = Math.min(px, Math.floor(2048 / Math.max(nu, nv))),
+        key = [m.map.uuid, nu, nv, cell, alpha ?? ''].join('|')
+      let c = canvases.get(key)
+      if (!c) {
+        const [one, g1] = paper(cell, cell)
+        g1.drawImage(pic, 0, 0, cell, cell)
+        if (alpha) {
+          const [, ga] = paper(cell, cell)
+          ga.drawImage(await image(base + alpha), 0, 0, cell, cell)
+          const a = ga.getImageData(0, 0, cell, cell).data,
+            d = g1.getImageData(0, 0, cell, cell)
+          for (let i = 0; i < a.length; i += 4) d.data[i + 3] = a[i]
+          g1.putImageData(d, 0, 0)
+        }
+        const [all, g] = paper(cell * nu, cell * nv)
+        for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) g.drawImage(one, i * cell, j * cell)
+        canvases.set(key, (c = all))
+      }
+      for (let i = 0; i < uv.count; i++)
+        uv.setXY(i, Math.min(1, Math.max(0, (uv.getX(i) - ou) / nu)), 1 - Math.min(1, Math.max(0, (uv.getY(i) - ov) / nv)))
+      surf = { ...print(c, rough), color: colour, metal, cut }
+    } else surf = S(colour, rough, metal)
+    out.push({ part: top.name || mesh.name, geo, surf: { ...surf, model: true } })
+  }
+  models.set(id, out)
+}
+
+/** Called by loadPrintAssets(), so that the viewer, the baker and the tests all have the assets before the scene is built. */
+export async function loadAssets() {
+  await Promise.all([
+    ...Object.keys(MODELS).map(loadModel),
+    ...Object.keys(TEXTURES).map(async (id) =>
+      means.set(id, await image(`${base}tex/${id}_diff.jpg`).then((i) => {
+        const [, g] = paper(24, 24)
+        g.drawImage(i, 0, 0, 24, 24)
+        const d = g.getImageData(0, 0, 24, 24).data, o = [0, 0, 0]
+        for (let k = 0; k < d.length; k++) if (k % 4 < 3) o[k % 4] += lin(d[k] / 255) / 576
+        return o
+      })),
+    ),
+    ...Object.keys(ART).map(async (id) => {
+      const i = await image(`${base}art/${id}.jpg`),
+        [c, g] = paper(i.width, i.height)
+      g.drawImage(i, 0, 0)
+      arts.set(id, c)
+    }),
+    ...Object.keys(SKIES).map(async (id) => {
+      const i = await image(`${base}photo/${id}.jpg`),
+        [c, g] = paper(i.width, i.height)
+      g.drawImage(i, 0, 0)
+      skies.set(id, c)
+    }),
+  ])
+}
+
+/** A picture made with `npm run paint`: use it as print(art('id'), roughness). */
+export function art(id: string) {
+  const c = arts.get(id)
+  if (!c) throw new Error(`picture "${id}" is not in src/assets.ts. Add a line to art.json and run: npm run paint`)
+  return c
+}
+export interface Placed {
+  /** Real height in metres. Leave it out when the size printed by `npm run add` is right. */
+  height?: number
+  width?: number
+  /** Colour multiplied with the picture, to match the photograph. 0xffffff = unchanged. */
+  tint?: number
+  /** Only this thing out of a file that holds several (names are printed by `npm run add`). */
+  part?: string
+  /** Give the solid list and people cannot walk through it. */
+  solid?: { x0: number; x1: number; z0: number; z1: number }[]
+}
+/** Puts a downloaded model with the middle of its foot at (x, y, z), turned by ry. Returns its size in metres. */
+export function model(b: Builder, id: string, x: number, y: number, z: number, ry = 0, o: Placed = {}) {
+  const all = models.get(id)
+  if (!all) throw new Error(`model "${id}" is not in src/assets.ts. Run: npm run add -- model ${id}`)
+  const names = [...new Set(all.map((p) => p.part))],
+    list = o.part ? all.filter((p) => p.part === o.part) : all
+  if (!list.length) throw new Error(`model "${id}" has no part "${o.part}". It has: ${names.join(', ')}`)
+  const box = new THREE.Box3()
+  for (const p of list) box.union(new THREE.Box3().setFromBufferAttribute(p.geo.attributes.position as THREE.BufferAttribute))
+  const size = box.getSize(new THREE.Vector3()),
+    mid = box.getCenter(new THREE.Vector3()),
+    k = o.height ? o.height / size.y : o.width ? o.width / size.x : 1
+  const m = new THREE.Matrix4().makeScale(k, k, k).multiply(new THREE.Matrix4().makeTranslation(-mid.x, -box.min.y, -mid.z))
+  b.at(x, y, z, ry, () => {
+    for (const p of list) b.geo(o.tint === undefined ? p.surf : { ...p.surf, color: o.tint }, p.geo, m)
+    if (o.solid) {
+      const f = new THREE.Box3()
+      for (const sx of [-1, 1])
+        for (const sz of [-1, 1]) f.expandByPoint(new THREE.Vector3((sx * size.x * k) / 2, 0, (sz * size.z * k) / 2).applyMatrix4(b.top))
+      o.solid.push({ x0: f.min.x, x1: f.max.x, z0: f.min.z, z1: f.max.z })
+    }
+  })
+  return size.multiplyScalar(k)
+}
+
+/** A surface from a downloaded texture, in its real size. tint 0xffffff = the colour of the scan. */
+export function scan(id: string, o: { tint?: number; scale?: number; floor?: boolean; joint?: Surf['joint'] } = {}): Surf {
+  if (!TEXTURES[id]) throw new Error(`texture "${id}" is not in src/assets.ts. Run: npm run add -- texture ${id}`)
+  return S(o.tint ?? 0xffffff, 0.5, 0, { kind: 'scan', scan: id, scale: o.scale ?? 1, floor: o.floor, joint: o.joint })
+}
+
+/** Surroundings seen through windows or outdoors: a photograph all round, `gain` = its brightness. It also gives soft light. */
+export function sky(b: Builder, id: string, o: { gain?: number; turn?: number; radius?: number; y?: number } = {}) {
+  const c = skies.get(id)
+  if (!c) throw new Error(`sky "${id}" is not in src/assets.ts. Run: npm run add -- sky ${id}`)
+  const g = new THREE.SphereGeometry(o.radius ?? 60, 96, 48)
+  g.scale(-1, 1, 1)
+  b.at(0, o.y ?? 1.6, 0, o.turn ?? 0, () => b.geo({ ...print(c, 1, o.gain ?? 1, 'sky'), sky: true }, g))
+}

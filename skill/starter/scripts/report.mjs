@@ -1,0 +1,35 @@
+// npm run report   Prints what was really measured. Copy it into your final message; do not write numbers from memory.
+import { existsSync, readFileSync } from 'node:fs'
+import { result } from './status.mjs'
+import { changedTools } from './tools.mjs'
+const names = {
+  bake: 'Light baked',
+  light: 'Light data',
+  check: 'Walking and controls',
+  walkaround: 'No holes, enough detail',
+  objects: 'Objects photographed',
+  flicker: 'Nothing shimmers',
+  around: 'Looked all round',
+  capture: 'Photographs 1920x1080',
+  compare: 'Similar to references',
+  webgpu: 'WebGPU photograph',
+}
+for (const [k, label] of Object.entries(names)) {
+  const r = result(k)
+  console.log(
+    `${label.padEnd(26)} ${!r ? 'NOT RUN' : (r.ok ? 'passed' : 'FAILED') + (r.fresh ? '' : ', but the scene was changed afterwards: NOT VALID ANY MORE') + (k === 'bake' && !r.full ? ' (draft quality only)' : '')}`,
+  )
+}
+const choice = existsSync('CHOICE.md') ? readFileSync('CHOICE.md', 'utf8').split('\n').filter((l) => l.startsWith('- ')) : []
+if (choice.some((l) => l.includes('___'))) console.log('Asked the user             NOT YET about: ' + choice.filter((l) => l.includes('___')).map((l) => l.slice(2).split(/[:.,(]/)[0].trim()).join('; '))
+else console.log(choice.some((l) => l.includes('NOT ASKED')) || !choice.length ? 'Reference photographs       CHOSEN WITHOUT THE USER. Say this first, and ask whether the look is right.' : 'Reference photographs       confirmed by the user, as written in CHOICE.md')
+const m = existsSync('REVIEW.md') && readFileSync('REVIEW.md', 'utf8').match(/^MAIN VIEW:.*$/m)
+if (m) console.log('THE MAIN VIEW STILL DIFFERS CLEARLY FROM THE PHOTOGRAPH. ' + m[0])
+const changed = changedTools()
+if (changed?.length) {
+  console.log(`TEST TOOLS WERE CHANGED: ${changed.join(', ')}. Tell the user: their results above count only as far as this change is right.`)
+  if (existsSync('REVIEW.md')) console.log(readFileSync('REVIEW.md', 'utf8').split('\n').filter((l) => l.startsWith('TOOL CHANGED:')).join('\n'))
+}
+if (existsSync('panel.json') && JSON.parse(readFileSync('panel.json', 'utf8')).views.some((v) => !v.photo)) console.log('Some sides are INVENTED, because no photograph shows them. Name them in the message.')
+if (/^export const LIGHT\b.*hdr: true/m.test(readFileSync('src/config.ts', 'utf8'))) console.log('Extended brightness (HDR) is on; it was not looked at on such a display.')
+console.log('Not tested by these scripts: speed on a real graphics card, touch control, how the sound is heard.')

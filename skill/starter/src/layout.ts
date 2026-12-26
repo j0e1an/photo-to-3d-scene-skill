@@ -1,0 +1,15 @@
+// THE LAYOUT: what stands where. One line for each thing. npm run plan draws it from above and finds mistakes.
+// While `ready` is false a grey block of this size stands there. Set it to true when the object looks right in the studio.
+export interface Place {
+  name: string // the name in src/objects.ts
+  x: number
+  z: number
+  y?: number // height of its foot, for things on a table or on the wall
+  ry?: number // turn: 0 = its front looks to +z, Math.PI / 2 = to +x, Math.PI = to -z, -Math.PI / 2 = to -x
+  size: [number, number, number] // width, height, depth, seen from its front
+  ready: boolean
+  through?: boolean // one can walk through or under it (hanging signs, lamps, mats)
+}
+export const LAYOUT: Place[] = [
+  // { name: 'wall clock', x: 0, z: -4.9, y: 2.1, size: [0.3, 0.3, 0.05], ready: false },
+]

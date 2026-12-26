@@ -3,68 +3,179 @@ import * as THREE from 'three'
 import { VIEWS, VIEW_KEYS, type View } from '../config'
 import { floorAt, type Obstacle } from '../scene'
 
-const EYE = 1.6, CROUCH = 1.05, R = 0.24
+const EYE = 1.6,
+  CROUCH = 1.05,
+  R = 0.24
 export class Walker {
-  pos = new THREE.Vector3(); yaw = 0; pitch = 0; speed = 0; moved = false; stride = 0
+  pos = new THREE.Vector3()
+  yaw = 0
+  pitch = 0
+  speed = 0
+  moved = false
+  stride = 0
   onStep: () => void = () => {}
-  private keys = new Set<string>(); private eye = EYE; private vel = new THREE.Vector2(); private floorY = 0; private touch = new THREE.Vector2()
-  constructor(private cam: THREE.PerspectiveCamera, private el: HTMLElement, private solid: Obstacle[]) { this.bind(); this.view(VIEW_KEYS[0]) }
+  private keys = new Set<string>()
+  private eye = EYE
+  private vel = new THREE.Vector2()
+  private floorY = 0
+  private touch = new THREE.Vector2()
+  constructor(
+    private cam: THREE.PerspectiveCamera,
+    private el: HTMLElement,
+    private solid: Obstacle[],
+  ) {
+    this.bind()
+    this.view(VIEW_KEYS[0])
+  }
 
-  view(name: string) {
-    const v: View = VIEWS[name] ?? VIEWS[VIEW_KEYS[0]], d = new THREE.Vector3(...v.look).sub(new THREE.Vector3(...v.pos))
-    this.pos.set(v.pos[0], 0, v.pos[2]); this.floorY = floorAt(v.pos[0], v.pos[2], v.pos[1] - EYE) ?? 0; this.eye = v.pos[1] - this.floorY; this.free = this.eye
-    this.yaw = Math.atan2(-d.x, -d.z); this.pitch = Math.atan2(d.y, Math.hypot(d.x, d.z)); this.vel.set(0, 0); this.moved = true; this.apply()
+  view(name: string | View) {
+    const v: View = typeof name === 'string' ? (VIEWS[name] ?? VIEWS[VIEW_KEYS[0]]) : name,
+      d = new THREE.Vector3(...v.look).sub(new THREE.Vector3(...v.pos))
+    this.pos.set(v.pos[0], 0, v.pos[2])
+    this.floorY = floorAt(v.pos[0], v.pos[2], v.pos[1] - EYE) ?? 0
+    this.eye = v.pos[1] - this.floorY
+    this.free = this.eye
+    this.yaw = Math.atan2(-d.x, -d.z)
+    this.pitch = Math.atan2(d.y, Math.hypot(d.x, d.z))
+    this.vel.set(0, 0)
+    this.moved = true
+    this.apply()
   }
   private free = 0
   private bind() {
     const typing = (e: KeyboardEvent) => e.target instanceof HTMLSelectElement
-    addEventListener('keydown', e => { if (typing(e)) return; this.keys.add(e.code); const i = +e.key - 1; if (i >= 0 && i < VIEW_KEYS.length) this.view(VIEW_KEYS[i]); if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault() })
-    addEventListener('keyup', e => this.keys.delete(e.code)); addEventListener('blur', () => this.keys.clear())
-    const look = (dx: number, dy: number, k = 0.0021) => { this.yaw -= dx * k; this.pitch = Math.max(-1.45, Math.min(1.45, this.pitch - dy * k)); this.moved = true }
-    let drag = -1, lx = 0, ly = 0, stick = -1, sx = 0, sy = 0
-    this.el.addEventListener('dblclick', () => { void (this.el.requestPointerLock?.() as unknown as Promise<void> | undefined)?.catch?.(() => {}) })
-    this.el.addEventListener('pointerdown', e => {
-      if (e.pointerType === 'touch' && e.clientX < innerWidth * 0.4 && stick < 0) { stick = e.pointerId; sx = e.clientX; sy = e.clientY } else if (drag < 0) { drag = e.pointerId; lx = e.clientX; ly = e.clientY }
-      try { this.el.setPointerCapture(e.pointerId) } catch { /* synthetic pointers cannot be captured */ }
+    addEventListener('keydown', (e) => {
+      if (typing(e)) return
+      this.keys.add(e.code)
+      const i = +e.key - 1
+      if (i >= 0 && i < VIEW_KEYS.length) this.view(VIEW_KEYS[i])
+      if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault()
     })
-    this.el.addEventListener('pointermove', e => {
+    addEventListener('keyup', (e) => this.keys.delete(e.code))
+    addEventListener('blur', () => this.keys.clear())
+    const look = (dx: number, dy: number, k = 0.0021) => {
+      this.yaw -= dx * k
+      this.pitch = Math.max(-1.45, Math.min(1.45, this.pitch - dy * k))
+      this.moved = true
+    }
+    let drag = -1,
+      lx = 0,
+      ly = 0,
+      stick = -1,
+      sx = 0,
+      sy = 0
+    this.el.addEventListener('dblclick', () => {
+      void (this.el.requestPointerLock?.() as unknown as Promise<void> | undefined)?.catch?.(() => {})
+    })
+    this.el.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'touch' && e.clientX < innerWidth * 0.4 && stick < 0) {
+        stick = e.pointerId
+        sx = e.clientX
+        sy = e.clientY
+      } else if (drag < 0) {
+        drag = e.pointerId
+        lx = e.clientX
+        ly = e.clientY
+      }
+      try {
+        this.el.setPointerCapture(e.pointerId)
+      } catch {
+        /* synthetic pointers cannot be captured */
+      }
+    })
+    this.el.addEventListener('pointermove', (e) => {
       if (document.pointerLockElement === this.el) return look(e.movementX, e.movementY)
-      if (e.pointerId === stick) this.touch.set(Math.max(-1, Math.min(1, (e.clientX - sx) / 60)), Math.max(-1, Math.min(1, (e.clientY - sy) / 60)))
-      else if (e.pointerId === drag) { look(e.clientX - lx, e.clientY - ly, 0.0032); lx = e.clientX; ly = e.clientY }
+      if (e.pointerId === stick)
+        this.touch.set(Math.max(-1, Math.min(1, (e.clientX - sx) / 60)), Math.max(-1, Math.min(1, (e.clientY - sy) / 60)))
+      else if (e.pointerId === drag) {
+        look(e.clientX - lx, e.clientY - ly, 0.0032)
+        lx = e.clientX
+        ly = e.clientY
+      }
     })
-    const up = (e: PointerEvent) => { if (e.pointerId === stick) { stick = -1; this.touch.set(0, 0) } if (e.pointerId === drag) drag = -1 }
-    this.el.addEventListener('pointerup', up); this.el.addEventListener('pointercancel', up)
+    const up = (e: PointerEvent) => {
+      if (e.pointerId === stick) {
+        stick = -1
+        this.touch.set(0, 0)
+      }
+      if (e.pointerId === drag) drag = -1
+    }
+    this.el.addEventListener('pointerup', up)
+    this.el.addEventListener('pointercancel', up)
   }
   /** Height of the floor reachable from the current level, or null where one cannot stand. */
   private ground(x: number, z: number): number | null {
-    const y = floorAt(x, z, this.floorY); if (y === null || Math.abs(y - this.floorY) > 0.6) return null
-    for (const [dx, dz] of [[R, 0], [-R, 0], [0, R], [0, -R]]) if (floorAt(x + dx, z + dz, this.floorY) === null) return null
-    for (const o of this.solid) if (Math.abs((o.y ?? 0) - y) < 2 && x > o.x0 - R && x < o.x1 + R && z > o.z0 - R && z < o.z1 + R) return null
+    const y = floorAt(x, z, this.floorY)
+    if (y === null || Math.abs(y - this.floorY) > 0.6) return null
+    for (const [dx, dz] of [
+      [R, 0],
+      [-R, 0],
+      [0, R],
+      [0, -R],
+    ])
+      if (floorAt(x + dx, z + dz, this.floorY) === null) return null
+    for (const o of this.solid)
+      if (Math.abs((o.y ?? 0) - y) < 2 && x > o.x0 - R && x < o.x1 + R && z > o.z0 - R && z < o.z1 + R) return null
     return y
   }
   update(dt: number) {
-    const k = this.keys, d = (a: string[], b: string[]) => +a.some(x => k.has(x)) - +b.some(x => k.has(x))
-    const f = d(['KeyW', 'ArrowUp'], ['KeyS', 'ArrowDown']) - this.touch.y, r = d(['KeyD', 'ArrowRight'], ['KeyA', 'ArrowLeft']) + this.touch.x, len = Math.max(1, Math.hypot(f, r))
-    const crouch = k.has('KeyC') || k.has('ControlLeft'), top = crouch ? 0.9 : k.has('ShiftLeft') || k.has('ShiftRight') ? 3.6 : 1.5
-    const tx = ((r * Math.cos(this.yaw) - f * Math.sin(this.yaw)) / len) * top, tz = ((-r * Math.sin(this.yaw) - f * Math.cos(this.yaw)) / len) * top, a = 1 - Math.exp(-dt * 9)
-    this.vel.x += (tx - this.vel.x) * a; this.vel.y += (tz - this.vel.y) * a; if (this.vel.length() < 0.004) this.vel.set(0, 0)
-    const active = f || r; if (active) this.free = 0
-    const px = this.pos.x, pz = this.pos.z, n = Math.max(1, Math.ceil((this.vel.length() * dt) / 0.08))
+    const k = this.keys,
+      d = (a: string[], b: string[]) => +a.some((x) => k.has(x)) - +b.some((x) => k.has(x))
+    const f = d(['KeyW', 'ArrowUp'], ['KeyS', 'ArrowDown']) - this.touch.y,
+      r = d(['KeyD', 'ArrowRight'], ['KeyA', 'ArrowLeft']) + this.touch.x,
+      len = Math.max(1, Math.hypot(f, r))
+    const crouch = k.has('KeyC') || k.has('ControlLeft'),
+      top = crouch ? 0.9 : k.has('ShiftLeft') || k.has('ShiftRight') ? 3.6 : 1.5
+    const tx = ((r * Math.cos(this.yaw) - f * Math.sin(this.yaw)) / len) * top,
+      tz = ((-r * Math.sin(this.yaw) - f * Math.cos(this.yaw)) / len) * top,
+      a = 1 - Math.exp(-dt * 9)
+    this.vel.x += (tx - this.vel.x) * a
+    this.vel.y += (tz - this.vel.y) * a
+    if (this.vel.length() < 0.004) this.vel.set(0, 0)
+    const active = f || r
+    if (active) this.free = 0
+    const px = this.pos.x,
+      pz = this.pos.z,
+      n = Math.max(1, Math.ceil((this.vel.length() * dt) / 0.08))
     for (let i = 0; i < n; i++) {
-      const nx = this.pos.x + (this.vel.x * dt) / n; let g = this.ground(nx, this.pos.z); if (g !== null) { this.pos.x = nx; this.floorY = g }
-      const nz = this.pos.z + (this.vel.y * dt) / n; g = this.ground(this.pos.x, nz); if (g !== null) { this.pos.z = nz; this.floorY = g }
+      const nx = this.pos.x + (this.vel.x * dt) / n
+      let g = this.ground(nx, this.pos.z)
+      if (g !== null) {
+        this.pos.x = nx
+        this.floorY = g
+      }
+      const nz = this.pos.z + (this.vel.y * dt) / n
+      g = this.ground(this.pos.x, nz)
+      if (g !== null) {
+        this.pos.z = nz
+        this.floorY = g
+      }
     }
-    this.speed = Math.hypot(this.vel.x, this.vel.y); const want = crouch ? CROUCH : this.free || EYE; this.eye += (want - this.eye) * (1 - Math.exp(-dt * 8))
-    if (this.speed > 0.15) { const b = this.stride; this.stride += this.speed * dt / 0.72; if (Math.floor(b) !== Math.floor(this.stride)) this.onStep() }
+    this.speed = Math.hypot(this.vel.x, this.vel.y)
+    const want = crouch ? CROUCH : this.free || EYE
+    this.eye += (want - this.eye) * (1 - Math.exp(-dt * 8))
+    if (this.speed > 0.15) {
+      const b = this.stride
+      this.stride += (this.speed * dt) / 0.72
+      if (Math.floor(b) !== Math.floor(this.stride)) this.onStep()
+    }
     if (px !== this.pos.x || pz !== this.pos.z) this.moved = true
     this.apply(dt)
   }
   private smooth = -1
   private apply(dt = 0) {
-    this.smooth = this.smooth < 0 || !dt || Math.abs(this.floorY - this.smooth) > 1 ? this.floorY : this.smooth + (this.floorY - this.smooth) * (1 - Math.exp(-dt * 12))
+    this.smooth =
+      this.smooth < 0 || !dt || Math.abs(this.floorY - this.smooth) > 1
+        ? this.floorY
+        : this.smooth + (this.floorY - this.smooth) * (1 - Math.exp(-dt * 12))
     const bob = this.speed > 0.15 ? Math.sin(this.stride * Math.PI * 2) * 0.011 : 0
-    this.cam.position.set(this.pos.x, this.smooth + this.eye + bob, this.pos.z); this.cam.rotation.set(this.pitch, this.yaw, 0, 'YXZ')
+    this.cam.position.set(this.pos.x, this.smooth + this.eye + bob, this.pos.z)
+    this.cam.rotation.set(this.pitch, this.yaw, 0, 'YXZ')
   }
   /** True once if the camera moved since the last call. */
-  consume() { const m = this.moved; this.moved = false; return m || this.speed > 0.05 }
+  consume() {
+    const m = this.moved
+    this.moved = false
+    return m || this.speed > 0.05
+  }
 }

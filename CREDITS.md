@@ -16,3 +16,5 @@ All geometry, shaders, signage layouts, audio and the light baker are original t
 **Typeface**: Noto Sans JP (SIL Open Font License 1.1), via Fontsource.
 
 Advertisers, restaurants and products on the posters and machines are fictional. This is not affiliated with Tokyo Metro.
+
+The search list of furniture (`skill/starter/scripts/abo-index.json.gz`) is made from the names and measures in [Amazon Berkeley Objects](https://amazon-berkeley-objects.s3.amazonaws.com/index.html), CC BY 4.0. The models themselves are only downloaded when you add one.

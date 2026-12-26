@@ -12,13 +12,46 @@
     "bake:draft": "node scripts/bake.mjs --dirs=32 --lights=20",
     "bake": "node scripts/bake.mjs",
     "lint:probes": "node scripts/lint-probes.mjs",
-    "detail": "node scripts/detail.mjs",
     "check": "node scripts/check.mjs",
     "capture": "node scripts/capture.mjs",
     "crops": "node scripts/crops.mjs",
     "debug": "node scripts/debug.mjs",
-    "verify": "npm run bake && npm run lint:probes && npm run build && npm run check && npm run capture && npm run detail"
+    "verify": "node scripts/verify.mjs",
+    "next": "node scripts/next.mjs",
+    "refs": "node scripts/refs.mjs",
+    "find": "node scripts/find.mjs",
+    "add": "node scripts/add.mjs",
+    "paint": "node scripts/paint.mjs",
+    "sculpt": "node scripts/sculpt.mjs",
+    "surface": "node scripts/surface.mjs",
+    "around": "node scripts/around.mjs",
+    "flicker": "node scripts/flicker.mjs",
+    "match": "node scripts/match.mjs",
+    "walkaround": "node scripts/walkaround.mjs",
+    "objects": "node scripts/objects.mjs",
+    "compare": "node scripts/compare.mjs",
+    "report": "node scripts/report.mjs",
+    "try": "node scripts/try.mjs",
+    "panel": "node scripts/panel.mjs",
+    "item": "node scripts/item.mjs",
+    "plan": "node scripts/plan.mjs",
+    "studio": "node scripts/studio.mjs"
   },
-  "dependencies": { "@fontsource/noto-sans-jp": "^6.0.0", "three": "~0.188.0", "three-mesh-bvh": "^0.10.1" },
-  "devDependencies": { "@types/three": "~0.188.0", "playwright": "^1.66.1", "typescript": "^7.1.2", "vite": "^8.4.6" }
+  "dependencies": {
+    "@fontsource/noto-sans-jp": "^6.0.0",
+    "three": "~0.188.0",
+    "three-mesh-bvh": "^0.10.1"
+  },
+  "devDependencies": {
+    "@types/three": "~0.188.0",
+    "playwright": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "prettier": "^3.0.0"
+  },
+  "prettier": {
+    "semi": false,
+    "singleQuote": true,
+    "printWidth": 130
+  }
 }

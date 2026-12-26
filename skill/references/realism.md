@@ -1,6 +1,40 @@
 # Realism: sizes, colours, detail, recipes
 
-Contents: [sizes](#sizes), [colours](#colours), [layers of detail](#layers-of-detail), [logic](#logic), [wear](#wear), [prints](#prints), [recipes](#recipes)
+Contents: [how to build an object](#how-to-build-an-object), [sizes](#sizes), [colours](#colours), [layers of detail](#layers-of-detail), [logic](#logic), [wear](#wear), [prints](#prints), [recipes](#recipes)
+
+## How to build an object
+
+Is it sold, stored or displayed? Then use `K.goods` and `K.stock` with painted pictures ([engine-guide.md](engine-guide.md#goods)); your work is the shelf, the order and the fullness. Never boxes and cylinders in one colour.
+
+Is it in your plan as a downloaded model? Then place that, check its size and colour against the photograph, and spend your time on the things that cannot be downloaded.
+
+Do this for every object, with its photograph open.
+
+1. **Outline.** Is it really a box? Look at the side view: sloping front, rounded corner, thin legs, overhanging top. Curved or sloping sides: `b.profileZY`. Round things: `b.geo` with `LatheGeometry`. Soft or bent things: a `PlaneGeometry` or `BoxGeometry` with many segments whose points you move.
+2. **Pieces.** Real things are assembled. Find the joints: foot, body, doors or panels with gaps of 3 to 5 mm, top, edge strips. Build each piece separately.
+3. **Inside.** If one can look into it (glass, open shelf, slot), build a real hollow: back, two sides, bottom, top. Never put a solid box behind glass: everything inside would be hidden. Contents reach to the front edge and fill the space as in the photograph. Give it its own lamp if the real one has one.
+4. **Print.** Every product, machine and notice has a designed face. Write ONE function with a number as input that draws many different faces, and lay it on the front as a panel 1 mm before the body:
+
+```ts
+// prints.ts: the number chooses name, colours and layout, so 20 numbers give 20 designs
+export const label = (n: number) => mk(240, 300, (g, w, h) => {
+  const [ground, second, ink] = INKS[n % INKS.length]
+  fill(g, ground, 0, 0, w, h)
+  if (n % 3 === 0) fill(g, second, 0, h * 0.6, w, h * 0.4)
+  text(g, NAMES[n % NAMES.length], w / 2, h * 0.25, 44, ink, 700, 'center')
+  // a picture of the contents, small text at the bottom, a round sticker on some
+  paper(g, w, h, n)
+})
+// round things: the same print on an open cylinder, 0.3 mm larger than the body
+b.geo(print(P.label(n), 0.35), new THREE.CylinderGeometry(r, r, h, 20, 1, true, -Math.PI, Math.PI * 2), new THREE.Matrix4().makeTranslation(0, y, 0))
+```
+
+5. **Order of repeated things.** People put equal things side by side: 3 to 6 of the same, then the next kind, aligned to the front edge, with small irregularities (`b.rand()`, 1 to 3 degrees) and rarely a gap. Random colours one by one look like toy blocks.
+6. **Fixings and use.** Handles, hinges, screws, feet, cables to the socket, price or name plates, a sticker.
+7. **Colours** from the photograph: pick them at 3 or 4 places. Most surfaces are pale and dull; strong colour is only on the prints.
+8. **Look** at `npm run studio`, compare, repair the three clearest differences, look again.
+
+Fewer finished objects are better than many bare ones. If time is short, build the objects nearest to the cameras completely and leave out others.
 
 ## Sizes
 
@@ -52,7 +86,7 @@ Light: cool tube `0xfffaf0`, warm ceiling panel `0xfff0da`, downlight `0xffdcae`
 
 ## Layers of detail
 
-Real places have all seven layers in every view. Build them in this order. `npm run detail` counts what a view contains.
+Real places have all seven layers in every view. Build them in this order. `npm run walkaround` counts what one sees.
 
 | Layer | Examples | Part size |
 | --- | --- | --- |
@@ -64,17 +98,7 @@ Real places have all seven layers in every view. Build them in this order. `npm 
 | 6. Fixings | bolts, base plates, clamps, brackets, hinges, handles, locks, cables | under 0.05 m |
 | 7. Wear | dirt, scratches, weak lamp, small misalignment | |
 
-Measured for the finished station, and the limit used by the script:
-
-| Per view | Station | Limit | Bare starter |
-| --- | --- | --- | --- |
-| Parts within 8 m | 242 to 435 (open concourse 95) | 200 | 48 to 75 |
-| Parts within 20 m | 1416 to 2122 | 1200 | 122 to 353 |
-| Small parts (radius under 5 cm) within 8 m | 91 to 219 (open concourse 34) | 90 | 7 to 30 |
-| Different prints | 20 to 47 | 15 | 4 to 7 |
-| Different colours | 34 to 62 | 34 | 19 to 30 |
-
-Do not fake the count with hidden or random parts. Add things that belong there: the count is a reminder, the picture is the judge. A good way to add 40 useful parts: base plates and bolts on every column, clamps every 0.95 m on every pipe, hangers every 1.5 to 2 m on every duct, joints on every long panel.
+`npm run walkaround` counts what one sees from a typical place in the room. Finished station: 692 parts within 12 m, 51 small parts within 6 m, 11 prints, 31 colours. Limits: 350, 35, 8, 22. Do not add hidden or random parts to reach a number. Add what your photographs show and your scene lacks.
 
 ## Logic
 
@@ -83,6 +107,7 @@ Do not fake the count with hidden or random parts. Add things that belong there:
 - Hung things have rods up to the **slab**, not to thin air. Cables sag between supports.
 - Doors have a frame, a handle, a lock and a sign. Behind them is a space.
 - Glass shows real things behind it: bottles in the machine, seats in the train.
+- Reflections, shadows, glow and light beams come from the renderer (`glass`, `REFLECTORS`, `b.light`). Never build them as white lines, streaks or dark patches: they look like sticks.
 - Backs and undersides are finished: louvres, service panels, cable to the socket.
 - Signs point to where the thing really is.
 - Shared numbers live once in `config.ts`: train doors, platform doors and floor marks use the same list.
@@ -91,7 +116,7 @@ Do not fake the count with hidden or random parts. Add things that belong there:
 
 - `weather()` on every painted panel, with variants 0, 1, 2 so neighbours differ.
 - One lamp in twelve weaker and warmer. One poster turned by 0.003 rad.
-- Dirt where feet, hands and water come: foot of walls, round handles, under pipes, floor edges.
+- Dirt where feet, hands and water come: foot of walls, round handles, under pipes, floor edges. `K.wear` makes it, see [light-and-water.md](light-and-water.md#wear).
 - A little randomness from `b.rand()` in rotation (up to 0.015 rad) for repeated loose items.
 - Less is better. Heavy dirt on everything looks as fake as none.
 
@@ -105,7 +130,7 @@ Do not fake the count with hidden or random parts. Add things that belong there:
 
 ## Recipes
 
-Function names refer to `examples/station/src/`. Find them with `grep -n "function vending" -r examples/station/src`. Its imports differ slightly from the starter: `kit`, `art` and `batch` live in `./engine/` there, and fixture groups such as `vend`, `led`, `hall` must first be added to `Fixture` and `LEVELS` in your `config.ts`.
+Function names refer to `examples/station/src/`. Find them with `grep -n "function vending" -r examples/station/src`. Its imports differ slightly from the starter: in your project `kit`, `art` and `batch` live in `./engine/`, and fixture groups such as `vend`, `led`, `hall` must first be added to `Fixture` and `LEVELS` in your `config.ts`.
 
 | Object | Built from | Example |
 | --- | --- | --- |
@@ -129,23 +154,4 @@ Function names refer to `examples/station/src/`. Find them with `grep -n "functi
 | **Train movement** | Arrive, brake, doors, dwell, leave as one function of time | `trains.ts evaluate` |
 | **Tunnel** | Portal wall with ladder and signs, curved lining, lamps every few metres, cables | `shell.ts headwall, tunnels` |
 
-### Example: from "bare box" to finished
-
-Bare: one box, 1 part. Finished electrical cabinet, about 25 parts:
-
-```ts
-function cabinet(b: Builder, x: number, z: number, ry: number, v: number) {
-  b.at(x, 0, z, ry, () => {
-    b.box(M.rubber, 0, .05, 0, .76, .1, .3, .004)                                       // plinth
-    b.box(M.enamel, 0, .85, 0, .8, 1.5, .34, .01)                                       // body
-    for (const s of [-1, 1]) {
-      b.panel(print(P.cabinet('#c9cac4', (v + (s > 0 ? 1 : 0)) % 3), .4), s * .1985, .85, .1715, .385, 1.44)   // two doors, 12 mm joint
-      for (const y of [.3, .85, 1.4]) b.rod(M.steel, [s * .397, y - .04, .176], [s * .397, y + .04, .176], .007, 8)   // hinges
-    }
-    b.box(M.steel, .04, .9, .178, .024, .13, .014, .004); b.rod(M.steelDark, [.04, .8, .172], [.04, .8, .182], .009, 12)   // handle, lock
-    for (let i = 0; i < 6; i++) b.box(M.dark, -.2, 1.36 + i * .022, .173, .22, .007, .004, 0)   // vents
-    b.rod(M.duct, [.25, 1.6, -.08], [.25, 3.2, -.08], .02, 12); b.rod(M.steelDark, [.25, 1.6, -.08], [.25, 1.63, -.08], .03, 12)   // conduit up to the ceiling, gland
-    for (const y of [2, 2.6]) b.box(M.steelDark, .25, y, -.115, .08, .02, .11, .002)    // clamps to the wall
-  })
-}
-```
+See also `cabinet()` in the starter's `src/build.ts`: a box became 20 parts.

@@ -26,11 +26,38 @@ Add `--night` for the night mood. Read the buffers in this order: defect already
 | Change is not visible | Baked light or `dist/` is old | Bake, then build. The scripts stop when `dist/` is old and print `WARNING: src/ changed after the last bake` when the light may be old |
 | Large dark shapes on the floor | `KEY.cut` is above beams or lamps, so they cast shadows | Lower `KEY.cut` |
 
+## What the new tools say
+
+| Message | Meaning | Do |
+| --- | --- | --- |
+| `HOLES: ... looking -x` | From that spot there is nothing in that direction. The picture is black there | Build the wall, or turn a panel that shows its back (`ry + Math.PI`). A `panel` is visible from one side only |
+| `parts ... at least 350` | The place is emptier than a real one | Next objects of your list, services on ceiling and walls, prints. Not hidden parts |
+| `has only 5 parts` | It is still a bare box | "How to build an object" in realism.md |
+| `TOO DARK` in compare | Darker than the real photograph | More rows of lamps as in the photograph, paler ceiling and walls, then stronger lamps |
+| `UPPER THIRD TOO DARK`, `TOO FEW BRIGHT SURFACES` | White ceiling and walls look grey | Paler `S()` colour (white paint is about 0xe8e6e0), more rows of lamps, stronger `b.light`, brighter floor (it lights the ceiling) |
+| `TOO EMPTY` in compare | Large plain areas in the parts of the picture it names | See which things stand or hang there in the photograph and build them. Finer print on things you already have hardly changes it, and is not the point |
+| `COLOURS TOO STRONG` | Toy colours | Mix each colour with grey, use strong colour only in prints |
+| `the scene was changed afterwards` | The result belongs to an older version | Run the command again |
+
+## Shimmer and surprises
+
+| What you see | Reason and repair |
+| --- | --- |
+| `flicker` names two surfaces in the SAME place | One lies exactly in the other. Move it by 2 mm, or leave out the hidden one |
+| `flicker` names one surface only | Stripes or gaps finer than a pixel at that distance: make them wider, or draw them as a print |
+| Bright dots or a line of sun on the floor | Gap between wall and roof, see [light-and-water.md](light-and-water.md#daylight) |
+| Water shows nothing but one colour | `murk` too high, or no basin below it |
+| Coloured blotches on walls beside coloured glass | Draft light. `npm run bake` before you judge |
+
 ## Geometry
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
 | Flickering patches | Two surfaces in one plane | Move one by 1.5 mm (panels) or 10 mm (beams) |
+| A window or glass front is black | The wall behind the glass has no opening | Give `K.wall` an opening of the same size (`from`, `to`, `h`, `sill`) and build what is behind |
+| Things inside glass invisible | The body behind the glass is a solid box | Build it hollow: back, sides, top, bottom |
+| Object looks into the wall, text not visible | Built facing -z, or wrong `ry` | Front is +z. `ry`: 0 = +z, PI/2 = +x, -PI/2 = -x, PI = -z |
+| Long object lies across the aisle | Its length runs along local x, and `ry` turned it | Draw a plan: with ry = PI/2, local x becomes world -z |
 | Pale slab inside a doorway | The hole touches or crosses the outline of its shape | Enlarge the outline so the hole is inside |
 | Sign text mirrored | Negative scale | Turn by `Math.PI` |
 | Sign text stretched | Canvas and panel proportions differ | Make them equal |
@@ -57,7 +84,7 @@ Add `--night` for the night mood. Read the buffers in this order: defect already
 | --- | --- | --- |
 | `STOP: dist/ is older than src/` | You edited or baked after building | `npm run build` |
 | Bake "worked" but nothing changed | It was cut off by a timeout, and a pipe hid the exit code | Longer timeout or background; look for the `done in` line and exit code 0 |
-| Capture or bake times out | Too much running at once | Stop other heavy work, one job at a time, `--size=1280x720 --frames=6` |
+| Capture or bake times out | Timeout of your tool too short, or too much running at once | Stop other heavy work, one job at a time, `--size=1280x720 --frames=6` |
 | `every view starts where one can walk` fails | A view stands in a wall or object | Move `pos` in `VIEWS` |
 | No browser found | Chromium is missing | `npx playwright install chromium`, or `CHROME=/path/to/chrome npm run ...` |
 | WebGL2 on another device | Plain http address | Expected. WebGPU needs https or localhost |

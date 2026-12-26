@@ -18,6 +18,15 @@ Read this only to change `src/engine/` or `scripts/bake.ts`. Everything here is 
 - Lamps registered with `nee = true` are not counted again when a ray hits them by chance.
 - `auditLamps()` compares glowing surfaces with registered lamps. It replaced a statistic on bright cells, which missed planted faults and also flagged good bakes.
 
+## Extras
+
+- `sun.ts` holds sun and sky as plain numbers. The baker traces the sky and the light that comes back from sunlit surfaces; the direct sun is a real-time shadow light. Both use the same formula, so they agree. Every position on the path is one more frame in the light files; between two frames the light is mixed.
+- All frames lie in one 3D texture per box, stacked in y: more textures would exceed the 16 that WebGL2 allows. Boxes of `LIGHT.fine` replace the coarse light inside, blended over one cell.
+- `torch.ts`: a spot light with shadow, plus 7 rays traced on the processor every frame. Each place they hit is a small lamp for the shader (one bounce, no shadow, 6 m).
+- `water.ts`: `reflector()` from TSL at half size. Water is on layer 1, so mirrors, shadows and the reflection cube do not see it. The way through the water comes from a copy of the depth buffer, which must be a float texture like the original.
+- Eye: one pixel with the mean log brightness of the picture, mixed with its value of the frame before. Nothing is read back.
+- Coloured glass: `castShadowNode` with `shadowMap.transmitted` for the live sun; in the baker a ray goes on through it and takes the colour.
+
 ## Facts about three 0.188
 
 - There is **no** `context.iblIrradiance`. Probe light is added by a `LightingNode` returned from `material.setupEnvironment`: irradiance x PI into `context.irradiance`, reflections into `context.radiance`. Adding the PMREM as diffuse too would count light twice.

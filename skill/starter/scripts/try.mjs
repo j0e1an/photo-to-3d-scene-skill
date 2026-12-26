@@ -1,0 +1,25 @@
+// npm run try [-- 01 02]   The quick loop in one command: draft bake, build, photograph the given shots at 1280x720. Stops at the first error.
+import { spawnSync } from 'node:child_process'
+const only =
+  process.argv
+    .slice(2)
+    .filter((a) => /^\w+$/.test(a))
+    .join(',') || '01'
+for (const [name, ...cmd] of [
+  ['bake', 'node', 'scripts/bake.mjs', '--dirs=32', '--lights=20'],
+  ['build', 'npm', 'run', '-s', 'build'],
+  ['photograph', 'node', 'scripts/capture.mjs', `--only=${only}`, '--size=1280x720', '--frames=8'],
+]) {
+  const r = spawnSync(cmd[0], cmd.slice(1), { encoding: 'utf8' }),
+    text = (r.stdout + r.stderr)
+      .split('\n')
+      .filter((l) => l.trim() && !/vite\]|\d+%|woff2|modules|rendering|gzip|computing|npm notice/.test(l))
+  console.log(`== ${name}: ${r.status ? 'FAILED' : 'ok'}\n${(r.status ? text : text.slice(-6)).join('\n')}`)
+  if (r.status) process.exit(1)
+  if (name === 'bake') {
+    // cheap here, expensive to find out in the final test
+    const lint = spawnSync('npm', ['run', '-s', 'lint:probes'], { encoding: 'utf8' })
+    if (lint.status) console.log(lint.stdout.split('\n').filter((l) => /FAIL/.test(l)).join('\n') + '\nRepair this in LEVELS (src/config.ts) before the final test.')
+  }
+}
+console.log('NOW OPEN the picture(s) in shots/ and look.')
