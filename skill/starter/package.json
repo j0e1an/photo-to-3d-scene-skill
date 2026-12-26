@@ -1,0 +1,24 @@
+{
+  "name": "walkable-scene",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "assets": "node scripts/fetch-assets.mjs",
+    "dev": "vite --host 127.0.0.1 --port 5190",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 5191",
+    "lan": "vite preview --host 0.0.0.0 --port 5191 --strictPort",
+    "bake:draft": "node scripts/bake.mjs --dirs=32 --lights=20",
+    "bake": "node scripts/bake.mjs",
+    "lint:probes": "node scripts/lint-probes.mjs",
+    "detail": "node scripts/detail.mjs",
+    "check": "node scripts/check.mjs",
+    "capture": "node scripts/capture.mjs",
+    "crops": "node scripts/crops.mjs",
+    "debug": "node scripts/debug.mjs",
+    "verify": "npm run bake && npm run lint:probes && npm run build && npm run check && npm run capture && npm run detail"
+  },
+  "dependencies": { "@fontsource/noto-sans-jp": "^6.0.0", "three": "~0.188.0", "three-mesh-bvh": "^0.10.1" },
+  "devDependencies": { "@types/three": "~0.188.0", "playwright": "^1.66.1", "typescript": "^7.1.2", "vite": "^8.4.6" }
+}

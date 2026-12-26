@@ -1,0 +1,18 @@
+# Credits
+
+All geometry, shaders, signage layouts, audio and the light baker are original to this project.
+
+**Scanned materials (CC0, [Poly Haven](https://polyhaven.com/license))**: Granite Tile, Concrete Wall 006, Concrete Wall 008, Concrete Floor 02, Long White Tiles.
+
+**Poster photographs (CC0, [Wikimedia Commons](https://commons.wikimedia.org/))**
+- View of Mount Fuji from Lake Ashi
+- Bowl of shio ramen with pork
+- Enko-ji, Kyoto (Enkoji7735)
+- Takao, Kyoto, Part II (TakaoKyoto6142)
+- Roppongi at night seen from Shibuya Stream
+- Shinjuku (Shinjuku258)
+- Whiskey (Lagavulin 16) im Centrale in Tübingen
+
+**Typeface**: Noto Sans JP (SIL Open Font License 1.1), via Fontsource.
+
+Advertisers, restaurants and products on the posters and machines are fictional. This is not affiliated with Tokyo Metro.

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Walkable scene</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='12' fill='%23efeee8' stroke='%233f6a6e' stroke-width='5'/%3E%3C/svg%3E">
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}html,body{margin:0;height:100%;background:#0b0c0d;overflow:hidden;font:500 13px/1.45 Lat,Jp,"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;color:#dddcd5}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:0}
+#load{position:fixed;inset:0;display:grid;place-content:center;background:#101213;transition:opacity .8s;z-index:3}.ready #load{opacity:0;pointer-events:none}
+.sign{width:min(560px,88vw);background:#e9e8e2;color:#1d2124}.sign .top{display:flex;gap:22px;align-items:center;padding:26px 28px 22px}
+.ring{flex:none;width:78px;height:78px;border-radius:50%;border:10px solid #3f6a6e;display:grid;place-content:center;text-align:center;font-weight:700;line-height:1.05;font-size:20px}
+.sign h1{margin:0;font-size:clamp(28px,7vw,44px);line-height:1.1;font-weight:700}.sign p{margin:4px 0 0;font-size:17px}
+.track{height:34px;background:#3f6a6e;position:relative;overflow:hidden}#bar{position:absolute;inset:0;background:#24474a;transform:scaleX(0);transform-origin:0 0;transition:transform .35s}
+#step{margin-top:14px;color:#a9aaa4;min-height:1.5em}
+#tools{position:fixed;left:16px;bottom:16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;max-width:calc(100vw - 32px)}
+button,select{font:inherit;color:inherit;background:rgba(18,20,21,.78);border:1px solid rgba(221,220,213,.24);padding:7px 11px;border-radius:3px;cursor:pointer}button:hover{background:rgba(48,52,54,.88)}button:focus-visible,select:focus-visible{outline:2px solid #d9a52a;outline-offset:2px}
+#keys{padding:7px 11px;background:rgba(18,20,21,.62);border-radius:3px;color:#c4c3bc}kbd{font:inherit;color:#fff8e6}
+#perf{position:fixed;right:16px;top:16px;width:216px;padding:12px 14px;background:rgba(16,18,19,.86);border-radius:3px;font-variant-numeric:tabular-nums}#perf[hidden]{display:none}#perf canvas{display:block;width:100%;height:44px;margin:6px 0 8px}#perf dl{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin:0 0 8px}#perf dt{color:#9b9c96}#perf dd{margin:0;text-align:right}#perf b{font-size:26px;font-weight:700}
+.clean #tools,.clean #perf{display:none}@media (pointer:coarse){#keys{display:none}}
+</style>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="Walkable 3D view"></canvas>
+<div id="load" role="status"><div class="sign"><div class="top"><div class="ring">N</div><div><h1>北ロビー</h1><p>North lobby</p></div></div><div class="track"><div id="bar"></div></div></div><div id="step"></div></div>
+<div id="tools"><button id="b-mood" title="Switch lighting (T)"><span id="mood">21:42</span></button><button id="b-sound" aria-pressed="true">Sound on</button><button id="b-perf" title="Performance (P)">Perf</button><span id="keys"><kbd>WASD</kbd> walk · <kbd>Shift</kbd> run · <kbd>C</kbd> crouch · drag or double-click to look · <kbd>1–4</kbd> views · <kbd>T</kbd> time · <kbd>P</kbd> perf · <kbd>H</kbd> hide</span></div>
+<div id="perf" hidden><b id="fps">–</b> fps <span id="ms" style="float:right;margin-top:12px"></span><canvas id="spark" width="188" height="44"></canvas><dl><dt>Backend</dt><dd id="backend"></dd><dt>Draw calls</dt><dd id="calls"></dd><dt>Triangles</dt><dd id="tris"></dd><dt>Internal</dt><dd id="size"></dd></dl><label>PixelRatio <select id="ratio" style="float:right;padding:3px 6px"><option value="0">Auto</option><option>0.5</option><option>0.75</option><option>1</option><option>1.5</option><option>2</option></select></label></div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

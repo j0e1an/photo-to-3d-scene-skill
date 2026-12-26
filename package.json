@@ -1,0 +1,28 @@
+{
+  "name": "sanchome-station",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "assets": "node scripts/fetch-assets.mjs",
+    "dev": "vite --host 127.0.0.1 --port 5190",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 5191",
+    "lan": "vite preview --host 0.0.0.0 --port 5191 --strictPort",
+    "bake": "node scripts/bake.mjs",
+    "capture": "node scripts/capture.mjs",
+    "check": "node scripts/check.mjs",
+    "verify": "npm run bake && npm run build && npm run check && npm run capture"
+  },
+  "dependencies": {
+    "@fontsource/noto-sans-jp": "^6.0.0",
+    "three": "^0.188.0",
+    "three-mesh-bvh": "^0.10.1"
+  },
+  "devDependencies": {
+    "@types/three": "^0.188.0",
+    "playwright": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}

@@ -1,0 +1,36 @@
+# How the renderer works
+
+Read this only to change `src/engine/` or `scripts/bake.ts`. Everything here is implemented in the starter; the code is the reference.
+
+## One frame
+
+1. `lighting.ts`: fog, one shadow-casting overhead light (floors only, contact shadows), one 384-pixel reflection cube of the lit scene, filtered with PMREM. No ambient light of any kind.
+2. `materials.ts`: every material gets diffuse light from the baked probes and specular light from the reflection cube.
+3. `optics.ts`, all in linear HDR: scene with 8-sample jitter; linear depth; half-size ambient occlusion; half-size screen-space reflections on `REFLECTORS`; combine; temporal anti-aliasing (closest-depth reprojection, Catmull-Rom history, YCoCg variance clipping); dust; five-level bloom; film stage (lens, vignette, tone curve, desaturation, shadow lift, sRGB, grain).
+
+## Baked light (`scripts/bake.ts`)
+
+- The scene becomes triangles in a `three-mesh-bvh` tree, traced in a WebGL2 shader.
+- Each probe sends 256 directions, 4 bounces. At each hit, 8 candidate lamps are weighted and one is tested with a **real shadow ray**. Never replace the shadow ray by a formula: that flattens all shadows.
+- 80% of candidates come from nearby lamps, 20% from all, with exact probabilities. Without this, scenes with many lamps get blotches.
+- Both moods use the same paths and go into two files, `active.bin` and `night.bin`: six directions per cell (+x -x +y -y +z -z), half floats.
+- Cells inside solids are detected and filled from their neighbours, so walls do not go dark.
+- Lamps registered with `nee = true` are not counted again when a ray hits them by chance.
+- `auditLamps()` compares glowing surfaces with registered lamps. It replaced a statistic on bright cells, which missed planted faults and also flagged good bakes.
+
+## Facts about three 0.188
+
+- There is **no** `context.iblIrradiance`. Probe light is added by a `LightingNode` returned from `material.setupEnvironment`: irradiance x PI into `context.irradiance`, reflections into `context.radiance`. Adding the PMREM as diffuse too would count light twice.
+- Textures of render targets are flipped automatically on WebGL2. All passes use one top-down UV. Only clip depth differs: WebGPU 0 to 1, WebGL2 -1 to 1.
+- `renderer.outputColorSpace = LinearSRGBColorSpace` and `NoToneMapping`, because the film stage does both.
+- Use `PCFShadowMap`. `PCFSoftShadowMap` is gone.
+- Set `customProgramCacheKey` on custom materials, or different materials share one shader.
+- The browser may not offer WebGPU. Never treat the WebGL2 fallback as an error; test both.
+
+## Geometry pipeline
+
+`Builder` writes parts directly into one bucket per material, in world space. `batch()` turns buckets into about 25 to 100 draw calls. Colour, roughness and metalness are per vertex, so 60 paints cost one draw call. Prints go into 4096-pixel atlas pages with padding. Lamp groups stay separate, so each can be switched off at night.
+
+## Numbers from the finished station
+
+688,000 triangles baked, 207 lamps, 54,000 open probes, full bake 4 minutes in software. Per picture 84 to 136 draw calls and 0.9 to 1.8 million triangles. WebGPU and WebGL2 pictures differ by under 1%. Baked light 8 MB, scans 20 MB.

@@ -1,0 +1,112 @@
+# Shinjuku-sanchōme, 21:42
+
+A walkable Tokyo subway station that runs in the browser in real time, built to look like a photograph. Three.js WebGPU with a WebGL2 fallback.
+
+![The platform at 21:42, with tiled floor reflections, hanging signs and platform doors](docs/01-hero-active.jpg)
+
+| | |
+| --- | --- |
+| ![Train standing at the platform with its doors open](docs/02-train-doors-tunnel.jpg) | ![Escalator and stairs up to the concourse](docs/03-escalator-b1f.jpg) |
+| ![Close-up of the vending machines](docs/04-vending-closeup.jpg) | ![The same platform after midnight, lit by a few lamps](docs/05-hero-late-night.jpg) |
+| ![Symmetrical view along the platform](docs/06-wide-overview.jpg) | ![Upper concourse with ticket gates](docs/07-concourse.jpg) |
+
+These are unretouched captures of the running scene.
+
+## Run it
+
+You need [Node.js](https://nodejs.org) (tested on version 24) and a current browser.
+
+```sh
+git clone https://github.com/j0e1an/sanchome-station.git
+cd sanchome-station
+npm install
+npm run build
+npm run preview
+```
+
+Open http://127.0.0.1:5191. The baked light, textures and photographs are included, so there is nothing else to download.
+
+To open it from another device on your network, use `npm run lan` instead of `npm run preview`. Browsers allow WebGPU only on https or localhost, so other devices get the WebGL2 version.
+
+## Controls
+
+| Input | Action |
+| --- | --- |
+| `W` `A` `S` `D` | Walk (`Shift` runs, `C` crouches) |
+| Drag, or double-click to lock the pointer | Look around |
+| `1` to `5` | Jump to a view |
+| `T` | Switch between 21:42 and 00:38 |
+| `P` | Performance panel |
+| `H` | Hide the interface |
+| Touch | Left side walks, right side looks |
+
+## What is in the scene
+
+- An island platform with arriving, stopping and departing trains, and platform doors that open with them
+- Stairs and a moving escalator to an upper concourse with ticket gates
+- Two moods: at night, lamps really switch off and amber emergency lights take over
+- Signs, posters, timetables and departure boards, all drawn in code
+- Synthesised sound: room tone, trains, door chimes and footsteps
+
+## How it works
+
+- **Baked light.** A path tracer running in the browser follows light for four bounces from 207 lamps and stores it in a 3D grid, once for each mood. The scene uses no flat ambient light.
+- **Materials.** Shaders combine scanned surfaces with tile joints, dirt, scratches and polished walking lanes.
+- **Image.** Ambient occlusion, screen-space reflections, temporal anti-aliasing, dust, bloom and a film stage.
+- **Automatic checks.** Scripts walk through the station, take the photographs above, and fail on errors or blank images.
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Development server on port 5190 |
+| `npm run bake` | Recompute the light, about 4 minutes on 8 CPU cores (`GPU=1 npm run bake` uses a graphics card) |
+| `npm run check` | Test movement, collision, trains and controls |
+| `npm run capture` | Take the seven photographs into `shots/` |
+| `npm run verify` | Bake, build, check and capture |
+| `npm run assets` | Download the textures and photographs again |
+
+Run `npm run build` before `check` or `capture`, and `npm run bake` after moving geometry or lamps. The baking and test scripts need Chromium: `npx playwright install chromium`.
+
+<details>
+<summary>URL options and source files</summary>
+
+`?view=hero|tunnel|stairs|vending|overview|concourse`, `&mood=night`, `&train=stop|approach|clear|auto`, `&pr=1.5` (pixel ratio), `&backend=webgl`, `&freeze`, `&clean`
+
+| File | Contents |
+| --- | --- |
+| `src/config.ts` | Dimensions, light levels, views |
+| `src/shell.ts`, `ascent.ts`, `gates.ts`, `props.ts`, `train.ts` | The station and trains |
+| `src/prints.ts` | Signs, posters, weathering |
+| `src/kit.ts`, `batch.ts` | Geometry builder, merging, texture atlas |
+| `src/materials.ts`, `lighting.ts`, `optics.ts` | Surfaces, light, image processing |
+| `scripts/bake.ts` | The path tracer |
+
+</details>
+
+## Build your own: the AI skill
+
+[`skill/`](skill/) teaches an AI coding agent to build scenes like this one. It contains a starter room that already renders, an ordered task list with a "done when" for each step, size and colour tables, recipes for objects, a debugging table and a scoring sheet for the pictures.
+
+![The starter room that the skill begins with](skill/references/shots/starter-01-hero-day.jpg)
+
+Copy it to the folder where your agent looks for skills, for example:
+
+```sh
+mkdir -p ~/.claude/skills
+cp -r skill ~/.claude/skills/photoreal-threejs-architect
+```
+
+Then ask for a scene, such as "build a walkable, photorealistic hotel lobby". You can also use the starter without an agent:
+
+```sh
+sh skill/scripts/new-project.sh /absolute/path/to/new-project
+```
+
+## Limits
+
+- Developed and tested with software rendering. Frame rate on real graphics cards has not been measured; `P` shows yours.
+- Touch controls and sound have not been checked on real devices.
+- The station is inspired by the real one and is not an exact copy.
+
+## Credits
+
+Textures from [Poly Haven](https://polyhaven.com) and photographs from Wikimedia Commons, all CC0. Typeface: Noto Sans JP (SIL Open Font License). Details in [CREDITS.md](CREDITS.md). The shops and products shown are fictional. Not affiliated with Tokyo Metro.
