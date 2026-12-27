@@ -7,7 +7,7 @@ import { launch } from './browser.mjs'
 import { findServer, run, upload } from './comfy.mjs'
 import { people, sense } from './sense.mjs'
 import { oddSizes } from './sizes.mjs'
-import { record } from './status.mjs'
+import { record, result } from './status.mjs'
 
 const form = `{
   "style": "small pharmacy in a side street of Lisbon, winter evening, cool white tube lamps, white wall tiles, grey stone floor, about 15 years old, clean",
@@ -157,7 +157,7 @@ const made = await page.evaluate(
         const x = cx - dx * back + dz * s * B, z = cz - dz * back + dx * s * B
         if (!inThing(x, z)) { best = [x, z]; break search }
       }
-      const c = new T.PerspectiveCamera(80, 1, 0.08, 400)
+      const c = new T.PerspectiveCamera(80, 1, 0.08, 4000)
       c.position.set(best[0], eye, best[1])
       c.lookAt(best[0] + dx * 5, eye - 0.5, best[1] + dz * 5)
       // a thing right before the camera that covers most of the view is left out of this view, or nothing of the wall is seen
@@ -188,7 +188,7 @@ const made = await page.evaluate(
       ug.font = 'bold 19px sans-serif'
       r.setSize(M, M)
       for (const [i, f] of folk.entries()) {
-        const c = new T.PerspectiveCamera(75, 1, 0.05, 400)
+        const c = new T.PerspectiveCamera(75, 1, 0.05, 4000)
         c.position.set(...f.pos)
         c.lookAt(...f.look)
         r.render(sc, c)
@@ -199,7 +199,7 @@ const made = await page.evaluate(
       use = uc.toDataURL('image/jpeg', 0.9)
     }
     // the photograph with the outlines of the blocks, from its measured camera
-    const m = await createImageBitmap(await (await fetch(src)).blob()), w = 900, h = Math.round((900 * m.height) / m.width), c = new T.PerspectiveCamera(cam.fov ?? 54, w / h, 0.05, 400)
+    const m = await createImageBitmap(await (await fetch(src)).blob()), w = 900, h = Math.round((900 * m.height) / m.width), c = new T.PerspectiveCamera(cam.fov ?? 54, w / h, 0.05, 4000)
     c.position.set(...cam.pos)
     c.lookAt(...cam.look)
     r.setSize(w, h)
@@ -207,6 +207,17 @@ const made = await page.evaluate(
     r.render(sc, c)
     q.drawImage(r.domElement, 0, 0)
     q.drawImage(m, w + 10, 0, w, h)
+    // places that shine in the photograph and are black in the model: something is missing there, or something else stands in front
+    const tiles = (x0) => {
+      const s = Object.assign(document.createElement('canvas'), { width: 160, height: 90 }), k = s.getContext('2d'), l = new Array(144).fill(0)
+      k.imageSmoothingQuality = 'high'
+      k.drawImage(o, x0, 0, w, h, 0, 0, 160, 90)
+      const d = k.getImageData(0, 0, 160, 90).data
+      for (let i = 0; i < 14400; i++) l[Math.floor(i / 1600) * 16 + Math.floor((i % 160) / 10)] += (0.3 * d[i * 4] + 0.6 * d[i * 4 + 1] + 0.1 * d[i * 4 + 2]) / 100
+      const row = [...l].sort((a, b) => a - b)
+      return l.map((v) => [v, row.indexOf(v) / 143])
+    }
+    const own = tiles(0), real = tiles(w + 10), black = real.map((v, i) => (v[1] > 0.5 && v[0] > 70 && own[i][0] < 50 && own[i][1] < 0.5 ? i : -1)).filter((i) => i >= 0)
     r.setClearColor(0, 0)
     const r2 = new T.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true })
     r2.setSize(w, h)
@@ -225,7 +236,10 @@ const made = await page.evaluate(
       q.fillStyle = '#ffe600'
       q.fillText(t.name, x, y)
     }
-    return { blocks: out.toDataURL('image/png'), check: o.toDataURL('image/jpeg', 0.9), hid, use }
+    q.lineWidth = 3
+    q.strokeStyle = '#00e5ff'
+    if (black.length >= 6) for (const i of black) for (const x of [0, w + 10]) q.strokeRect(x + (i % 16) * (w / 16) + 2, Math.floor(i / 16) * (h / 9) + 2, w / 16 - 4, h / 9 - 4)
+    return { black: black.length, blocks: out.toDataURL('image/png'), check: o.toDataURL('image/jpeg', 0.9), hid, use }
   },
   { R, things: T, cam, src: data(photo), folk: people(T, R) },
 )
@@ -240,6 +254,19 @@ if (made.use) {
   save('refs/invented/use.jpg', made.use)
   console.log('OPEN refs/invented/use.jpg too: the room through the eyes of the people who use it. Would YOU hang it so? Is something in the way, out of reach, not where the hand or the eye expects it?')
 }
+// after three tries it goes on, and the user is told
+const dark = made.black >= 6, darkTries = dark ? (result('panel-dark')?.tries ?? 0) + 1 : 0
+record('panel-dark', !dark, { tries: darkTries, tiles: made.black })
+if (dark && darkTries <= 3) {
+  await b.close()
+  await vite.close()
+  stop(`${Math.round((made.black / 144) * 100)} % of the picture shines in refs/${main}.jpg and is black in your model. OPEN refs/invented/check.jpg: the light blue frames, the same places left and right.
+  What is it in the photograph: signs, lit windows, a tower, the bright end of a street? Then one of these is true:
+  - it is not in panel.json yet, or its colour in rough.mjs is dark: things that shine get the colour they have in the photograph
+  - something of yours stands before it: too wide, too near or at the wrong side. Compare left and right what is in front of what
+  The end of a street or hall is often what the picture is about: build it, however far away it is.`)
+}
+if (dark) console.log(`TELL THE USER: ${Math.round((made.black / 144) * 100)} % of the picture shines in the photograph and is still black in the model (light blue frames in refs/invented/check.jpg).`)
 // the same places as lines for the construction plan
 writeFileSync(
   'refs/invented/layout.txt',
@@ -323,4 +350,4 @@ if (pic) {
   save('refs/invented/mood.jpg', mood)
   console.log('refs/invented/mood.jpg     Only for materials and mood. Where it differs from sheet.jpg, sheet.jpg is right.')
 }
-await end(true, { model: true, real: !!pic })
+await end(true, { model: true, real: !!pic, black: made.black })
