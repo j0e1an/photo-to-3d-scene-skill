@@ -69,7 +69,8 @@ async function turner(url) {
 }
 /** { url, painter, turner } of the first server that answers. painter (words to picture) and turner (picture to picture) are null when it has no such model that is known here. */
 export async function findServer() {
-  for (const url of servers()) {
+  // newer servers want /api in front of every address, very old ones do not know it
+  for (const url of servers().flatMap((u) => [u.replace(/\/$/, '') + '/api', u])) {
     const how = await json(url + '/system_stats').then(() => painter(url), () => undefined)
     if (how !== undefined) return { url, painter: how, turner: await turner(url).catch(() => null) }
   }
