@@ -19,14 +19,23 @@ export async function walkaround() {
     ray = new THREE.Ray()
 
   // spots: everywhere one can really walk to from the first view
-  const step = 0.8,
-    { nx, nz, pitch, origin } = GRID,
+  const { nx, nz, pitch, origin } = GRID,
+    step = Math.min(0.8, Math.max(0.2, (Math.min(nx, nz) * pitch) / 10)), // small rooms: small steps
     seen = new Set<string>(),
     spots: THREE.Vector3[] = []
   const first = Object.values(VIEWS)[0].pos,
     queue = [[first[0], floorAt(first[0], first[2], first[1] - 1.6) ?? 0, first[2]]]
   const blocked = (x: number, y: number, z: number) =>
     solid.some((s) => Math.abs((s.y ?? 0) - y) < 1.5 && x > s.x0 && x < s.x1 && z > s.z0 && z < s.z1)
+  // the first photograph may be taken from outside the floor or from above a thing: then begin at the free place nearest to it
+  const stands = (x: number, z: number) => {
+    const y = floorAt(x, z, 0)
+    return y !== null && !blocked(x, y, z) && ![[0.24, 0], [-0.24, 0], [0, 0.24], [0, -0.24]].some(([dx, dz]) => floorAt(x + dx, z + dz, y) === null)
+  }
+  const free: number[][] = []
+  for (let x = origin.x + 0.1; x < origin.x + nx * pitch; x += step / 2) for (let z = origin.z + 0.1; z < origin.z + nz * pitch; z += step / 2) if (stands(x, z)) free.push([x, floorAt(x, z, 0)!, z])
+  free.sort((a, c) => Math.hypot(a[0] - first[0], a[2] - first[2]) - Math.hypot(c[0] - first[0], c[2] - first[2]))
+  if (free[0]) queue.push(free[0])
   while (queue.length && seen.size < 6000) {
     const [x, y, z] = queue.pop()!,
       key = `${Math.round(x / step)},${Math.round(y / 1.5)},${Math.round(z / step)}`

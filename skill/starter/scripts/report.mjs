@@ -7,7 +7,8 @@ const names = {
   light: 'Light data',
   check: 'Walking and controls',
   ...(existsSync('panel.json') && !existsSync('IMPROVE.md') ? { judge: 'The strict judge' } : {}),
-  walkaround: 'No holes, enough detail',
+  walkaround: 'No holes',
+  stands: 'Nothing floats',
   objects: 'Objects photographed',
   flicker: 'Nothing shimmers',
   around: 'Looked all round',
@@ -23,8 +24,8 @@ for (const [k, label] of Object.entries(names)) {
 }
 const J = existsSync('panel.json') && result('judge')
 if (J) console.log(`Judge: ${J.points} of 100 points.${J.faults?.length ? ' Still wrong: ' + J.faults.slice(0, 6).map((f) => `${f.thing} (${f.kind})`).join('; ') : ''}`)
-const changedPlan = (result('approved')?.prints?.length ?? 1) - 1
-if (changedPlan > 0) console.log(`THE APPROVED PLAN WAS CHANGED ${changedPlan} TIME(S) while building. The judge compares with the plan as it is now. Tell the user what was changed and why.`)
+const moved = result('approved')?.moved ?? []
+if (moved.length) console.log(`THE APPROVED PLAN WAS CHANGED while building. Tell the user:\n${moved.slice(0, 12).map((m) => `  ${m.name}: ${m.what}   reason: ${m.why || 'NONE GIVEN'}`).join('\n')}`)
 if (existsSync('BRIEF.md')) for (const l of readFileSync('BRIEF.md', 'utf8').split('\n').filter((l) => l.startsWith('|') && l.includes('ON PURPOSE:'))) console.log(`Judge overruled: ${l.split('|')[1].trim()}: ${l.split('ON PURPOSE:')[1].replace(/\|\s*$/, '').trim()}`)
 const choice = existsSync('CHOICE.md') ? readFileSync('CHOICE.md', 'utf8').split('\n').filter((l) => l.startsWith('- ')) : []
 if (choice.some((l) => l.includes('___'))) console.log('Asked the user             NOT YET about: ' + choice.filter((l) => l.includes('___')).map((l) => l.slice(2).split(/[:.,(]/)[0].trim()).join('; '))

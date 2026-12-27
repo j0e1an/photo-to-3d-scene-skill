@@ -1,0 +1,156 @@
+// The measuring part of npm run stands. The whole scene is filled into small cells; cells that touch belong together. What does not belong to the ground floats.
+import * as THREE from 'three'
+import { MeshBVH } from 'three-mesh-bvh'
+import { VIEWS } from '../src/config'
+import { loadPrintAssets } from '../src/engine/draw'
+import type { Builder } from '../src/engine/kit'
+import { LAYOUT } from '../src/layout'
+import { buildMoving, buildStatic, floorAt } from '../src/scene'
+
+export async function stands() {
+  await loadPrintAssets()
+  const { b } = buildStatic(),
+    box = new THREE.Box3(),
+    v = new THREE.Vector3(),
+    tri: number[] = [],
+    who: string[] = [],
+    names: string[] = []
+  const all: Builder[] = [b, ...buildMoving().map((m) => m.b)]
+  const real = (k: { surf: { kind?: string; sky?: boolean } }) => k.surf.kind !== 'decal' && k.surf.kind !== 'water' && !k.surf.sky
+  for (const q of all) for (const k of q.buckets.values()) if (real(k)) for (let i = 0; i < k.pos.length; i += 3) box.expandByPoint(v.fromArray(k.pos, i))
+  const size = box.getSize(new THREE.Vector3()),
+    cell = Math.min(0.2, Math.max(0.03, Math.max(size.x, size.z) / 450)),
+    nx = Math.ceil(size.x / cell) + 3,
+    ny = Math.ceil(size.y / cell) + 3,
+    grid = new Map<number, number>(), // cell -> number of the piece
+    parent: number[] = [],
+    root = (i: number): number => {
+      while (parent[i] !== i) i = parent[i] = parent[parent[i]]
+      return i
+    },
+    key = (x: number, y: number, z: number) => (Math.floor((x - box.min.x) / cell) + 1) + nx * (Math.floor((y - box.min.y) / cell) + 1 + ny * (Math.floor((z - box.min.z) / cell) + 1))
+  const owner = new Map<string, number>()
+  const id = (n: string) => owner.get(n) ?? (owner.set(n, names.push(n) - 1), names.length - 1)
+  const own: number[] = []
+  const put = (x: number, y: number, z: number, o: number) => {
+    const k = key(x, y, z)
+    if (grid.has(k)) return
+    grid.set(k, parent.push(parent.length) - 1)
+    own.push(o)
+  }
+  const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3()
+  /** points on a triangle, closer together than the cells */
+  const fill = (use: (x: number, y: number, z: number) => void) => {
+    const n = Math.max(1, Math.ceil(Math.max(A.distanceTo(B), B.distanceTo(C), C.distanceTo(A)) / (cell * 0.9)))
+    for (let i = 0; i <= n; i++) for (let j = 0; j <= n - i; j++) {
+      const p = i / n, q = j / n, r = 1 - p - q
+      use(A.x * p + B.x * q + C.x * r, A.y * p + B.y * q + C.y * r, A.z * p + B.z * q + C.z * r)
+    }
+  }
+  const M = new THREE.Matrix4()
+  const add = (q: Builder, name?: string) => {
+    for (const k of q.buckets.values()) {
+      if (!real(k)) continue
+      let o = 0
+      for (let i = 0; i < k.idx.length; i += 3) {
+        while (o + 1 < k.own.length && k.own[o + 1][0] <= i) o++
+        const n = id(name ?? k.own[o]?.[1] ?? '')
+        A.fromArray(k.pos, k.idx[i] * 3); B.fromArray(k.pos, k.idx[i + 1] * 3); C.fromArray(k.pos, k.idx[i + 2] * 3)
+        tri.push(A.x, A.y, A.z, B.x, B.y, B.z, C.x, C.y, C.z)
+        fill((x, y, z) => put(x, y, z, n))
+      }
+    }
+    // the same thing at many places: its points once, then at every place
+    for (const s of q.swarms) {
+      const pts = new Map<string, number[]>()
+      for (const k of s.b.buckets.values()) {
+        if (!real(k)) continue
+        for (let i = 0; i < k.idx.length; i += 3) {
+          A.fromArray(k.pos, k.idx[i] * 3); B.fromArray(k.pos, k.idx[i + 1] * 3); C.fromArray(k.pos, k.idx[i + 2] * 3)
+          fill((x, y, z) => pts.set([x, y, z].map((c) => Math.round((c / cell) * 1.5)).join(), [x, y, z]))
+        }
+      }
+      const n = id(name ?? (s.own || s.name)),
+        list = [...pts.values()],
+        bb = new THREE.Box3().setFromPoints(list.map((p) => new THREE.Vector3().fromArray(p)))
+      for (const m of s.at) {
+        for (const p of list) (v.fromArray(p).applyMatrix4(m), put(v.x, v.y, v.z, n))
+        // for the cameras a block is enough
+        const g = new THREE.BoxGeometry(...bb.getSize(new THREE.Vector3()).toArray()).translate(...bb.getCenter(new THREE.Vector3()).toArray()).applyMatrix4(M.copy(m)).toNonIndexed().attributes.position.array
+        for (const c of g) tri.push(c)
+      }
+    }
+  }
+  for (const q of all) add(q)
+  const near: number[] = []
+  for (let z = 0; z <= 1; z++) for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) if (z * nx * ny + y * nx + x > 0) near.push(x + nx * (y + ny * z))
+  for (const [k, i] of grid) for (const d of near) {
+    const j = grid.get(k + d)
+    if (j !== undefined) parent[root(i)] = root(j)
+  }
+  // the ground is the piece with most cells; whatever stands at the height of a floor is carried too
+  const pieces = new Map<number, { n: number; box: THREE.Box3; own: Map<number, number> }>()
+  for (const [k, i] of grid) {
+    const r = root(i), x = (k % nx) - 1, y = (Math.floor(k / nx) % ny) - 1, z = Math.floor(k / nx / ny) - 1
+    let p = pieces.get(r)
+    if (!p) pieces.set(r, (p = { n: 0, box: new THREE.Box3(), own: new Map() }))
+    p.n++
+    p.box.expandByPoint(v.set(box.min.x + (x + 0.5) * cell, box.min.y + (y + 0.5) * cell, box.min.z + (z + 0.5) * cell))
+    p.own.set(own[i], (p.own.get(own[i]) ?? 0) + 1)
+  }
+  const list = [...pieces.values()].sort((a, c) => c.n - a.n),
+    floats = new Map<string, { name: string; count: number; at: number[]; size: number[]; gap: number; free: boolean }>(),
+    geo = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(tri), 3)),
+    bvh = new MeshBVH(geo),
+    ray = new THREE.Ray(),
+    title = (o: string) => (o.startsWith('#') ? LAYOUT[+o.slice(1)]?.name ?? o : o)
+  for (const p of list.slice(1)) {
+    const s = p.box.getSize(new THREE.Vector3()).addScalar(cell),
+      at = p.box.getCenter(new THREE.Vector3())
+    if (Math.max(s.x, s.y, s.z) < Math.max(0.08, cell * 1.5)) continue // crumbs
+    const f = floorAt(at.x, at.z, p.box.min.y)
+    if (f !== null && Math.abs(p.box.min.y - f) < cell * 2) continue
+    if (p.box.min.y < box.min.y + cell * 2) continue
+    const o = names[[...p.own].sort((a, c) => c[1] - a[1])[0][0]],
+      name = title(o)
+    // distance to what is not part of it
+    let gap = 0
+    const wide = p.box.clone().expandByScalar(cell)
+    for (let i = 0; i < 90; i++) {
+      const y = 1 - (2 * (i + 0.5)) / 90, r = Math.sqrt(1 - y * y), a = i * 2.39996323
+      ray.origin.copy(at); ray.direction.set(Math.cos(a) * r, y, Math.sin(a) * r)
+      for (const h of bvh.raycast(ray, THREE.DoubleSide)) {
+        if (wide.containsPoint(h.point)) continue
+        const d = wide.distanceToPoint(h.point)
+        if (!gap || d < gap) gap = d
+      }
+    }
+    if (gap && gap < cell) continue // nearly touching: not visible
+    const q = floats.get(name)
+    if (q) q.count++
+    else floats.set(name, { name, count: 1, at: at.toArray(), size: s.toArray(), gap, free: o.startsWith('#') && !!(LAYOUT[+o.slice(1)] as { floats?: string })?.floats })
+  }
+  // cameras: the first one belongs to the photograph and may stand outside
+  const cameras: { name: string; at: number[]; why: string }[] = [],
+    views = Object.values(VIEWS)
+  for (const w of views.slice(1)) {
+    const at = new THREE.Vector3().fromArray(w.pos),
+      ahead = new THREE.Vector3().fromArray(w.look).sub(at).normalize(),
+      side = new THREE.Vector3().crossVectors(ahead, new THREE.Vector3(0, 1, 0)).normalize(),
+      up = new THREE.Vector3().crossVectors(side, ahead),
+      t = Math.tan(((w.fov ?? 60) * Math.PI) / 360)
+    let close = 0, back = 0, n = 0
+    for (let i = -8; i <= 8; i++) for (let j = -5; j <= 5; j++) {
+      ray.origin.copy(at)
+      ray.direction.copy(ahead).addScaledVector(side, (i / 8) * t * 1.7).addScaledVector(up, (j / 5) * t).normalize()
+      n++
+      const h = bvh.raycastFirst(ray, THREE.DoubleSide)
+      if (!h) continue
+      if (h.distance < 0.7) close++
+      if (h.face && h.face.normal.dot(ray.direction) > 0 && h.distance < 1.5) back++
+    }
+    if (back / n > 0.12) cameras.push({ name: w.name, at: w.pos as number[], why: 'stands inside something: one sees its inner side' })
+    else if (close / n > 0.25) cameras.push({ name: w.name, at: w.pos as number[], why: `has something less than 0.7 m before it on ${Math.round((close / n) * 100)} % of the picture` })
+  }
+  return { floats: [...floats.values()].sort((a, c) => Math.max(...c.size) * c.count - Math.max(...a.size) * a.count), cameras, views: views.length, cell }
+}

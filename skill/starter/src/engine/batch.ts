@@ -1,5 +1,6 @@
 // Turns builder buckets into a handful of meshes: prints are MaxRects-packed into 4K atlases
 // (4 px extruded border), untextured paints carry roughness/metalness in their UVs.
+import { lightGeometry } from './light'
 import * as THREE from 'three'
 import { LIGHT } from '../config'
 import type { Bucket, Builder, Surf } from './kit'
@@ -183,15 +184,22 @@ export function swarms(builder: Builder, atlas: Atlas, make: MakeMaterial): THRE
   const all = new THREE.Group(),
     p = new THREE.Vector3()
   for (const s of builder.swarms) {
-    const proto = batch(s.b, atlas, make),
+    const proto = batch(s.b, atlas, make).children as THREE.Mesh[],
       cells = new Map<string, THREE.Matrix4[]>()
+    // many and detailed: a lighter version with the same surfaces is drawn from the distance `near` on
+    const tris = proto.reduce((n, o) => n + o.geometry.index!.count / 3, 0),
+      box = new THREE.Box3()
+    for (const o of proto) box.expandByObject(o)
+    const near = tris > 150 && tris * s.at.length > 150000 ? Math.max(3, box.getSize(p).length() * 6) : 0,
+      kinds = [{ list: proto, near, far: near ? 0 : 1 }]
+    if (near) kinds.push({ far: 1, near, list: proto.map((o) => Object.assign(o.clone(), { geometry: lightGeometry(o.geometry, Math.min(0.5, Math.max(0.05, 160 / tris))) })) })
     for (const m of s.at) {
       p.setFromMatrixPosition(m)
       const k = [p.x, p.y, p.z].map((v) => Math.floor(v / 4)).join()
       cells.set(k, [...(cells.get(k) ?? []), m])
     }
     for (const list of cells.values())
-      for (const o of proto.children as THREE.Mesh[]) {
+      for (const { list: version, near, far } of kinds) for (const o of version) {
         const i = new THREE.InstancedMesh(o.geometry, o.material, list.length)
         list.forEach((m, n) => i.setMatrixAt(n, m))
         i.name = 'many ' + s.name + '|' + o.name
@@ -199,7 +207,7 @@ export function swarms(builder: Builder, atlas: Atlas, make: MakeMaterial): THRE
         i.receiveShadow = true
         i.renderOrder = o.renderOrder
         i.computeBoundingSphere()
-        i.userData = { room: s.room, far: s.far, at: i.boundingSphere!.center.clone(), r: i.boundingSphere!.radius }
+        i.userData = { room: s.room, far: s.far, at: i.boundingSphere!.center.clone(), r: i.boundingSphere!.radius, from: near && far ? near : 0, to: near && !far ? near : 0 }
         all.add(i)
       }
   }

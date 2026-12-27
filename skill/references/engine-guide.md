@@ -341,3 +341,23 @@ ok('stairs lead to the upper floor', r.stairs.y > 5, r.stairs.y.toFixed(2))  // 
 ```
 
 Prove that a new test can fail: break the feature, see `FAIL`, restore it.
+
+## People, crowds and many equal things
+
+`npm run people -- sit 8 stand 2 clap 1 cheer 1` fetches people with photographed faces and clothes (Microsoft Rocketbox, MIT licence) and freezes each in a natural posture: `person_sit_01`, `person_stand_01` ... About 8 seconds each. `--as=sports` (also business, police, security, medical, chef, construction, pilot, fire, delivery, party) chooses clothes.
+
+```ts
+// sitting: y = TOP of the seat; standing, clapping, cheering: y = floor. ry = where they look, 0 = +z
+K.crowd(b, 'visitors', seats.filter(() => b.rand() < 0.8).map((s) => ({ x: s.x, y: s.y + 0.42, z: s.z, ry: s.ry })), 'sit clap')
+K.model(b, 'person_stand_01', 6.8, 0, 0.4, -Math.PI / 2)   // one person at one place
+```
+
+- 8 to 12 different people are enough for thousands of seats. Look into the photograph how many seats are free.
+- Leave 0.75 m between seat rows, or knees go into the row in front. A stand needs 0.8 m a row.
+- They do not move. In a place that is photographed empty, leave them out.
+
+`b.many(name, places, make)` draws one thing at thousands of places. If there are many triangles it makes a lighter version by itself, with the same surfaces, and draws it from about six times the size of the thing on. So build ONE good seat for all rows; a second, simple seat for the back rows gets another colour, and one sees the border.
+
+`npm run stands` looks at the finished geometry: pieces that touch nothing, and cameras that stand inside something. Something that hangs free on purpose gets `"floats": "why"` in `panel.json`.
+
+The judge keeps the plan as it was when it first saw it. Changing `panel.json` afterwards does not raise the points. If a photograph or the user shows that the plan was wrong, add `"changed": "photo 03: ..."` or `"changed": "user: ..."` to the thing; the report lists it.

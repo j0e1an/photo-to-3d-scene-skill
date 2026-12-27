@@ -3,6 +3,7 @@
 // Every texel is one path. Columns 0..DIRS-1 leave the probe along a golden spiral and bounce diffusely up to
 // four times; the remaining columns sample the area lights straight from the probe. Light sampling uses
 // resampled importance sampling with one real BVH shadow ray per estimate. Both moods share the same paths.
+import { lighter } from '../src/engine/light'
 import * as THREE from 'three'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 import { BVHShaderGLSL, FloatVertexAttributeTexture, MeshBVH, MeshBVHUniformStruct, SAH } from 'three-mesh-bvh'
@@ -94,7 +95,14 @@ function flatten(st: Builder, open = false) {
     }
   }
   for (const b of st.buckets.values()) add(b)
-  for (const w of st.swarms) for (const m of w.at) for (const b of w.b.buckets.values()) add(b, m)
+  for (const w of st.swarms) {
+    // thousands of detailed things: for the light a simple shape is enough
+    const parts = [...w.b.buckets.values()],
+      tris = parts.reduce((n, b) => n + b.idx.length / 3, 0),
+      share = Math.min(1, 200000 / (tris * w.at.length)),
+      light = share < 1 ? parts.map((b) => Object.assign(Object.create(b), { idx: [...lighter(b.pos, b.idx, Math.max(share, 24 / tris))] }) as typeof b) : parts
+    for (const m of w.at) for (const b of light) add(b, m)
+  }
   for (const v of buildMoving()) if (v.bake) for (const b of v.b.buckets.values()) add(b) // in their rest pose
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))

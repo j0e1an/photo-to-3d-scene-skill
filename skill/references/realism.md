@@ -143,7 +143,7 @@ Real places have all seven layers in every view. Build them in this order. `npm 
 | 6. Fixings | bolts, base plates, clamps, brackets, hinges, handles, locks, cables | under 0.05 m |
 | 7. Wear | dirt, scratches, weak lamp, small misalignment | |
 
-`npm run walkaround` counts what one sees from a typical place in the room. Finished station: 692 parts within 12 m, 51 small parts within 6 m, 11 prints, 31 colours. Limits: 350, 35, 8, 22. Do not add hidden or random parts to reach a number. Add what your photographs show and your scene lacks.
+`npm run walkaround` counts what one sees from a typical place in the room. There is no limit to reach: a packed station shows 692 parts, a clean sports court far fewer. How full your place must be is in its photograph; `npm run compare` measures it (TOO EMPTY). Never add pebbles, plates or stickers to raise a number.
 
 ## Logic
 

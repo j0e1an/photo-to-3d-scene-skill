@@ -53,6 +53,10 @@ for (const b of B) {
 const missing = rows().map((r) => r[0]).filter((n) => !LAYOUT.some((p) => p.name === n))
 if (missing.length) bad.push(`in BRIEF.md, but without a line in src/layout.ts: ${missing.join(', ')}`)
 
+// the judge looks for every thing of the panel under its name: better to notice a different name now than after building
+const unnamed = [...new Set(wish.map((t) => t.name))].filter((n) => !LAYOUT.some((p) => p.name === n))
+if (unnamed.length) bad.push(`in panel.json, but without a line of the same name in src/layout.ts: ${unnamed.join(', ')}. Use the names of panel.json in src/layout.ts, src/objects.ts and BRIEF.md; do not rename the panel`)
+
 // would somebody who uses it hang and place it so?
 if (existsSync('panel.json')) {
   const P = JSON.parse(readFileSync('panel.json', 'utf8')),

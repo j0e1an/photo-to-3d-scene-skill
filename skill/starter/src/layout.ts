@@ -10,6 +10,7 @@ export interface Place {
   size: [number, number, number] // width, height, depth, seen from its front
   ready: boolean
   through?: boolean // one can walk through or under it (hanging signs, lamps, mats)
+  floats?: string // it hangs free on purpose: why (balloon, bird)
 }
 export const LAYOUT: Place[] = [
   // { name: 'wall clock', x: 0, z: -4.9, y: 2.1, size: [0.3, 0.3, 0.05], ready: false },

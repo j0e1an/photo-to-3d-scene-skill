@@ -70,7 +70,8 @@ Go down the list and take the first that gives a thing that looks like the photo
 | **Surface** (floor, wall, wood, metal) | `npm run find -- texture` (Poly Haven, ambientCG) | `npm run surface` with an image generator | drawn in code |
 | **General object** (chair, plant, crate, food) | `npm run find -- model` (Poly Haven, Amazon Berkeley Objects, Google Scanned Objects) | `npm run cad`, or `sculpt` | code |
 | **Made object with exact shape** (machine, tap, handle, lamp, furniture with round-overs) | **`npm run cad`:** exact shapes from formulas, in plain JavaScript ([how](references/engine-guide.md#exact-shapes-npm-run-cad)); `-- --start` makes them from the approved simple models | Sculta (`npm run sculta`, a language of its own); the main way when the user asks for it: `Shapes: sculta` in CHOICE.md | three.js code with `K.three` ([how](references/realism.md#from-a-picture-to-threejs-code)) |
-| **Irregular solid object** (fried food, figure, soft toy) | `npm run find -- model` | `npm run sculpt` (picture to model, ComfyUI) | leave it out; a lump is worse |
+| **People** (visitors, staff, thousands on seats) | `npm run people -- sit 8 stand 2 clap 1`, then `K.crowd` or `K.model` (free, MIT) | `--as=sports`, `police`, `medical`, `chef` ... | leave them out; people made of boxes make a real place look like a toy |
+| **Irregular solid object** (fried food, soft toy) | `npm run find -- model` | `npm run sculpt` (picture to model, ComfyUI) | leave it out; a lump is worse |
 | **Picture** (label, packet, poster, menu, view of the scene, picture of one thing) | an image generator, see below | a crop of the photograph, only as a model to build after | drawn in code |
 | **Sky, view outside** | `npm run find -- sky` | an image generator | |
 
@@ -112,8 +113,9 @@ Each time **stop and wait** for the answer. An error or a notice from the questi
 10. **Download the general, build the special.** Chairs, plants, crates, clocks, food, wood, plaster: search with `npm run find` first (step 4) and take what looks like the photograph. Machines, fittings and furniture you build with `npm run cad`, never from bare boxes; signs you draw; packets, labels and posters get their picture from `npm run paint`; irregular solid things that no collection has (fried food, figures) come from `npm run sculpt`. Only free licences, always credited.
 11. **No pure colours** (`0xffffff`, `0x000000`, `0xff0000`), and no rainbow: take the colours from the photographs.
 12. **Do not edit `src/engine/`** unless a reference tells you to.
-13. **Do not cut output with `tail`, `head` or `grep`.** The commands here print little, and a pipe hides the exit code. Use `npm run -s <command>`.
-14. **Any change to `src/` makes earlier results invalid.** Copy the results for your final message from `npm run report`.
+13. **After your conversation was summarized or shortened, run `npm run next` before anything else.** It knows what is done. Do not write a list of remaining work from memory, and do not skip a step because its tool gave an error: read the error, repair the cause.
+14. **Do not cut output with `tail`, `head` or `grep`.** The commands here print little, and a pipe hides the exit code. Use `npm run -s <command>`.
+15. **Any change to `src/` makes earlier results invalid.** Copy the results for your final message from `npm run report`.
 
 ## Commands
 

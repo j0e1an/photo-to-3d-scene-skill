@@ -1,0 +1,45 @@
+// npm run stands     Looks at the finished geometry itself, not at the plan:
+//  FLOATS: pieces that touch nothing: lamps without a pole, signs without a wall, roofs without posts.
+//  STUCK CAMERA: views of src/config.ts whose camera stands inside or right in front of something.
+// A thing that really hangs free (a balloon, a bird, a thrown ball): give it "floats": "why" in panel.json, or in its line of src/layout.ts.
+import { existsSync, readFileSync } from 'node:fs'
+import { createServer } from 'vite'
+import { launch } from './browser.mjs'
+import { record } from './status.mjs'
+
+const server = await createServer({ logLevel: 'error', server: { host: '127.0.0.1', port: 0, hmr: false } })
+await server.listen()
+const browser = await launch(),
+  page = await browser.newPage()
+page.on('pageerror', (e) => console.error('page error:', e.message))
+await page.goto(server.resolvedUrls.local[0] + 'scripts/detail.html')
+let out
+for (let go = 1; !out; go++)
+  try {
+    out = await page.evaluate(async () => {
+      const load = (p) => import(/* @vite-ignore */ p)
+      return (await load('/scripts/stands.ts')).stands()
+    })
+  } catch (e) {
+    if (go < 4 && /dynamically imported|context was destroyed|navigat|Outdated/i.test(String(e.message))) {
+      await new Promise((f) => setTimeout(f, 1500))
+      await page.goto(server.resolvedUrls.local[0] + 'scripts/detail.html')
+      continue
+    }
+    console.error('STOP: the scene does not build: ' + String(e.message).split('\n')[0])
+    process.exit(1)
+  }
+await browser.close()
+await server.close()
+
+const free = new Set(existsSync('panel.json') ? JSON.parse(readFileSync('panel.json', 'utf8')).things.filter((t) => t.floats).map((t) => t.name) : []),
+  bad = out.floats.filter((f) => !free.has(f.name) && !f.free),
+  p = (v) => `(${v.map((x) => x.toFixed(1)).join(', ')})`
+for (const f of bad.slice(0, 12))
+  console.log(`FAIL  FLOATS: ${f.name || 'something built in src/scene.ts'}: ${f.count > 1 ? f.count + ' pieces touch' : 'a piece touches'} nothing. ${f.count > 1 ? 'One is' : 'It is'} ${f.size.map((v) => v.toFixed(2)).join(' x ')} m, at ${p(f.at)}, ${f.gap ? `${f.gap.toFixed(2)} m from the nearest solid thing` : 'far from everything'}.`)
+if (bad.length) console.log('      What carries it in the photograph? Build that (pole, rod, bracket, beam, wall), or move it to what carries it.')
+for (const c of out.cameras) console.log(`FAIL  STUCK CAMERA: view "${c.name}" at ${p(c.at)} ${c.why}. Move it to a place where a visitor can stand, about 1.6 m above the floor there.`)
+const ok = !bad.length && !out.cameras.length
+console.log(ok ? `PASS  everything is carried by something, ${out.views} cameras stand free` : 'FAILED')
+record('stands', ok, { floats: bad.length, cameras: out.cameras.length })
+process.exit(ok ? 0 : 1)

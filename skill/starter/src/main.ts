@@ -159,7 +159,8 @@ async function start() {
     for (const k of Object.keys(ROOMS)) seen[k] = inside(k) || ROOMS[k].seenFrom.some(inside)
     for (const o of [...room.children, ...crowd.children]) {
       const u = o.userData
-      o.visible = (!u.room || (seen[u.room] ?? true)) && (!u.far || cam.position.distanceTo(u.at) - u.r < u.far)
+      const d = u.at ? cam.position.distanceTo(u.at) - u.r : 0
+      o.visible = (!u.room || (seen[u.room] ?? true)) && (!u.far || d < u.far) && (!u.from || d >= u.from) && (!u.to || d < u.to)
     }
   }
   const optics = new Optics(renderer, scene, cam)

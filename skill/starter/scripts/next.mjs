@@ -7,7 +7,7 @@ import { cadId } from './cad-start.mjs'
 import { bySculta, flat as thinThing, itemPicture, mainThings, missingSides, slug, thorough } from './items.mjs'
 
 const read = f => (existsSync(f) ? readFileSync(f, 'utf8') : ''), blanks = t => (t.match(/___/g) ?? []).length
-const say = (title, text) => { console.log(`\nSTEP ${title}\n\n${text.trim()}\n\nWhen this is done, run "npm run next" again. Do not start with a later step.`); process.exit(0) }
+const say = (title, text) => { console.log(`\nSTEP ${title}\n\n${text.trim()}\n\nWhen this is done, run "npm run next" again. Do not start with a later step. This command is your only list: keep none of your own, also after your memory was summarized.`); process.exit(0) }
 const photos = existsSync('refs') ? readdirSync('refs').filter(f => /^\d+\.jpg$/.test(f)) : []
 const guide = 'the skill folder, references/'
 const calm = thorough()   // the slow way, only when the user wants it
@@ -192,7 +192,7 @@ if (calm) printed('4 of 9, part G')
 
 // 5 ---------------------------------------------------------------- empty building with light
 const scene = readdirSync('src').filter(f => f.endsWith('.ts')).map(f => read('src/' + f)).join('\n'), review = read('REVIEW.md'), walk = result('walkaround')
-const holes = 'Run "npm run walkaround". Lines about holes must be ok now. Lines about parts, prints and colours will fail until step 8; ignore them for now.'
+const holes = 'Run "npm run walkaround". It must say PASS: no holes. The numbers of parts are only for reading.'
 const layout = read('src/layout.ts'), places = [...layout.matchAll(/^\s*\{ *name: *(['"`])(.+?)\1.*$/gm)].map(m => ({ name: m[2], ready: /ready: *true/.test(m[0]) }))
 const inScene = n => new RegExp(`b\\.object\\((['"\`])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\1`).test(scene), homeless = rows.filter(r => !places.some(p => p.name === r[0]) && !(better && inScene(r[0])))
 if (homeless.length) say('5 of 9, part A: the construction plan', `
@@ -203,7 +203,7 @@ First correct GRID and ENV in src/config.ts, because the plan uses them: the edg
 if (!result('plan')?.ok) say('5 of 9, part A: the construction plan', `
 Run:  npm run plan     ${result('plan') ? 'The last run found: ' + result('plan').bad.slice(0, 6).join('; ') : ''}
 It finds things that overlap, float or cannot be carried. Correct src/layout.ts until it passes, and OPEN shots/plan.jpg: same sides and distances as in refs/${main}.jpg, fronts (red points) turned to the people?`)
-const motion = plan.split('\n').find(l => l.startsWith('- What moves'))?.replace(/^.*?: /, '') ?? '', still = /^\W*(nothing|none|no)\b/i.test(motion)
+const motion = plan.split('\n').find(l => l.startsWith('- What moves'))?.replace(/^- What moves( \([^)]*\))?(, or the word nothing)?: */, '') ?? '', still = /^\W*(nothing|none|no)\b/i.test(motion)
 if (!still && !/^\s*\{ *name:/m.test(read('src/moves.ts'))) say('5 of 9, part B: how things move', `
 You wrote: ${motion.slice(0, 300)}
 Decide for each moving thing how it works physically, and write one line in src/moves.ts: which way, how fast, how quickly it speeds up and brakes, where and how long it stops, what starts it.
@@ -239,6 +239,9 @@ Run:  npm run match -- scene     (after npm run try -- 01)
 ${result('blockout') ? 'Not there yet: ' + result('blockout').bad.join(', ') : ''}
 ${better ? 'Move and resize the things that are there until it passes, and take away what the photograph does not have. A large thing that is missing altogether gets a line in src/layout.ts.' : 'Correct places and sizes in src/layout.ts until it passes.'} Then open shots/01-*.png beside refs/${main}.jpg.`)
 if (!walk || (walk.share > 0.002 && !review.includes('## Surfaces'))) say('5 of 9: close the holes', holes)
+if (!result('stands')?.ok) say('5 of 9: does everything stand on something?', `
+Run:  npm run stands     It finds pieces of the finished scene that touch nothing, and cameras that stand inside something.
+Build what carries them in the photograph (pole, rod, bracket, beam), or move them to it. ${result('stands') ? 'It failed last time.' : ''}`)
 // the picture that is compared with the main photograph
 const hero = () => Object.entries(result('compare')?.notes ?? {}).find(([k, v]) => v.ref === main && !k.includes('night')), dark = (hero()?.[1].say ?? []).filter(s => /DARK|MUCH BLACK/.test(s))
 if (!result('compare') || blanks(review.split('## Round')[0])) say(better ? '5 of 9: compare the scene as it is with the photograph' : '5 of 9: compare the empty building with the real one', better ? `
@@ -375,7 +378,9 @@ if (index >= 0) {
   const how = `   - made things with a clear shape (furniture, fittings, taps, vessels, lamps, machines) -> npm run cad: write models/<name>.cad.mjs, exact shapes in plain JavaScript; npm run cad shows the words
    - goods, packets, bottles, books -> K.goods / K.stock with the pictures of npm run paint ("Goods" in ${guide}engine-guide.md)
    - general things (chairs, plants, crates, clocks, food) -> npm run find -- model "..." , npm run add , K.model
-   - irregular solid things (fried food, pastry, figures) -> npm run sculpt makes a model from a picture
+   - people (visitors, staff, a crowd on seats) -> npm run people -- sit 8 stand 2 , K.crowd or K.model; never build people from boxes
+   - the same thing hundreds of times (seats, leaves, bottles) -> build ONE well, b.many(name, places, make); far ones are drawn lighter by themselves, do not make a second simple version
+   - irregular solid things (fried food, pastry) -> npm run sculpt makes a model from a picture
    - machines, taps, handles, lamps, furniture with round-overs or bends -> Sculta: write models/<name>.sculta , npm run sculta -- <name> , K.model ("Models built with Sculta" in ${guide}engine-guide.md)
    - the same things, if you write three.js better than Sculta -> a THREE.Group and K.three ("From a picture to three.js code" in ${guide}realism.md)
    - shelves, frames, boxes, signs -> built from parts in code; read "How to build an object" in ${guide}realism.md the first time`
@@ -483,7 +488,7 @@ if (full < least || !walk.ok || (far.length && full < least + 2 && !result('capt
 3. Repair the 5 worst differences. The largest surfaces and the things nearest to the camera first. Not only what the scripts mention.
 4. In REVIEW.md add "## Round ${full + 1}" with 5 or more lines, worst first:  - <shot>: <difference from the photograph> -> fixed: <what you did>
 5. npm run try and npm run compare again, look whether it worked, then npm run next.
-Never solve a problem by turning a camera away from it.${full >= least && !walk.ok ? '\nThe rounds are written, but walkaround still fails: fill the places it names.' : ''}${full >= least && far.length ? `\nThe rounds are written, but these are still much emptier than their photographs: ${far.join(', ')}. Build the missing THINGS that compare points to.` : ''}`)
+Never solve a problem by turning a camera away from it.${full >= least && !walk.ok ? '\nThe rounds are written, but walkaround still finds holes: close them.' : ''}${full >= least && far.length ? `\nThe rounds are written, but these are still much emptier than their photographs: ${far.join(', ')}. Build the missing THINGS that compare points to.` : ''}`)
 
 // the pictures nobody planned: a visitor turns round, looks at the feet, steps up to the wall
 const around = result('around'), turned = around ? around.shots.filter(s => s !== 'main') : [], part = review.split('## Around')[1]?.split(/^## /m)[0] ?? '', unsaid = turned.filter(s => !part.split('\n').some(l => l.trim().toLowerCase().startsWith('- ' + s + ':') && l.length > 60 && !lazy.test(l) && !l.includes('___')))
@@ -515,7 +520,7 @@ Then write one line into REVIEW.md:  MAIN VIEW: <the user's words, or NOT ASKED 
 }
 
 // 9 ---------------------------------------------------------------- final
-const last = ['bake', 'light', 'check', ...(strict ? ['judge'] : []), 'walkaround', 'objects', 'flicker', 'around', 'capture', 'compare', 'webgpu'], open = last.filter(k => { const r = result(k); return !r || !r.fresh || (k === 'compare' ? false : !r.ok) || (k === 'bake' && !r.full) })
+const last = ['bake', 'light', 'check', ...(strict ? ['judge'] : []), 'walkaround', 'stands', 'objects', 'flicker', 'around', 'capture', 'compare', 'webgpu'], open = last.filter(k => { const r = result(k); return !r || !r.fresh || (k === 'compare' ? false : !r.ok) || (k === 'bake' && !r.full) })
 if (open.length) say('9 of 9: final test at full quality', `
 Not yet valid: ${open.join(', ')}
 Run:  npm run verify     (several minutes: use a timeout of 20 minutes or run it in the background; started again, it skips what already passed)

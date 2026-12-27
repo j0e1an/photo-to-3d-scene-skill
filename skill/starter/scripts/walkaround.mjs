@@ -1,6 +1,6 @@
 // npm run walkaround   Stands on every spot of the floor, looks in all directions, and finds two things no photograph shows you:
 //  HOLES: directions in which there is nothing at all (a missing wall, a gap, a panel seen from behind). They render black.
-//  EMPTINESS: how many modelled parts one sees from a typical spot, compared with the finished station in examples/station.
+//  and says how many parts one sees from a typical spot. That is only for reading: how full a place must be is decided by its photograph (npm run compare).
 // The spots are chosen by this script, so moving your cameras changes nothing.
 import { createServer } from 'vite'
 import { launch } from './browser.mjs'
@@ -35,18 +35,13 @@ if (share > 0.002) {
     '      Build what is missing there: a wall, a ceiling, the far side of the street, or a dark sky surface for outdoor scenes.',
   )
 } else console.log('ok    no holes')
-const need = { parts: 350, small: 35, prints: 8, colours: 22 },
-  words = {
+const words = {
     parts: 'parts within 12 m',
     small: 'small parts (under 5 cm) within 6 m',
     prints: 'different prints',
     colours: 'different colours',
   }
-for (const k of Object.keys(need)) {
-  const good = median[k] >= need[k]
-  if (!good) ok = false
-  console.log(`${good ? 'ok  ' : 'FAIL'}  ${words[k]}, seen from a typical spot: ${median[k]} (at least ${need[k]})`)
-}
+console.log(`For reading, no limit: from a typical spot one sees ${Object.keys(words).map((k) => `${median[k]} ${words[k]}`).join(', ')}.\nA packed station has 692, 51, 11 and 31; a clean hall or a sports court has far fewer, and that is right. Add only what the photographs show, never things to raise a number.`)
 console.log(ok ? 'PASS' : 'FAILED')
 record('walkaround', ok, { share, median, spots })
 process.exit(ok ? 0 : 1)

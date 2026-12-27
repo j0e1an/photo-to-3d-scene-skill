@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { ART, MODELS, SKIES, TEXTURES } from '../assets'
 import { type Builder, S, type Surf, print } from './kit'
+import { ready } from './light'
 
 const base = import.meta.env.BASE_URL
 interface Piece {
@@ -127,6 +128,7 @@ async function loadModel(id: string) {
 /** Called by loadPrintAssets(), so that the viewer, the baker and the tests all have the assets before the scene is built. */
 export async function loadAssets() {
   await Promise.all([
+    ready,
     ...Object.keys(MODELS).map(loadModel),
     ...Object.keys(TEXTURES).map(async (id) =>
       means.set(id, await image(`${base}tex/${id}_diff.jpg`).then((i) => {
@@ -194,6 +196,24 @@ export function model(b: Builder, id: string, x: number, y: number, z: number, r
     }
   })
   return size.multiplyScalar(k)
+}
+
+/**
+ * A crowd of the people made with `npm run people`, mixed so that neighbours differ. how: 'sit' (y = top of the seat), 'stand', 'clap', 'cheer' (y = floor), or several: 'sit clap'.
+ * ry: where they look, 0 = +z. Thousands are possible.
+ */
+export function crowd(b: Builder, name: string, places: { x: number; y: number; z: number; ry?: number }[], how = 'sit') {
+  const ids = Object.keys(MODELS).filter((k) => how.split(/\W+/).some((h) => k.startsWith(`person_${h}_`)))
+  if (!ids.length) throw new Error(`no people for "${how}". Run: npm run people -- ${how.split(/\W+/)[0]} 6`)
+  const groups = ids.map(() => [] as { x: number; y: number; z: number; ry: number; size: number }[])
+  let last = -1
+  for (const p of places) {
+    let k = Math.floor(b.rand() * ids.length)
+    if (k === last) k = (k + 1) % ids.length
+    last = k
+    groups[k].push({ x: p.x, y: p.y, z: p.z, ry: (p.ry ?? 0) + (b.rand() - 0.5) * 0.3, size: 0.96 + b.rand() * 0.07 })
+  }
+  ids.forEach((id, k) => b.many(`${name} ${id}`, groups[k], (c) => model(c, id, 0, 0, 0)))
 }
 
 const tiled = new Map<string, HTMLCanvasElement>()
