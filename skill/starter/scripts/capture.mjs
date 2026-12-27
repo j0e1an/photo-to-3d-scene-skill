@@ -19,6 +19,9 @@ try {
   await h.frames(1)
   if (gpu && !(await page.evaluate(() => !!window.app.renderer.backend.isWebGPUBackend)))
     bad('expected the WebGPU backend, got WebGL2')
+  const names = (await page.evaluate(() => window.app.shots)).map((s) => s[0]),
+    unknown = (args.only ?? '').split(',').filter((o) => o && !names.some((n) => n.startsWith(o)))
+  if (unknown.length) bad(`no shot is called ${unknown.join(', ')}. There are: ${names.join(', ')}`)
   for (const [name, view, night] of (await page.evaluate(() => window.app.shots)).filter(
     (s) => !args.only || args.only.split(',').some((o) => s[0].startsWith(o)),
   )) {

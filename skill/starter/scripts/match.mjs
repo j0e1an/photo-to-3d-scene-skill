@@ -184,9 +184,12 @@ if (mode === 'scene') {
     now = JSON.stringify(points),
     last = result('match'),
     tries = last?.photo === main ? (last.tries ?? 1) + (last.points !== now ? 1 : 0) : 1,
-    good = middle <= 2.5 && most <= 5,
+    worst = r.points.reduce((a, p) => (p.error > a.error ? p : a)),
+    // one point far off is a mistake in that point, never the lens
+    lost = worst.error > 15 && tries < 8,
+    good = !lost && middle <= 2.5 && most <= 5,
     // a wide lens, a panorama, a tribune: no straight lens fits it exactly. After three honest tries nearly right is right enough
-    near = !good && ((tries >= 3 && middle <= 5 && most <= 10) || (tries >= 5 && middle <= 9)),
+    near = !good && !lost && ((tries >= 3 && middle <= 5 && most <= 10) || (tries >= 5 && middle <= 9)),
     ok = good || near
   for (const [i, p] of r.points.entries()) console.log(`${p.error > 5 ? 'OFF ' : 'ok  '}  ${i + 1} ${p.name}: ${p.error.toFixed(1)}% beside its place`)
   const look = [c.pos[0] - Math.sin(c.yaw) * Math.cos(c.pitch) * 4, c.pos[1] + Math.sin(c.pitch) * 4, c.pos[2] - Math.cos(c.yaw) * Math.cos(c.pitch) * 4]
@@ -194,6 +197,7 @@ if (mode === 'scene') {
   if (ok)
     writeFileSync('src/match.ts', `// Written by \`npm run match\`: the camera of refs/${main}.jpg. Do not edit by hand, use it for the first entry of VIEWS.\nimport type { View } from './config'\nexport const MATCH: Omit<View, 'name'> = ${JSON.stringify({ pos: c.pos.map(n), look: look.map(n), fov: +c.fov.toFixed(1), ref: main })}\n`)
   record('match', ok, { errors: r.points.map((p) => [p.name, +p.error.toFixed(1)]), camera: c, photo: main, points: now, tries, near })
+  if (lost) console.log(`\nONE POINT IS LOST: "${worst.name}" is ${worst.error.toFixed(0)} % beside its place. That is not the lens, it is a mistake in this one point: the circle is on another thing than the name says, or its distance or height is wrong (a tall sign stands farther away or higher than you think). Correct this one first.`)
   console.log(
     near
       ? `NEAR ENOUGH after ${tries} tries (${middle.toFixed(1)}% off). Written to src/match.ts. The lens of this photograph is not straight, or some sizes are guessed: the picture will be similar, not equal. Go on. Do NOT take another photograph because of this.`

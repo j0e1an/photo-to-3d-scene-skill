@@ -402,7 +402,7 @@ It works on everything painted with `S(...)` or `K.C`, on simple models, and on 
 Far things must be there AND look far. Three things do that together:
 
 1. **Everything is built, with less detail the farther it is.** Up to 40 m: real objects. 40 to 150 m: whole buildings with real window rows, cornices, signs as prints that glow. Beyond: plain volumes with a facade print, one behind the other, to the end of the street. Last: `K.sky`, with a `radius` larger than the scene and smaller than `far` (`radius: 1200`). Its own horizon must be hidden behind buildings.
-2. **The lens** (`LENS` in src/config.ts): `{ focus: 10, blur: 0.004, far: 1500 }`. `focus` is what is sharp, in metres. Everything else gets the blur of a real lens, slowly more with distance; walk closer and it becomes sharp. 0.004 is natural, 0.012 looks like a portrait. Lamps and screens far away become soft discs by themselves.
+2. **The lens** (`LENS` in src/config.ts): `{ focus: 10, blur: 0.004, far: 1500 }`. Up to `focus` metres everything is sharp, also the ground at your feet. Beyond, things get the blur of a real lens, slowly more with distance; walk closer and it becomes sharp. 0.004 is natural, 0.012 looks like a portrait. Lamps and screens far away become soft discs by themselves.
 3. **Haze** (`FOG`: red, green, blue, density). The value for a room (0.0045) swallows a street after 200 m. Take about 0.0008 to 0.0015, and as colour the sky just above the far end of the street in the photograph, not black.
 
 Never blur a picture yourself, and never leave out what is far: a gap shows the edge of the world.

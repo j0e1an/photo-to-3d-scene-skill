@@ -3,7 +3,8 @@ import { spawnSync } from 'node:child_process'
 const only =
   process.argv
     .slice(2)
-    .filter((a) => /^\w+$/.test(a))
+    .flatMap((a) => a.replace(/^--only=/, '').split(','))
+    .filter((a) => a && !a.startsWith('-'))
     .join(',') || '01'
 for (const [name, ...cmd] of [
   ['bake', 'node', 'scripts/bake.mjs', '--dirs=32', '--lights=20'],
@@ -22,4 +23,4 @@ for (const [name, ...cmd] of [
     if (lint.status) console.log(lint.stdout.split('\n').filter((l) => /FAIL/.test(l)).join('\n') + '\nRepair this in LEVELS (src/config.ts) before the final test.')
   }
 }
-console.log('NOW OPEN the picture(s) in shots/ and look.')
+console.log(`Photographed: ${only}. All other pictures in shots/ are older. NOW OPEN the new one(s) and look.`)

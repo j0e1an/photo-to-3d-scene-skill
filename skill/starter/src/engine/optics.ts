@@ -456,7 +456,12 @@ export class Optics {
     )
 
     // --- lens: circle of confusion of a thin lens, gathered over a disc. A sharp edge in front does not bleed into the blur behind it
-    const lensZ = (u: N): N => clamp(Z(u).sub(LENS.focus).abs().div(max(Z(u), 0.1)), 0, 1.6).mul(LENS.blur).div(U.px.y)
+    // Nearer than the focus everything stays sharp, as in a view of a street or hall; LENS.near blurs it too, as in a portrait
+    const nearBlur = (LENS as { near?: number }).near ?? 0
+    const lensZ = (u: N): N => {
+      const off: N = Z(u).sub(LENS.focus).div(max(Z(u), 0.1))
+      return max(clamp(off, 0, 1).mul(LENS.blur), clamp(off.negate(), 0, 1.6).mul(nearBlur)).div(U.px.y)
+    }
     quad(
       'lens',
       Fn(() => {
@@ -466,7 +471,7 @@ export class Optics {
           sum: N = T('sharp', u).rgb.toVar(),
           n: N = float(1).toVar(),
           turn: N = noise(7.1).mul(Math.PI * 2).toVar(),
-          reach = float(LENS.blur * 1.6).div(U.px.y)
+          reach = float(Math.max(LENS.blur, nearBlur * 1.6)).div(U.px.y)
         Loop({ start: 0, end: 44, type: 'int', condition: '<' } as never, (({ i }: N) => {
           const r: N = sqrt(float(i).add(0.5).div(44)).mul(reach).toVar(),
             a: N = float(i).mul(2.399963).add(turn),
