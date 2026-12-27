@@ -405,4 +405,6 @@ Far things must be there AND look far. Three things do that together:
 2. **The lens** (`LENS` in src/config.ts): `{ focus: 10, blur: 0.004, far: 1500 }`. Up to `focus` metres everything is sharp, also the ground at your feet. Beyond, things get the blur of a real lens, slowly more with distance; walk closer and it becomes sharp. 0.004 is natural, 0.012 looks like a portrait. Lamps and screens far away become soft discs by themselves.
 3. **Haze** (`FOG`: red, green, blue, density). The value for a room (0.0045) swallows a street after 200 m. Take about 0.0008 to 0.0015, and as colour the sky just above the far end of the street in the photograph, not black.
 
+**The mini map** (key M: small, large, hidden) shows in the corner of the page the reference picture of the place one looks at, and a plan. A click on the picture puts the visitor exactly where it was taken. `npm run build` makes it by itself from refs/, src/match.ts and panel.json. Tell the user about it: with it, somebody who has never been there can judge the scene.
+
 Never blur a picture yourself, and never leave out what is far: a gap shows the edge of the world.

@@ -256,7 +256,7 @@ if (dark.length && !review.includes('## Round')) say('5 of 9: the light is not t
 ${hero()[0]}: ${dark.join('\n')}
 More rows of lamps, stronger b.light, paler walls and ceiling: do it now, every object is judged in this light. Then npm run try -- 01 and npm run compare.`)
 if (calm && open_(5)) say('5 of 9: show the layout to the user', `
-Show the user ${process.cwd()}/shots/plan.jpg and ${process.cwd()}/shots/compare/${hero()?.[0] ?? '01-hero-day'}.jpg, and how to walk around in it (npm run lan, then the address with port 5191). Ask in one message:
+Show the user ${process.cwd()}/shots/plan.jpg and ${process.cwd()}/shots/compare/${hero()?.[0] ?? '01-hero-day'}.jpg, and how to walk around in it (npm run lan, then the address with port 5191); key M shows the reference picture of each place beside it, a click on it stands there). Ask in one message:
   "${better ? 'This is the layout beside your photograph, before I improve the single things.' : 'This is the construction plan, and the layout in grey blocks beside your photograph.'} Is the size, the arrangement and the light right? What looks wrong?"
 ${ask}
 Write the answer into its line in CHOICE.md, and repair what they named before you go on.`)
@@ -559,7 +559,7 @@ Run:  npm run verify     (several minutes: use a timeout of 20 minutes or run it
 It stops before the long photographs when a short test fails: repair that, then start it again.
 Then open EVERY picture in shots/ and shots/around/, at full size. If compare is the only one that fails, repair what it says if you can; what remains goes into your final message. If you change anything in src/ afterwards, this step starts again.`)
 console.log(`
-ALL STEPS DONE. Run "npm run report" and tell the user, copying these results and not writing them from memory:
+ALL STEPS DONE. Run "npm run report" and tell the user (also: the picture in the corner of the page is the reference, key M makes it large, a click on it stands there), copying these results and not writing them from memory:
 how to start it, the controls, what was tested, what still differs from the photographs (from your last round), what was not tested.
 A failed line stays in the message as failed. Do not explain it away and do not change a test for it.
 This message is the end of the work: write it now. No further review, plan or test suite from another skill. If you change src/ anyway, the final test has to be run again.`)

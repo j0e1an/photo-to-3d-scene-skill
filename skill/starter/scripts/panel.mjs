@@ -7,6 +7,7 @@ import { launch } from './browser.mjs'
 import { findServer, run, upload } from './comfy.mjs'
 import { people, sense } from './sense.mjs'
 import { oddSizes } from './sizes.mjs'
+import { sideCams } from './cams.mjs'
 import { record, result } from './status.mjs'
 
 const form = `{
@@ -102,7 +103,7 @@ const cam = await vite.ssrLoadModule('/src/match.ts').then((m) => m.MATCH),
 await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}/refs/invented/blank.html`)
 await page.waitForFunction(() => window.T)
 const made = await page.evaluate(
-  async ({ R, things, cam, src, folk }) => {
+  async ({ R, things, cam, src, folk, four }) => {
     const T = window.T, { kit } = await import('/scripts/rough-kit.mjs'), rough = (await import('/rough.mjs?' + Date.now())).default, wrong = [], N = 1024, W = R.x[1] - R.x[0], D = R.z[1] - R.z[0], cx = (R.x[0] + R.x[1]) / 2, cz = (R.z[0] + R.z[1]) / 2,
       r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }), sc = new T.Scene(), edges = new T.Scene(), solid = [], hid = []
     sc.add(new T.HemisphereLight(0xffffff, 0xf0eeea, 2.5))
@@ -146,20 +147,12 @@ const made = await page.evaluate(
     if (wrong.length) return { wrong }
     // the four sides
     r.setSize(N, N)
-    const out = Object.assign(document.createElement('canvas'), { width: 2 * N, height: 2 * N }), g = out.getContext('2d'), e = 0.12, eye = Math.min(1.5, R.h * 0.66)
-    // steps back as far as the wall, but not into a thing that stands there
-    const inThing = (x, z) => things.some((t) => Math.abs(x - t.at[0]) < t.size[0] / 2 + 0.1 && Math.abs(z - t.at[2]) < t.size[2] / 2 + 0.1 && t.at[1] < eye + 0.1 && t.at[1] + t.size[1] > eye - 0.1)
+    const out = Object.assign(document.createElement('canvas'), { width: 2 * N, height: 2 * N }), g = out.getContext('2d')
     const sides = [[0, -1], [1, 0], [0, 1], [-1, 0]]
     for (const [i, [dx, dz]] of sides.entries()) {
-      const L = (dx ? W : D) / 2 - e, B = (dx ? D : W) / 2 - 0.25
-      let best = [cx - dx * L, cz - dz * L]
-      search: for (let back = L; back > -L * 0.5; back -= 0.1) for (const s of [0, 0.25, -0.25, 0.5, -0.5, 0.75, -0.75]) {
-        const x = cx - dx * back + dz * s * B, z = cz - dz * back + dx * s * B
-        if (!inThing(x, z)) { best = [x, z]; break search }
-      }
       const c = new T.PerspectiveCamera(80, 1, 0.08, 4000)
-      c.position.set(best[0], eye, best[1])
-      c.lookAt(best[0] + dx * 5, eye - 0.5, best[1] + dz * 5)
+      c.position.set(...four[i].pos)
+      c.lookAt(...four[i].look)
       // a thing right before the camera that covers most of the view is left out of this view, or nothing of the wall is seen
       c.updateMatrixWorld()
       const ray = new T.Raycaster(), hits = new Map()
@@ -269,7 +262,7 @@ const made = await page.evaluate(
     for (const i of empty) for (const x of [0, w + 10]) q.strokeRect(x + (i % 16) * (w / 16) + 5, Math.floor(i / 16) * (h / 9) + 5, w / 16 - 10, h / 9 - 10)
     return { empty: empty.length, black: black.length, blocks: out.toDataURL('image/png'), check: o.toDataURL('image/jpeg', 0.9), hid, use }
   },
-  { R, things: T, cam, src: data(photo), folk: people(T, R) },
+  { R, things: T, cam, src: data(photo), folk: people(T, R), four: sideCams(R, T) },
 )
 if (made.wrong) {
   await b.close()

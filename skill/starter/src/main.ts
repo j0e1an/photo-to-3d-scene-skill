@@ -1,4 +1,5 @@
 // Boot order, frame loop and input. Rarely needs editing: scene content belongs in scene.ts.
+import { beside } from './engine/beside'
 import * as THREE from 'three'
 import { ClippingGroup, WebGPURenderer } from 'three/webgpu'
 import { rough } from './engine/rough'
@@ -323,6 +324,7 @@ async function start() {
       },
     },
   })
+  if (!frozen && !alone) void beside((window as unknown as { app: Parameters<typeof beside>[0] }).app)
   renderer.setAnimationLoop(frame)
 }
 start().catch((e) => {

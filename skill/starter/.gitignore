@@ -1,6 +1,7 @@
 node_modules
 dist
 shots
+public/beside
 public/tex
 public/photo
 public/models/*/*.gltf
