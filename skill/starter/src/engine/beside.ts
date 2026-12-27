@@ -1,6 +1,6 @@
 // The mini map: the reference picture of the place you look at, in the corner of the page, and a small plan with the spots where the pictures were taken.
 // Whoever has never been there can judge the scene with it. Data: public/beside/ (written by scripts/beside.mjs before every build).
-interface Spot { name: string; kind: 'photo' | 'generated' | 'model' | 'source'; file: string; part?: [number, number]; tall?: number; aspect: number; pos: [number, number, number]; look: [number, number, number]; fov: number }
+interface Spot { name: string; kind: 'photo' | 'generated' | 'model' | 'source'; file: string; part?: [number, number]; tall?: number; aspect: number; pos: [number, number, number]; look: [number, number, number]; fov: number; shift?: number }
 interface Data { spots: Spot[]; room?: { x: [number, number]; z: [number, number] }; things?: [number, number, number, number, string][] }
 interface App { cam: { matrixWorld: { elements: ArrayLike<number> } }; look(v: unknown): void }
 const LABEL = { photo: 'REAL PHOTOGRAPH', generated: 'GENERATED PICTURE', source: 'REAL PHOTOGRAPH, about this place', model: 'SIMPLE MODEL of the plan' }

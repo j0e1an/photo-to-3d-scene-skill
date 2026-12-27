@@ -179,13 +179,13 @@ export function batch(builder: Builder, atlas: Atlas, make: MakeMaterial): THREE
   return group
 }
 
-/** Swarms become instanced meshes, cut into 4 m cells so that far and hidden ones cost nothing. */
+/** Swarms become instanced meshes, cut into cells of 4 m or more so that far and hidden ones cost nothing.
+ * Few copies in many cells (the windows of a street) would cost more than they save: then the cells grow. */
 export function swarms(builder: Builder, atlas: Atlas, make: MakeMaterial): THREE.Group {
   const all = new THREE.Group(),
     p = new THREE.Vector3()
   for (const s of builder.swarms) {
-    const proto = batch(s.b, atlas, make).children as THREE.Mesh[],
-      cells = new Map<string, THREE.Matrix4[]>()
+    const proto = batch(s.b, atlas, make).children as THREE.Mesh[]
     // many and detailed: a lighter version with the same surfaces is drawn from the distance `near` on
     const tris = proto.reduce((n, o) => n + o.geometry.index!.count / 3, 0),
       box = new THREE.Box3()
@@ -193,11 +193,19 @@ export function swarms(builder: Builder, atlas: Atlas, make: MakeMaterial): THRE
     const near = tris > 150 && tris * s.at.length > 150000 ? Math.max(3, box.getSize(p).length() * 6) : 0,
       kinds = [{ list: proto, near, far: near ? 0 : 1 }]
     if (near) kinds.push({ far: 1, near, list: proto.map((o) => Object.assign(o.clone(), { geometry: lightGeometry(o.geometry, Math.min(0.5, Math.max(0.05, 160 / tris))) })) })
-    for (const m of s.at) {
-      p.setFromMatrixPosition(m)
-      const k = [p.x, p.y, p.z].map((v) => Math.floor(v / 4)).join()
-      cells.set(k, [...(cells.get(k) ?? []), m])
+    const cut = (edge: number) => {
+      const c = new Map<string, THREE.Matrix4[]>()
+      for (const m of s.at) {
+        p.setFromMatrixPosition(m)
+        const k = [p.x, p.y, p.z].map((v) => Math.floor(v / edge)).join(),
+          l = c.get(k)
+        if (l) l.push(m)
+        else c.set(k, [m])
+      }
+      return c
     }
+    let cells = cut(4)
+    for (let e = 8; e <= 64 && cells.size > Math.max(8, s.at.length / 24); e *= 2) cells = cut(e)
     for (const list of cells.values())
       for (const { list: version, near, far } of kinds) for (const o of version) {
         const i = new THREE.InstancedMesh(o.geometry, o.material, list.length)

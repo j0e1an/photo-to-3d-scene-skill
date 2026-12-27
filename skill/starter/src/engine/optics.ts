@@ -9,6 +9,7 @@ import { NodeMaterial, QuadMesh, RenderTarget, type WebGPURenderer } from 'three
 import * as TSL from 'three/tsl'
 import { LENS, LIGHT, REFLECTORS } from '../config'
 import { nightMix, timeU } from './state'
+import { shiftOf } from './view'
 import { probeLight } from './materials'
 import { torchBeam } from './torch'
 
@@ -81,7 +82,8 @@ export class Optics {
   private rt: Record<string, RenderTarget> = {}
   private U = {
     px: uniform(new THREE.Vector2()),
-    tan: uniform(new THREE.Vector2()),
+    up: uniform(0),
+      tan: uniform(new THREE.Vector2()),
     invP: uniform(new THREE.Matrix4()),
     proj: uniform(new THREE.Matrix4()),
     cam: uniform(new THREE.Matrix4()),
@@ -156,7 +158,7 @@ export class Optics {
     const ign = (p: N): N => fract(fract(dot(p, vec2(0.06711056, 0.00583715))).mul(52.9829189))
     const noise = (off = 0): N => ign(floor(uv().div(U.src)).add(U.seed.mul(5.588238).add(off)))
     const viewPos = (u: N, z: N): N =>
-      (vec3(u.x.mul(2).sub(1).mul(U.tan.x), float(1).sub(u.y.mul(2)).mul(U.tan.y), -1) as N).mul(z)
+      (vec3(u.x.mul(2).sub(1).mul(U.tan.x), float(1).sub(u.y.mul(2)).add(U.up).mul(U.tan.y), -1) as N).mul(z)
     const project = (p: N): N => {
       const c: N = U.proj.mul(vec4(p, 1))
       return vec2(c.x.div(c.w).mul(0.5).add(0.5), float(0.5).sub(c.y.div(c.w).mul(0.5)))
@@ -747,10 +749,13 @@ export class Optics {
     const j = HALTON[this.frame % 8]
     c.clearViewOffset()
     c.updateProjectionMatrix()
+    const up = shiftOf(c) * 0.5 * this.h
+    if (up) c.setViewOffset(this.w, this.h, 0, -up, this.w, this.h)
     this.plain.copy(c.projectionMatrix)
+    U.up.value = this.plain.elements[9]
     U.tan.value.set(1 / this.plain.elements[0], 1 / this.plain.elements[5])
     U.proj.value.copy(this.plain)
-    c.setViewOffset(this.w, this.h, j[0], j[1], this.w, this.h)
+    c.setViewOffset(this.w, this.h, j[0], j[1] - up, this.w, this.h)
     c.updateMatrixWorld()
     U.invP.value.copy(c.projectionMatrixInverse)
     U.cam.value.copy(c.matrixWorld)

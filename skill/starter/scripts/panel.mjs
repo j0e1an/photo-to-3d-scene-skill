@@ -195,6 +195,7 @@ const made = await page.evaluate(
     const m = await createImageBitmap(await (await fetch(src)).blob()), w = 900, h = Math.round((900 * m.height) / m.width), c = new T.PerspectiveCamera(cam.fov ?? 54, w / h, 0.05, 4000)
     c.position.set(...cam.pos)
     c.lookAt(...cam.look)
+    if (cam.shift) c.setViewOffset(w, h, 0, -cam.shift * 0.5 * h, w, h)
     r.setSize(w, h)
     const o = Object.assign(document.createElement('canvas'), { width: 2 * w + 10, height: h }), q = o.getContext('2d')
     r.render(sc, c)

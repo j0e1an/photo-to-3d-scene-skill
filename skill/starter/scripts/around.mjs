@@ -30,7 +30,7 @@ const list = await page.evaluate(async () => {
   const shot = (name, from, to) => ({ name, pos: from.toArray(), look: to.toArray() }),
     at = (from, dir, y = -0.12) => from.clone().add(dir).setY(from.y + y)
   const out = [
-    { name: 'main', pos: v.pos, look: v.look, fov: v.fov },
+    { name: 'main', pos: v.pos, look: v.look, fov: v.fov, shift: v.shift },
     shot('left', eye, at(eye, turn(f, Math.PI / 2))),
     shot('back', eye, at(eye, turn(f, Math.PI))),
     shot('right', eye, at(eye, turn(f, -Math.PI / 2))),

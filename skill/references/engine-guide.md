@@ -385,6 +385,10 @@ Work on the lowest mark. `npm run finish -- --back` returns to the best looking 
 
 Numbers find a wrong size or colour. Whether it is the right MATERIAL only your eyes can tell: name what you see on the left before you look at the right.
 
+## The line-up: npm run lineup
+
+Your picture stands without a name between two real photographs. You say which is yours, how real it looks (1 to 10) and the three things that give it away. Each goes into the fault book with the picture of that moment; it is closed only when the same place has changed in a new picture and you have looked at both. A score above the measured marks is refused.
+
 ## Real materials without editing code
 
 When shapes and places are right, `npm run materials` turns plain colours into scanned materials (Poly Haven, ambientCG; CC0):
@@ -397,11 +401,38 @@ When shapes and places are right, `npm run materials` turns plain colours into s
 
 It works on everything painted with `S(...)` or `K.C`, on simple models, and on models of Sculta or CAD; a surface that uses `K.scan` in the code is left alone. If you change the colour in the code, run it again. Joints between tiles still need `K.scan(id, { joint })`.
 
+## Traces of use
+
+Dirt has a cause. Put it where the cause is, and nowhere else: dark runs below sills, taps and screws (`K.wear 'streak'`), rust below iron, scuffs from 0 to 0.3 m on walls and doors, darker skin around handles and switches, a worn path where people walk, dust on top and in corners. Then disorder with a reason: one chair turned as if somebody got up, books of different height, one of them leaning, a cup beside them, a cable to the lamp. Equal things differ a little: colour by 5 to 10 %, turn by 1 to 3 degrees.
+
+## Fronts of buildings
+
+A box with a picture of windows is what gives a street away first. `K.facade` builds a front from parts: walls with real openings, frames, glass, a lit or dark room behind each window, sills, cornice, shop front with goods and lamps, billboards on steel, rain marks below the sills. Windows are drawn together, so a whole street is about 200 draws.
+
+```ts
+// foot at y = 0, front to +z like every object; x is its middle. In src/objects.ts:
+'corner house': (b) => K.facade(b, 0, 0, 0, {
+  w: 24, h: 60, depth: 14,            // width, height above the shop, depth to the back
+  style: 'glass',                     // 'brick', 'stone', 'concrete', 'glass': take the one of the photograph
+  colour: 0x2e3a44,                   // or scan: '<texture id>' with scale, for real brick and stone
+  storey: 3.7, bay: 1.6,              // COUNT the storeys and the windows in the photograph
+  lit: 0.5,                           // share of rooms with light
+  shop: { h: 5, sign: 'NORTH LINE', awning: 0x2f5a3c },     // sign: words of your own, or a picture from art.json
+  boards: [{ x: 0, y: 8, w: 12, h: 18, art: 'perfume', glow: 2 },          // screen or billboard
+           { x: 9, y: 6, w: 2, h: 9, art: 'hotel', blade: true }],         // sign that stands out from the wall
+  dirt: 0.5, seed: 3 })
+```
+
+- **A row must be closed.** Between two buildings there is another building, not black sky. Every street ends in a building or in haze.
+- No two neighbours alike: other height, style, colour, storey, seed.
+- `boards` and shop windows are lamps: they light the street by themselves. Pictures come from `npm run paint`. Never a blank glowing board.
+- Buildings that lean backwards in your picture while they stand upright in the photograph: `npm run match` measures that and writes `shift` (a moved lens, as photographers of buildings use). Keep it.
+
 ## Streets, views and distance
 
 Far things must be there AND look far. Three things do that together:
 
-1. **Everything is built, with less detail the farther it is.** Up to 40 m: real objects. 40 to 150 m: whole buildings with real window rows, cornices, signs as prints that glow. Beyond: plain volumes with a facade print, one behind the other, to the end of the street. Last: `K.sky`, with a `radius` larger than the scene and smaller than `far` (`radius: 1200`). Its own horizon must be hidden behind buildings.
+1. **Everything is built, with less detail the farther it is.** Up to 40 m: real objects. 40 to 150 m: whole buildings with `K.facade`. Beyond: plain volumes with a facade print, one behind the other, to the end of the street. Last: `K.sky`, with a `radius` larger than the scene and smaller than `far` (`radius: 1200`). Its own horizon must be hidden behind buildings.
 2. **The lens** (`LENS` in src/config.ts): `{ focus: 10, blur: 0.004, far: 1500 }`. Up to `focus` metres everything is sharp, also the ground at your feet. Beyond, things get the blur of a real lens, slowly more with distance; walk closer and it becomes sharp. 0.004 is natural, 0.012 looks like a portrait. Lamps and screens far away become soft discs by themselves.
 3. **Haze** (`FOG`: red, green, blue, density). The value for a room (0.0045) swallows a street after 200 m. Take about 0.0008 to 0.0015, and as colour the sky just above the far end of the street in the photograph, not black.
 

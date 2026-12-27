@@ -2,6 +2,14 @@
 import * as THREE from 'three'
 import { ENV, type View } from '../config'
 
+/** Moves the lens up without tilting the camera: view.shift in half picture heights. */
+export function shiftLens(c: THREE.PerspectiveCamera, shift = 0, w = 100, h = 100) {
+  c.userData.shift = shift
+  if (shift) c.setViewOffset(w, h, 0, -shift * 0.5 * h, w, h)
+  else c.clearViewOffset()
+  c.updateProjectionMatrix()
+}
+export const shiftOf = (c: THREE.Camera): number => (c.userData.shift as number) ?? 0
 export const outside = (v: View) => v.pos[0] < ENV.lo.x || v.pos[0] > ENV.hi.x || v.pos[2] < ENV.lo.z || v.pos[2] > ENV.hi.z
 /** For a camera behind a wall: the planes that open the room there, wall, door and skirting included. Empty = it stands inside. */
 export function openings(v: View, deep = 0.06) {

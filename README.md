@@ -145,4 +145,4 @@ Run `npm run build` before `check` or `capture`, and `npm run bake` after moving
 
 ## Credits
 
-Textures from [Poly Haven](https://polyhaven.com) and photographs from Wikimedia Commons, all CC0. Typeface: Noto Sans JP (SIL Open Font License). Details in [CREDITS.md](CREDITS.md). The skill's advice on turning a picture into three.js code follows some ideas of [img2threejs](https://github.com/img2threejs/img2threejs) (Apache-2.0). The shops and products shown are fictional. Not affiliated with Tokyo Metro.
+Textures from [Poly Haven](https://polyhaven.com) and photographs from Wikimedia Commons, all CC0. Typeface: Noto Sans JP (SIL Open Font License). Details in [CREDITS.md](CREDITS.md). The skill's advice on turning a picture into three.js code follows some ideas of [img2threejs](https://github.com/img2threejs/img2threejs) (Apache-2.0). Its list of faults that give a picture away follows the "hard eye" list of [gamedev](https://github.com/Serion89/gamedev) (MIT, © 2026 Sahil Bhatt). The shops and products shown are fictional. Not affiliated with Tokyo Metro.

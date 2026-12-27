@@ -226,7 +226,7 @@ if (!only.length && existsSync(file) && list.length) {
         at = (q) => {
           const d = sub(q, main.pos),
             z = dot(d, f)
-          return z > 0.05 ? [pic.width / 2 + (dot(d, r) / z) * k, pic.height / 2 - (dot(d, u) / z) * k] : null
+          return z > 0.05 ? [pic.width / 2 + (dot(d, r) / z) * k, pic.height / 2 - (dot(d, u) / z) * k + ((main.shift ?? 0) * pic.height) / 2] : null
         }
       g.lineWidth = 3
       g.font = 'bold 22px sans-serif'

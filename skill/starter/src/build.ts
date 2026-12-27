@@ -3,6 +3,7 @@
 // Objects take (b, x, z, ry, options): they are built facing +z, their back at the given point, then turned by ry
 // (0 faces +z, Math.PI/2 faces +x, -Math.PI/2 faces -x, Math.PI faces -z). Pass `solid` so that visitors cannot walk through.
 export { art, crowd, model, scan, sky, three } from './engine/models' // downloaded assets and painted pictures: npm run find, add, paint
+export { facade, type Front } from './engine/facade' // fronts of buildings: windows with rooms, shops, signs, billboards
 export { simple } from './engine/rough' // the approved simple model, to build details on
 export { goods, stock } from './engine/goods' // packets, cups, bottles, trays, books: things that are sold or stored
 import * as THREE from 'three'

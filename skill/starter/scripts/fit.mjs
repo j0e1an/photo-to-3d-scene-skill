@@ -1,3 +1,4 @@
+/** shift = how far the lens is moved up, in half picture heights: as architects photograph, or a picture that was cut. The walls stay upright. */
 /** Picture position in % of a scene point, or null when it lies behind the camera. fov = vertical angle in degrees. */
 export function project(c, p, aspect) {
   const [dx, dy, dz] = [p[0] - c.pos[0], p[1] - c.pos[1], p[2] - c.pos[2]],
@@ -18,7 +19,7 @@ export function project(c, p, aspect) {
     y3 = -sr * x1 + cr * y2
   if (z2 > -0.05) return null
   const t = Math.tan((c.fov * Math.PI) / 360)
-  return [50 + (50 * x3) / (-z2 * t * aspect), 50 - (50 * y3) / (-z2 * t)]
+  return [50 + (50 * x3) / (-z2 * t * aspect), 50 - (50 * y3) / (-z2 * t) + 50 * (c.shift ?? 0)]
 }
 const pack = (v) => ({
   pos: [v[0], v[1], v[2]],
@@ -26,10 +27,12 @@ const pack = (v) => ({
   pitch: v[4],
   roll: v[5],
   fov: v[6],
+  shift: v[7],
 })
-/** Least squares with damping, from many starting places. Errors above `soft` % count less, so that one wrong point does not spoil the rest. */
-export function fit(points, aspect, box, soft = 6) {
-  const n = 7,
+/** Least squares with damping, from many starting places. Errors above `soft` % count less, so that one wrong point does not spoil the rest.
+ * lean = what leaning() measured in the photograph: then the tilt comes from there, and the lens may be shifted. */
+export function fit(points, aspect, box, soft = 6, lean = null) {
+  const n = 8,
     residual = (v) => {
       const c = pack(v),
         r = []
@@ -41,7 +44,9 @@ export function fit(points, aspect, box, soft = 6) {
         r.push(e[0] * k, e[1] * k)
       }
       // weak wishes: a normal lens and eye height decide only what the points leave open. The horizon IS level: the camera of the scene cannot tilt, so a tilt here would only hide wrong sizes.
-      r.push((c.fov - 48) * 0.04, (c.pos[1] - 1.55) * 0.8, c.roll * 3000, c.pitch * 1.5)
+      r.push((c.fov - 48) * 0.04, (c.pos[1] - 1.55) * 0.8, c.roll * 3000)
+      if (lean) r.push((Math.tan(c.pitch) * Math.tan((c.fov * Math.PI) / 360) - lean.k) * 200, c.shift * 1.5)
+      else r.push(c.pitch * 1.5, c.shift * 3000)
       return r
     }
   const cost = (r) => r.reduce((t, e) => t + e * e, 0)
@@ -52,7 +57,7 @@ export function fit(points, aspect, box, soft = 6) {
       const w = (a / 16) * Math.PI * 2,
         x = mid[0] + Math.sin(w) * far,
         z = mid[2] + Math.cos(w) * far
-      let v = [x, 1.55, z, w, 0, 0, 48],
+      let v = [x, 1.55, z, w, 0, 0, 48, 0],
         r = residual(v),
         c = cost(r),
         damp = 1
@@ -92,6 +97,7 @@ export function fit(points, aspect, box, soft = 6) {
     }
   const camera = pack(best.v)
   camera.roll = 0
+  camera.shift = lean && Math.abs(camera.shift) > 0.015 ? camera.shift : 0
   camera.yaw = Math.atan2(Math.sin(camera.yaw), Math.cos(camera.yaw))
   return {
     camera,
@@ -104,4 +110,46 @@ export function fit(points, aspect, box, soft = 6) {
       }
     }),
   }
+}
+
+/**
+ * How strongly do upright edges lean together towards the top? k = tan(tilt) * tan(half the vertical lens angle); 0 = they stand parallel (level camera, or a lens that was shifted or a picture that was cut).
+ * d = RGBA pixels. Measured from the picture alone, so wrong sizes in match.json cannot spoil it. sure: 0..1
+ */
+export function leaning(d, w, h) {
+  const L = new Float32Array(w * h), rows = []
+  for (let i = 0; i < w * h; i++) L[i] = Math.sqrt(0.3 * d[i * 4] + 0.6 * d[i * 4 + 1] + 0.1 * d[i * 4 + 2])
+  // long straight pieces only: follow an edge downwards over 1/14 of the height
+  const step = Math.max(6, Math.round(h / 14)), g = (x, y) => L[y * w + x + 1] - L[y * w + x - 1] + (L[(y - 1) * w + x + 1] - L[(y - 1) * w + x - 1] + L[(y + 1) * w + x + 1] - L[(y + 1) * w + x - 1]) / 2
+  for (let y = 2; y < h - step - 2; y += Math.max(2, step >> 1))
+    for (let x = 3; x < w - 3; x++) {
+      const a = g(x, y)
+      if (Math.abs(a) < 1.6 || Math.abs(a) < Math.abs(g(x - 1, y)) || Math.abs(a) <= Math.abs(g(x + 1, y))) continue
+      const pts = [[0, x]]
+      let at = x, low = 0
+      for (let s = 1; s <= step; s++) {
+        let best = 0, bx = at
+        for (let q = Math.max(2, at - 1); q <= Math.min(w - 3, at + 1); q++) { const v = g(q, y + s) * Math.sign(a) * (q === at ? 1.05 : 1); if (v > best) (best = v), (bx = q) }
+        if (best < Math.abs(a) * 0.35) { low++; if (low > 1) break } else at = bx
+        pts.push([s, at])
+      }
+      if (pts.length <= step) continue
+      const n = pts.length, ms = pts.reduce((q, p) => q + p[0], 0) / n, mx = pts.reduce((q, p) => q + p[1], 0) / n,
+        slope = pts.reduce((q, p) => q + (p[0] - ms) * (p[1] - mx), 0) / pts.reduce((q, p) => q + (p[0] - ms) ** 2, 0),
+        off = Math.sqrt(pts.reduce((q, p) => q + (p[1] - mx - slope * (p[0] - ms)) ** 2, 0) / n)
+      if (off < 0.6 && Math.abs(slope) < 0.8) rows.push([(mx - w / 2) / (h / 2), 1 - (y + ms) / (h / 2), slope, Math.min(4, Math.abs(a))])
+    }
+  // a line x, y (up) with slope dx/dy(down) = x * k / (1 - k * y): try all k, count the edges that agree. The left and the right half count the same
+  const score = (k) => {
+    const s = [0, 0], n = [1e-6, 1e-6]
+    for (const [x, y, m, v] of rows) {
+      if (Math.abs(x) < 0.25) continue
+      const want = (x * k) / Math.max(0.2, 1 - k * y), half = x < 0 ? 0 : 1, e = (m - want) / 0.022
+      s[half] += v * Math.exp(-e * e); n[half] += v
+    }
+    return Math.sqrt((s[0] / n[0]) * (s[1] / n[1]))
+  }
+  let best = [0, 0], all = 0, c = 0
+  for (let k = -0.7; k <= 0.7001; k += 0.01) { const s = score(k); all += s; c++; if (s > best[1]) best = [k, s] }
+  return { k: +best[0].toFixed(2), sure: rows.length < 60 ? 0 : Math.max(0, Math.min(1, (best[1] / (all / c) - 1.6) / 1.6)), edges: rows.length }
 }

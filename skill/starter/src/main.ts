@@ -3,7 +3,7 @@ import { beside } from './engine/beside'
 import * as THREE from 'three'
 import { ClippingGroup, WebGPURenderer } from 'three/webgpu'
 import { rough } from './engine/rough'
-import { openings } from './engine/view'
+import { openings, shiftLens } from './engine/view'
 import { LENS, ENV, LIGHT, MOODS, ROOMS, SHOTS, VIEWS, type View } from './config'
 import { animate, buildMoving, buildStatic, doorOpen } from './scene'
 import { OBJECTS } from './objects'
@@ -172,11 +172,13 @@ async function start() {
     target = 1 - target
     setMoodLabel(target > 0.5)
   }
+  let shift = 0
   let lens = 0 // photographs may use the lens of their reference
   const shoot = (view: string | View) => {
     const v = typeof view === 'string' ? (VIEWS[view] ?? Object.values(VIEWS)[0]) : view
     walker.view(v, true)
     lens = v.fov ?? 0
+    shift = v.shift ?? 0
     // the measured camera may stand behind a wall
     all.clippingPlanes = alone ? [] : openings(v)
     all.enabled = all.clippingPlanes.length > 0
@@ -186,7 +188,7 @@ async function start() {
       h = innerHeight
     cam.aspect = w / h
     cam.fov = lens || (cam.aspect < 1 ? 68 : 54)
-    cam.updateProjectionMatrix()
+    shiftLens(cam, shift, w, h)
     optics.resize(w, h, (perf.ratio < 0 ? devicePixelRatio : perf.ratio) || +(q.get('pr') ?? 0) || Math.min(devicePixelRatio, 1.5, Math.sqrt(2.6e6 / (w * h))))
   }
   const perf: Perf = new Perf(

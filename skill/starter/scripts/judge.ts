@@ -7,7 +7,7 @@ import { loadPrintAssets } from '../src/engine/draw'
 import { Builder } from '../src/engine/kit'
 import { pose } from '../src/engine/pose'
 import { hasRough, rough } from '../src/engine/rough'
-import { openings } from '../src/engine/view'
+import { openings, shiftLens } from '../src/engine/view'
 import { LAYOUT } from '../src/layout'
 import { MOVES } from '../src/moves'
 import { buildMoving, buildStatic } from '../src/scene'
@@ -315,6 +315,7 @@ function look(s: Soup, v: View, w: number, h: number) {
     dirs: THREE.Vector3[] = []
   cam.position.set(...v.pos)
   cam.lookAt(...v.look)
+  shiftLens(cam, v.shift, w, h)
   cam.updateMatrixWorld()
   for (let j = 0; j < h; j++)
     for (let i = 0; i < w; i++) {
@@ -518,5 +519,5 @@ export async function judge(panel: Panel, only: string[]) {
   }
   // the same hole seen from several places is one fault
   const once = faults.sort((a, b) => b.how - a.how).filter((f, i) => f.thing !== 'the building' || !faults.slice(0, i).some((g) => g.kind === f.kind && Math.hypot(...g.at!.map((v, k) => v - f.at![k])) < 0.6))
-  return { faults: once, checked, map, views: views.length, ready: pairs.filter(({ i }) => LAYOUT[i].ready).length, main: { pos: main.pos, look: main.look, fov: main.fov ?? 54 } }
+  return { faults: once, checked, map, views: views.length, ready: pairs.filter(({ i }) => LAYOUT[i].ready).length, main: { pos: main.pos, look: main.look, fov: main.fov ?? 54, shift: main.shift ?? 0 } }
 }

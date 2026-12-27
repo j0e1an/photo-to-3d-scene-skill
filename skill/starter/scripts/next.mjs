@@ -130,6 +130,8 @@ Make a simple 3D model of the whole place and show it from four sides. All views
 Look at the finished example first: ${guide.replace(/references\/$/, '')}examples/bathroom/panel.json and rough.mjs
 1. panel.json (npm run panel without the file shows its form): the room and the 6 to 25 most important things with size and place in metres, the same metres as match.json. Each thing once. SIZES ARE LOOKED UP, NEVER GUESSED:  npm run size -- "<maker and model>"  for everything that has a name (train, car, machine, building),  npm run size -- door chair counter  for everyday things; the rest is measured in the photograph beside them. Have you a web search tool (web_search, read_page)? Use it for official dimensions and rules: sports fields, vehicles, platforms, stairs, furniture of a brand. What refs/${main}.jpg shows is taken from it; the rest gets "guess": true.
    LINES AND FIELDS ON THE FLOOR are things too (a court, parking bays, a crossing): one line in panel.json, 0.01 high, size looked up, and what stands on them is placed after them (a hoop over the middle of its painted area, not beside it).
+   OUTDOORS THE BUILDINGS ARE THE THINGS: every building of the street is one line, standing on the ground, with its real width, depth and height (storeys x 3.5 m), and the row is closed: no gap that shows nothing. A screen or billboard hangs ON a building, never in the air: its building comes first. In rough.mjs they may be plain volumes with rows of windows; later K.facade makes them real.
+   A ROW OF EQUAL THINGS (seats, posts, lamps, taxis) is ONE line, as long as the row, not one line for each piece.
 2. "differs": go through the photograph again. Is every LARGE thing of it in your list, with its full length? Never replace or leave out a large thing (a bathtub, a counter, a stair) unless the user said so. In doubt ask now. SOMETHING WAS REPLACED? Then everything that served the old thing moves with the new one: mirror, lamp, shelf, tap, chair. What the photograph shows keeps its place; the NEW thing gets the place and the size that fit to it. Fitted furniture fills its niche from wall to wall or up to the next thing; it does not end with a gap in the middle of nowhere.
 3. rough.mjs: 3 to 20 simple shapes for each thing, so that everybody recognizes it at once. A curtain needs folds and a rail, a shower needs rail, head, hose and tap. Plain boxes are not accepted: nobody can judge them, and image models turn them into nonsense.
 4. npm run panel     (seconds) OPEN refs/invented/check.jpg: each red outline lies on its thing in the photograph? OPEN refs/invented/sheet.jpg: right walls, right sizes, everything recognizable, nothing twice? Then  npm run space  : it lists how much space is between each thing and its neighbours. Read every line: would you leave exactly this gap? A gap is closed, or somebody or something uses it. OPEN refs/invented/use.jpg: the same room through the eyes of those who use it. Would you hang it so at home? Repeat until all is right.
@@ -397,9 +399,10 @@ Only if the approved model itself is wrong, shown by a photograph: write  ON PUR
 const index = rows.findIndex(r => isMain(r) && (r[5].includes('___') || !r[5] || !has(r[0])))
 if (index >= 0) {
   const r = rows[index], name = r[0], done = has(name), nth = `${rows.filter((q, i) => i <= index && isMain(q)).length} of ${rows.filter(isMain).length}`
-  const how = `   - made things with a clear shape (furniture, fittings, taps, vessels, lamps, machines) -> npm run cad: write models/<name>.cad.mjs, exact shapes in plain JavaScript; npm run cad shows the words
+  const how = `   - furniture, plants, dishes, fruit, frames, baskets, crates, clocks -> FIRST look for a scan: npm run find -- model "..." , npm run add , K.model. A scanned chair beats every chair of bevelled boxes. Take it when shape and kind agree with the photograph; correct its size and tint
+   - fronts of buildings, shops, streets -> K.facade ("Fronts of buildings" in ${guide}engine-guide.md): real windows with rooms behind them, shop fronts, billboards. Never a box with window pictures
+   - no fitting scan: things with a clear shape (furniture, fittings, taps, vessels, lamps, machines) -> npm run cad: write models/<name>.cad.mjs, exact shapes in plain JavaScript; npm run cad shows the words
    - goods, packets, bottles, books -> K.goods / K.stock with the pictures of npm run paint ("Goods" in ${guide}engine-guide.md)
-   - general things (chairs, plants, crates, clocks, food) -> npm run find -- model "..." , npm run add , K.model
    - people (visitors, staff, a crowd on seats) -> npm run people -- sit 8 stand 2 , K.crowd or K.model; never build people from boxes
    - the same thing hundreds of times (seats, leaves, bottles) -> build ONE well, b.many(name, places, make); far ones are drawn lighter by themselves, do not make a second simple version
    - irregular solid things (fried food, pastry) -> npm run sculpt makes a model from a picture
@@ -486,6 +489,14 @@ OPEN shots/finish/sheet.jpg. Each row is one surface: LEFT in the photograph, RI
 - Light first (BURNT OUT, FLAT, HARD), because it changes all colours. Then the largest surface.
 - DETAIL: OPEN shots/finish/detail.jpg, the emptiest places beside the photograph. Name what is missing there and build it.
 Repair ONE thing, then the two commands again. Fewer points?  npm run finish -- --back  puts the best looking state back. Never add coloured blocks, lines or clutter to raise a number: only what has the colour and the place of something in the photograph counts. This step ends when all marks reach 85, or when three repairs in a row bring nothing: then do not go on by yourself, run npm run next. ${polish?.faults?.length ? 'Open: ' + polish.faults.slice(0, 5).join('; ') : ''}`)
+// the scene's own picture between two real photographs; its faults are closed by new pictures, not by words
+const line = result('lineup'), lineups = calm ? 2 : 1
+if (existsSync('scripts/lineup.mjs') && existsSync('panel.json') && (line?.rounds ?? 0) < lineups && !((line?.tries ?? 0) >= 30)) {
+  say(`8 of 9, part C: which picture is yours?${line?.score ? ` (${line.score} of 10)` : ''}`, `
+Run:  npm run lineup     Your picture stands between two real photographs. Do what it says: find yours, give 1 to 10, name three things that give it away.
+Repair them one after the other. A fault is closed only when a NEW picture shows it: npm run try -- <shot>, npm run lineup, OPEN before and after.
+${line?.open?.length ? 'Open: ' + line.open.slice(0, 6).join('; ') : ''}`)
+}
 const lazy = /no change|no geometry change|left for|check (it )?later|intended|acceptable|good enough|none needed|already (added|fixed|done|repaired)|fixed: *(-|n\/a)?\s*$/i
 const repairs = t => t.split('\n').filter(l => /^\s*[-*\d]/.test(l) && /(fixed|repaired):/i.test(l) && !lazy.test(l) && !l.includes('___') && l.length > 70)
 // the same repair told twice counts once: compare the words after "fixed:" of each line with those of all earlier rounds
@@ -513,7 +524,7 @@ Run:  npm run try -- <all shot numbers>   then   npm run compare   and OPEN the 
 }
 // far emptier than the photograph after three rounds: up to two more
 const far = Object.entries(result('compare')?.notes ?? {}).filter(([, v]) => v.mine && v.mine.busy < v.real.busy * 0.7).map(([k]) => k)
-const least = calm ? 3 : 1
+const least = calm ? 3 : (line?.rounds ?? 0) > 0 ? 0 : 1 // a finished line-up counts as the first round
 if (full < least || !walk.ok || (far.length && full < least + 2 && !result('capture')?.fresh)) say(`8 of 9: compare whole views, round ${full + 1}`, `
 1. npm run try -- <all shot numbers>    npm run compare    npm run walkaround     (one after the other, with a timeout of 10 minutes)
 2. OPEN every picture in shots/compare/ and answer the questions a) to f) that compare prints.

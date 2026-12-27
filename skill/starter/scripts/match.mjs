@@ -5,7 +5,7 @@
 // npm run match -- scene                  after a build: is something standing at each point?
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { launch } from './browser.mjs'
-import { fit, project } from './fit.mjs'
+import { fit, leaning, project } from './fit.mjs'
 import { record, result } from './status.mjs'
 
 const stop = (m) => {
@@ -19,6 +19,19 @@ const stop = (m) => {
 if (!main || !existsSync(`refs/${main}.jpg`)) stop('CHOICE.md does not name a main photograph that exists in refs/.')
 mkdirSync('shots/match', { recursive: true })
 
+/** How strongly the upright edges of the photograph lean together: tells a tilted camera from a shifted lens. */
+async function uprights() {
+  const b = await launch(),
+    page = await b.newPage(),
+    r = await page.evaluate(async ([src, f]) => {
+      const p = await createImageBitmap(await (await fetch(src)).blob()), w = 1000, h = Math.round((w * p.height) / p.width), g = Object.assign(document.createElement('canvas'), { width: w, height: h }).getContext('2d', { willReadFrequently: true })
+      g.imageSmoothingQuality = 'high'
+      g.drawImage(p, 0, 0, w, h)
+      return (0, eval)(`(${f})`)(g.getImageData(0, 0, w, h).data, w, h)
+    }, [`data:image/jpeg;base64,${readFileSync(`refs/${main}.jpg`).toString('base64')}`, leaning.toString()])
+  await b.close()
+  return r
+}
 /** Draws on the photograph in a browser and saves the picture. */
 async function draw(file, marks, sticks = []) {
   const b = await launch(),
@@ -167,7 +180,8 @@ if (mode === 'scene') {
   if (few.length) stop('match.json:\n  ' + few.join('\n  '))
   const aspect = await draw('shots/match/points.jpg', points),
     box = { lo: [0, 1, 2].map((k) => (k === 1 ? 0.5 : Math.min(...points.map((p) => p.at[k])) - 3)), hi: [0, 1, 2].map((k) => (k === 1 ? 2.6 : Math.max(...points.map((p) => p.at[k])) + 6)) },
-    r = fit(points, aspect, box),
+    lean = await uprights(),
+    r = fit(points, aspect, box, 6, lean.sure > 0.5 ? lean : null),
     c = r.camera,
     n = (v) => +v.toFixed(3)
   // measuring sticks as high as a person, standing on the ground of the room: people, cars and doors in the photograph must agree with them
@@ -193,9 +207,9 @@ if (mode === 'scene') {
     ok = good || near
   for (const [i, p] of r.points.entries()) console.log(`${p.error > 5 ? 'OFF ' : 'ok  '}  ${i + 1} ${p.name}: ${p.error.toFixed(1)}% beside its place`)
   const look = [c.pos[0] - Math.sin(c.yaw) * Math.cos(c.pitch) * 4, c.pos[1] + Math.sin(c.pitch) * 4, c.pos[2] - Math.cos(c.yaw) * Math.cos(c.pitch) * 4]
-  console.log(`\nThe photographer stood at x ${n(c.pos[0])}, z ${n(c.pos[2])}, eye height ${c.pos[1].toFixed(2)} m, lens ${c.fov.toFixed(0)} degrees high.`)
+  console.log(`\nThe photographer stood at x ${n(c.pos[0])}, z ${n(c.pos[2])}, eye height ${c.pos[1].toFixed(2)} m, lens ${c.fov.toFixed(0)} degrees high.${c.shift ? ` The upright edges of the photograph show a camera tilted only ${((c.pitch * 180) / Math.PI).toFixed(0)} degrees: the rest is a shifted lens (${(c.shift * 50).toFixed(0)} % of the picture), as for photographs of buildings. The walls will stand as upright as there.` : ''}`)
   if (ok)
-    writeFileSync('src/match.ts', `// Written by \`npm run match\`: the camera of refs/${main}.jpg. Do not edit by hand, use it for the first entry of VIEWS.\nimport type { View } from './config'\nexport const MATCH: Omit<View, 'name'> = ${JSON.stringify({ pos: c.pos.map(n), look: look.map(n), fov: +c.fov.toFixed(1), ref: main })}\n`)
+    writeFileSync('src/match.ts', `// Written by \`npm run match\`: the camera of refs/${main}.jpg. Do not edit by hand, use it for the first entry of VIEWS.\nimport type { View } from './config'\nexport const MATCH: Omit<View, 'name'> = ${JSON.stringify({ pos: c.pos.map(n), look: look.map(n), fov: +c.fov.toFixed(1), ...(c.shift ? { shift: n(c.shift) } : {}), ref: main })}\n`)
   record('match', ok, { errors: r.points.map((p) => [p.name, +p.error.toFixed(1)]), camera: c, photo: main, points: now, tries, near })
   if (lost) console.log(`\nONE POINT IS LOST: "${worst.name}" is ${worst.error.toFixed(0)} % beside its place. That is not the lens, it is a mistake in this one point: the circle is on another thing than the name says, or its distance or height is wrong (a tall sign stands farther away or higher than you think). Correct this one first.`)
   console.log(

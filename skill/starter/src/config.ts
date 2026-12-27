@@ -98,6 +98,8 @@ export interface View {
   ref?: string
   /** Vertical angle of the lens for the photograph (default 54). Walking always uses 54. */
   fov?: number
+  /** Lens moved up by this part of half the picture height, so that tall walls stay upright (npm run match measures it). */
+  shift?: number
 }
 export const VIEWS: Record<string, View> = {
   hero: { name: 'Room', ...MATCH }, // always the first view. It may stand behind a wall, as photographers do: the picture is cut open there by itself

@@ -25,7 +25,7 @@ if (photo && existsSync(photo)) {
   // a main picture that was painted from a photograph is not a photograph: say so, and show the real one too
   const line = existsSync('CHOICE.md') ? (readFileSync('CHOICE.md', 'utf8').match(/^- Main photograph.*$/m)?.[0] ?? '') : '',
     made = /GENERATED/i.test(line), from = line.match(/GENERATED[^0-9]*(\d\d)\b/i)?.[1],
-    at = { pos: cam.pos, look: cam.look, fov: cam.fov }
+    at = { pos: cam.pos, look: cam.look, fov: cam.fov, shift: cam.shift }
   spots.push({ name: made ? 'main picture' : 'main photo', kind: made ? 'generated' : 'photo', file: put(photo, 'main.jpg'), aspect: shape(photo), ...at })
   if (made && from && from !== ref && existsSync(`refs/${from}.jpg`)) spots.push({ name: 'real original', kind: 'source', file: put(`refs/${from}.jpg`, 'real.jpg'), aspect: shape(`refs/${from}.jpg`), ...at })
 }
