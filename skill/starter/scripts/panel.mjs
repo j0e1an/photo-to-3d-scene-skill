@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'vite'
 import { launch } from './browser.mjs'
 import { findServer, run, upload } from './comfy.mjs'
+import { people, sense } from './sense.mjs'
 import { oddSizes } from './sizes.mjs'
 import { record } from './status.mjs'
 
@@ -14,11 +15,13 @@ const form = `{
   "differs": "nothing",
   "room": { "x": [-2, 2], "z": [-3, 3], "h": 2.8, "wall": "#eeeeea", "floor": "#a9a7a2", "ceiling": "#f4f4f2" },
   "things": [
-    { "name": "counter", "look": "pale green wooden counter with a glass front", "colour": "#b9cdb4", "size": [2.4, 1.0, 0.6], "at": [-0.5, 0, -1.6] },
-    { "name": "wall clock", "look": "round white clock with a black rim", "colour": "#f2f2f2", "size": [0.3, 0.3, 0.05], "at": [0.4, 2.1, -2.97], "guess": true }
+    { "name": "counter", "look": "pale green wooden counter with a glass front", "for": "customers stand before it, the pharmacist behind", "colour": "#b9cdb4", "size": [2.4, 1.0, 0.6], "at": [-0.5, 0, -1.6] },
+    { "name": "wall clock", "look": "round white clock with a black rim", "for": "everybody who waits reads it", "colour": "#f2f2f2", "size": [0.3, 0.3, 0.05], "at": [0.4, 2.1, -2.97], "guess": true }
   ]
 }
 differs which LARGE things of the main photograph are left out or replaced, and who decided it. Nobody decided: ask the user first, or keep them.
+for     who uses it, and from where. Think of that person before you give it a place: a mirror belongs over the middle of the basin, a tap over it, a switch beside the door.
+"with": "counter", "how": "centred" | "above" | "on" | "in" | "beside" = it belongs to another thing; that is checked, and it moves when the other one moves
 room    the same metres as match.json; the main photograph looks towards -z. Wall z[0] is in front of the photographer, z[1] behind, x[0] left, x[1] right.
 size    [along x, height, along z] as it stands in the room.   at = [middle x, height of its FOOT above the floor, middle z]
 A window or door in a wall is a thin block (0.05) in front of that wall. A curtain or sliding door that is open: only the part that is there, a gathered curtain is 0.2 to 0.3 wide. Leave out things thinner than 5 cm (curtain rails, wires); name them in the look of the thing they belong to.
@@ -82,6 +85,8 @@ for (const [i, a] of T.entries())
       if (Math.min(over(0, 0), over(2, 2), up) > 0.05) bad.push(`${a.name} and ${b.name} stand in each other`)
     }
 for (const o of oddSizes(T)) bad.push(`${o}. Is it really so? Then say where the size comes from: "sizeFrom": "..."`)
+for (const t of T) if ((t.for ?? '').trim().length < 12) bad.push(`${t.name}: "for" is missing: who uses it, standing or sitting where? ("who washes at the basin sees their face")`)
+for (const f of T.every((t) => num(t.at, 3) && num(t.size, 3)) ? sense(T, R) : []) bad.push(`${f.thing}: ${f.text}. (Only if a photograph shows it so, or the user wants it: "sense": "photo ${main}: ...")`)
 if (bad.length) stop('correct these in panel.json:\n  ' + bad.join('\n  '))
 
 mkdirSync('refs/invented/mine', { recursive: true })
@@ -96,7 +101,7 @@ const cam = await vite.ssrLoadModule('/src/match.ts').then((m) => m.MATCH),
 await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}/refs/invented/blank.html`)
 await page.waitForFunction(() => window.T)
 const made = await page.evaluate(
-  async ({ R, things, cam, src }) => {
+  async ({ R, things, cam, src, folk }) => {
     const T = window.T, { kit } = await import('/scripts/rough-kit.mjs'), rough = (await import('/rough.mjs?' + Date.now())).default, wrong = [], N = 1024, W = R.x[1] - R.x[0], D = R.z[1] - R.z[0], cx = (R.x[0] + R.x[1]) / 2, cz = (R.z[0] + R.z[1]) / 2,
       r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }), sc = new T.Scene(), edges = new T.Scene(), solid = [], hid = []
     sc.add(new T.HemisphereLight(0xffffff, 0xf0eeea, 2.5))
@@ -173,6 +178,25 @@ const made = await page.evaluate(
       for (const s of gone) s.forEach((o) => (o.visible = true))
       g.drawImage(r.domElement, (i % 2) * N, (i >> 1) * N)
     }
+    // what the people in this room see
+    let use = null
+    if (folk.length) {
+      const M = 640, uc = Object.assign(document.createElement('canvas'), { width: folk.length * M, height: M + 30 }), ug = uc.getContext('2d')
+      ug.fillStyle = '#222'
+      ug.fillRect(0, 0, uc.width, uc.height)
+      ug.font = 'bold 19px sans-serif'
+      r.setSize(M, M)
+      for (const [i, f] of folk.entries()) {
+        const c = new T.PerspectiveCamera(75, 1, 0.05, 400)
+        c.position.set(...f.pos)
+        c.lookAt(...f.look)
+        r.render(sc, c)
+        ug.drawImage(r.domElement, i * M, 30)
+        ug.fillStyle = '#ffd27a'
+        ug.fillText(f.text, i * M + 6, 21)
+      }
+      use = uc.toDataURL('image/jpeg', 0.9)
+    }
     // the photograph with the outlines of the blocks, from its measured camera
     const m = await createImageBitmap(await (await fetch(src)).blob()), w = 900, h = Math.round((900 * m.height) / m.width), c = new T.PerspectiveCamera(cam.fov ?? 54, w / h, 0.05, 400)
     c.position.set(...cam.pos)
@@ -200,9 +224,9 @@ const made = await page.evaluate(
       q.fillStyle = '#ffe600'
       q.fillText(t.name, x, y)
     }
-    return { blocks: out.toDataURL('image/png'), check: o.toDataURL('image/jpeg', 0.9), hid }
+    return { blocks: out.toDataURL('image/png'), check: o.toDataURL('image/jpeg', 0.9), hid, use }
   },
-  { R, things: T, cam, src: data(photo) },
+  { R, things: T, cam, src: data(photo), folk: people(T, R) },
 )
 if (made.wrong) {
   await b.close()
@@ -211,6 +235,10 @@ if (made.wrong) {
 }
 save('refs/invented/views.png', made.blocks)
 save('refs/invented/check.jpg', made.check)
+if (made.use) {
+  save('refs/invented/use.jpg', made.use)
+  console.log('OPEN refs/invented/use.jpg too: the room through the eyes of the people who use it. Would YOU hang it so? Is something in the way, out of reach, not where the hand or the eye expects it?')
+}
 // the same places as lines for the construction plan
 writeFileSync(
   'refs/invented/layout.txt',

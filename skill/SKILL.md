@@ -45,7 +45,7 @@ The nine steps:
 
 **Simple does not mean ugly.** The simple model has the right outline, size, place and colour; only small parts are missing. `npm run cad -- --start` turns all of them into exact shapes at once. Details are added ON those, the biggest thing first, and each is finished before the next begins.
 
-**You are not the judge.** `npm run judge` is. It measures the room against the approved one and against what real things are like: does the basin hold water, does the mirror reflect, is there glass in the window, is there a hole beside it, is it black behind the door, did the walls turn yellow. It names every fault, the worst first, and marks them in `shots/judge/faults.jpg`. Repair what it names. PASS is the least, not the goal: it cannot see beauty.
+**You are not the judge.** `npm run judge` is. It measures the room against the approved one and against what real things are like: does the basin hold water, does the mirror reflect, is there glass in the window, is there a hole beside it, is it black behind the door, did the walls turn yellow, does the mirror hang where the face is. **Everything is there for somebody:** each thing in `panel.json` says for whom (`"for"`), and `refs/invented/use.jpg` shows the room through their eyes. When two things do not fit together, the one in the photograph stays; the invented one changes its place or its SIZE. It names every fault, the worst first, and marks them in `shots/judge/faults.jpg`. Repair what it names. PASS is the least, not the goal: it cannot see beauty.
 
 **You do not know sizes. Nobody remembers them.** `npm run size -- "Tokyo Metro 2000 series"` looks them up, `npm run size -- door chair` gives the usual ones; the rest is measured in the photograph.
 

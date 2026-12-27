@@ -17,18 +17,18 @@ export default {
     for (const x of [-0.155, 0.155]) k.bar([x - 0.02, 0.3, -0.06], [x + 0.02, 0.3, -0.06], 0.027, '#aeb2b6', k.chrome)
   },
   'shower curtain': (k) => {
-    k.bar([0, 1.87, -1.1], [0, 1.87, 1.1], 0.011, wire, k.chrome) // rail from wall to wall
-    k.bar([0, 1.87, 0.2], [0, 2.12, 0.2], 0.006, wire, k.chrome)
-    k.cloth(0.32, 1.84, '#fbfaf5', 0, 0, -0.92, 'z', 0.035)
+    k.bar([0, 1.51, -1.1], [0, 1.51, 1.1], 0.011, wire, k.chrome) // rail from wall to wall
+    k.bar([0, 1.51, 0.2], [0, 1.76, 0.2], 0.006, wire, k.chrome)
+    k.cloth(0.32, 1.48, '#fbfaf5', 0, 0, -0.92, 'z', 0.035)
   },
   'washbasin cabinet': (k) => {
-    k.box(0.88, 0.05, 0.44, '#55565a', 0, 0, -0.02)
-    k.box(0.88, 0.71, 0.48, white, 0, 0.05, -0.01)
-    k.box(0.92, 0.045, 0.52, wood, 0, 0.76)
-    k.box(0.004, 0.68, 0.004, '#9b9b96', 0, 0.06, 0.231) // gap between the doors
-    for (const x of [-0.2, 0.2]) k.box(0.15, 0.012, 0.02, '#9a9da0', x, 0.68, 0.24, k.chrome)
-    k.box(0.44, 0.01, 0.32, '#ffffff', 0, 0.8, 0.04)
-    k.box(0.38, 0.002, 0.26, '#d3d7d9', 0, 0.8095, 0.04) // the hollow, only drawn
+    k.box(1.54, 0.05, 0.44, '#55565a', 0, 0, -0.02)
+    k.box(1.54, 0.71, 0.48, white, 0, 0.05, -0.01)
+    k.box(1.58, 0.045, 0.52, wood, 0, 0.76)
+    for (const x of [-0.385, 0, 0.385]) k.box(0.004, 0.68, 0.004, '#9b9b96', x, 0.06, 0.231) // gaps between the doors
+    for (const x of [-0.58, -0.19, 0.19, 0.58]) k.box(0.15, 0.012, 0.02, '#9a9da0', x, 0.68, 0.24, k.chrome)
+    k.box(0.5, 0.01, 0.34, '#ffffff', 0, 0.8, 0.04)
+    k.box(0.44, 0.002, 0.28, '#d3d7d9', 0, 0.8095, 0.04) // the hollow, only drawn
     k.cyl(0.02, 0.003, '#666666', 0, 0.811, 0.04)
   },
   'washbasin tap': (k) => {

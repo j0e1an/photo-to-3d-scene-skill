@@ -235,7 +235,7 @@ How to see a shape: **what is the outline from the front, from the side, from ab
 
 ## The strict judge: npm run judge
 
-It sends rays through your room and through the approved one (`panel.json`, `rough.mjs`) and compares: missing, moved, hidden, sticking out, another shape, holes in walls, black places, black behind doors. Then it measures each finished thing against `scripts/facts.mjs`, where real things are described in numbers. Then colours and stains in the photograph 01.
+It sends rays through your room and through the approved one (`panel.json`, `rough.mjs`) and compares: missing, moved, hidden, sticking out, another shape, holes in walls, black places, black behind doors. Then it measures each finished thing against `scripts/facts.mjs`, where real things are described in numbers. Then colours and stains in the photograph 01. And it puts a person into the room (`scripts/sense.mjs`, also asked by `npm run panel` and `npm run plan`): does the face meet the mirror, does the tap reach the basin, can the door and the fridge be opened, is the switch at hand height?
 
 - A thing that is not in that table, or really is otherwise: `"need": { "bowl": 0.1, "round": 0.3, "pieces": 8 }` or `"need": {}` in its line in `panel.json`.
 - `ON PURPOSE: <photograph and why>` in its row in BRIEF.md waves a fault through. The user reads it in the report.

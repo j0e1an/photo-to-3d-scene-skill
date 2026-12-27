@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto'
 import { createServer } from 'vite'
 import { launch } from './browser.mjs'
 import { factOf } from './facts.mjs'
+import { sense } from './sense.mjs'
 import { record, result } from './status.mjs'
 
 const args = process.argv.slice(2),
@@ -59,7 +60,16 @@ for (let go = 1; !out; go++)
     process.exit(1)
   }
 const faults = out.faults,
-  { SHOTS, VIEWS } = await server.ssrLoadModule('/src/config.ts')
+  { SHOTS, VIEWS } = await server.ssrLoadModule('/src/config.ts'),
+  { LAYOUT } = await server.ssrLoadModule('/src/layout.ts')
+// does it make sense to somebody who uses the room? Also the approved plan can be wrong here
+const quarter = (p) => (Math.abs(Math.sin(p.ry ?? 0)) > 0.7 ? [p.size[2], p.size[1], p.size[0]] : p.size)
+for (const f of sense(LAYOUT.map((p) => ({ ...(panel.things.find((t) => t.name.toLowerCase() === p.name.toLowerCase()) ?? {}), name: p.name, size: quarter(p), at: [p.x, p.y ?? 0, p.z] })), panel.room))
+  if (!only.length || only.some((o) => o.toLowerCase() === f.thing.toLowerCase())) {
+    const p = LAYOUT.find((q) => q.name === f.thing),
+      [w, h, d] = quarter(p)
+    faults.push({ ...f, how: 3.4, text: f.text + '. Move it in panel.json AND src/layout.ts and tell the user', at: [p.x, (p.y ?? 0) + h / 2, p.z], box: [p.x - w / 2, p.y ?? 0, p.z - d / 2, p.x + w / 2, (p.y ?? 0) + h, p.z + d / 2] })
+  }
 
 // ---------------------------------------------------------------- colours and stains, in the photograph of the main view
 const shot = SHOTS.find(([, v, night]) => v === Object.keys(VIEWS)[0] && !night)?.[0],
@@ -163,7 +173,7 @@ const brief = existsSync('BRIEF.md') ? readFileSync('BRIEF.md', 'utf8') : '',
   waved = faults.filter((f) => excuse(f)),
   list = faults.filter((f) => !excuse(f)).sort((a, b) => b.how - a.how),
   before = result('judge')
-if (!only.length && before?.approved && before.approved !== print) list.unshift({ thing: 'panel.json or rough.mjs', kind: 'changed', how: 6, text: 'the approved room itself was changed after the user approved it. Put it back (git, or npm run panel and a new yes of the user). The judge measures the scene, not the wish' })
+if (!only.length && before?.approved && before.approved !== print) list.unshift({ thing: 'panel.json or rough.mjs', kind: 'changed', how: 6, text: 'the approved room itself was changed after the user approved it. Run npm run panel, show the user refs/invented/sheet.jpg and ask for a new yes; then delete status/judge.json. Or put it back. The judge measures the scene, not the wish' })
 
 // ---------------------------------------------------------------- pictures: the approved simple room beside yours, the fault in a frame
 if (!only.length && existsSync(file) && list.length) {

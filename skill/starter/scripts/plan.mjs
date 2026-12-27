@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'vite'
 import { launch } from './browser.mjs'
 import { rows } from './items.mjs'
+import { sense } from './sense.mjs'
 import { record } from './status.mjs'
 
 const vite = await createServer({ logLevel: 'error', server: { middlewareMode: true, ws: false, hmr: false, watch: null }, appType: 'custom' })
@@ -27,6 +28,9 @@ const bad = [],
   tall = (a, b, g = 0.02) => a.y0 < b.y1 - g && a.y1 > b.y0 + g,
   square = (p) => Math.abs(Math.sin(2 * (p.ry ?? 0))) < 0.05
 
+// a curtain hangs inside the rim of a tub, fruit lies in a crate: "with": "crate", "how": "in" in panel.json
+const wish = existsSync('panel.json') ? JSON.parse(readFileSync('panel.json', 'utf8')).things : [],
+  lies = (a, b) => (/curtain/i.test(a.p.name) && /tub|shower (tray|pan)/i.test(b.p.name) && a.y0 > b.y0 + 0.05) || wish.some((t) => t.name === a.p.name && t.how === 'in' && t.with === b.p.name)
 // ---------------------------------------------------------------- mistakes
 for (const p of LAYOUT) {
   if (!p.size?.every((v) => v > 0)) bad.push(`${p.name}: size must be [width, height, depth] in metres`)
@@ -34,7 +38,7 @@ for (const p of LAYOUT) {
 }
 for (const [i, a] of B.entries())
   for (const b of B.slice(i + 1))
-    if (over(a, b) && tall(a, b) && square(a.p) && square(b.p) && !(moving(a.p.name)?.kind === 'drive') && !(moving(b.p.name)?.kind === 'drive')) bad.push(`${label(a)} and ${label(b)} stand in each other`)
+    if (over(a, b) && tall(a, b) && !lies(a, b) && !lies(b, a) && square(a.p) && square(b.p) && !(moving(a.p.name)?.kind === 'drive') && !(moving(b.p.name)?.kind === 'drive')) bad.push(`${label(a)} and ${label(b)} stand in each other`)
 for (const b of B) {
   if (moving(b.p.name)?.kind === 'drive') continue
   if (b.y1 > H + 0.02 && b.x0 > R.x0 && b.x1 < R.x1 && b.z0 > R.z0 && b.z1 < R.z1) bad.push(`${label(b)} is higher than the ceiling (${b.y1.toFixed(2)} m, ceiling ${H} m)`)
@@ -49,6 +53,12 @@ for (const b of B) {
 const missing = rows().map((r) => r[0]).filter((n) => !LAYOUT.some((p) => p.name === n))
 if (missing.length) bad.push(`in BRIEF.md, but without a line in src/layout.ts: ${missing.join(', ')}`)
 
+// would somebody who uses it hang and place it so?
+if (existsSync('panel.json')) {
+  const P = JSON.parse(readFileSync('panel.json', 'utf8')),
+    q = (p) => (Math.abs(Math.sin(p.ry ?? 0)) > 0.7 ? [p.size[2], p.size[1], p.size[0]] : p.size)
+  for (const f of sense(LAYOUT.map((p) => ({ ...(P.things.find((t) => t.name.toLowerCase() === p.name.toLowerCase()) ?? {}), name: p.name, size: q(p), at: [p.x, p.y ?? 0, p.z] })), P.room)) bad.push(`${f.thing}: ${f.text}`)
+}
 // the room must be the approved one: a hall added behind the photographer hides the whole main picture
 const room = existsSync('panel.json') && JSON.parse(readFileSync('panel.json', 'utf8')).room
 if (room?.x && room?.z) {
