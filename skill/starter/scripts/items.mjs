@@ -13,6 +13,8 @@ export const lookOf = (name) => {
 export const SIDES = ['front', 'side', 'back', 'top']
 /** The picture of one side: a real photograph of it, else the generated one, else null */
 export const sidePicture = (name, side) => [`refs/items/${slug(name)}/${side}-real.jpg`, `refs/items/${slug(name)}/${side}.jpg`].find(existsSync) ?? null
+/** "- Shapes: sculta" in CHOICE.md: the user wants the objects made with Sculta instead of npm run cad. */
+export const bySculta = () => existsSync('CHOICE.md') && /^- Shapes[^\n]*: *sculta/im.test(readFileSync('CHOICE.md', 'utf8'))
 /** Fast is the normal pace. "- Pace: thorough" in CHOICE.md: every thing gets sides, a judgement of its own, and the user is asked more often. */
 export const thorough = () => existsSync('CHOICE.md') && /^- Pace[^\n]*: *thorough/im.test(readFileSync('CHOICE.md', 'utf8'))
 const dims = (r) => (r[1].match(/\d+(\.\d+)?/g) ?? []).slice(0, 3).map(Number)

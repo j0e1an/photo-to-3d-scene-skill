@@ -70,7 +70,8 @@ async function loadModel(id: string) {
       rough *= r
       metal *= k
     }
-    if (info.own) metal = metal > 0.5 ? 1 : 0 // made with exact values: a mirror stays a mirror
+    const exact = info.own || info.file.startsWith('made/') // drawn with exact values (npm run cad, Sculta)
+    if (exact) metal = metal > 0.5 ? 1 : 0 // made with exact values: a mirror stays a mirror
     else {
       rough = Math.min(1, Math.max(0.1, Math.round(rough * 10) / 10)) // few steps, so that parts can be drawn together
       metal = metal > 0.5 ? 0.9 : 0
@@ -117,8 +118,8 @@ async function loadModel(id: string) {
       for (let i = 0; i < uv.count; i++)
         uv.setXY(i, Math.min(1, Math.max(0, (uv.getX(i) - ou) / nu)), 1 - Math.min(1, Math.max(0, (uv.getY(i) - ov) / nv)))
       surf = { ...print(c, rough), color: colour, metal, cut }
-    } else surf = S(colour, rough, metal, info.own && m.emissive && Math.max(m.emissive.r, m.emissive.g, m.emissive.b) > 0 ? { gain: m.emissiveIntensity, fixture: 'main' } : {})
-    out.push({ part: top.name || mesh.name, geo, surf: { ...surf, model: true, made: info.own } })
+    } else surf = S(colour, rough, metal, exact && m.emissive && Math.max(m.emissive.r, m.emissive.g, m.emissive.b) > 0 ? { gain: m.emissiveIntensity, fixture: 'main' } : {})
+    out.push({ part: top.name || mesh.name, geo, surf: { ...surf, model: true, made: exact } })
   }
   models.set(id, out)
 }

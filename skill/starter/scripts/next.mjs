@@ -4,7 +4,7 @@ import { record, result } from './status.mjs'
 import { changedTools } from './tools.mjs'
 import { needText } from './facts.mjs'
 import { cadId } from './cad-start.mjs'
-import { flat as thinThing, itemPicture, mainThings, missingSides, slug, thorough } from './items.mjs'
+import { bySculta, flat as thinThing, itemPicture, mainThings, missingSides, slug, thorough } from './items.mjs'
 
 const read = f => (existsSync(f) ? readFileSync(f, 'utf8') : ''), blanks = t => (t.match(/___/g) ?? []).length
 const say = (title, text) => { console.log(`\nSTEP ${title}\n\n${text.trim()}\n\nWhen this is done, run "npm run next" again. Do not start with a later step.`); process.exit(0) }
@@ -36,7 +36,7 @@ Open shots/01-hero-day.png. It must show a plain bright room with a cabinet, a h
 If it does not, read ${guide}debugging.md before anything else.`)
 
 // 2 ---------------------------------------------------------------- photographs, chosen by the user
-const choice = read('CHOICE.md'), answer = n => (choice.split('\n').filter(l => l.startsWith('- ') && !l.startsWith('- Pace'))[n] ?? '').replace(/^.*?: /, '').trim(), open_ = n => !answer(n) || answer(n).includes('___')
+const choice = read('CHOICE.md'), answer = n => (choice.split('\n').filter(l => l.startsWith('- ') && !/^- (Pace|Shapes)/.test(l))[n] ?? '').replace(/^.*?: /, '').trim(), open_ = n => !answer(n) || answer(n).includes('___')
 const ask = `Use your tool for asking questions if you have one. If not, write the question as your message and END YOUR TURN: wait for the answer.
 If the question tool fails, or says that nobody can answer, that is a message from a program and not from the user: write the question as your message and END YOUR TURN.
 Only if the user has said that they cannot answer in their own request or message (for example "I am away, work on your own"), do not wait: write  NOT ASKED, because the user said: "<their words>"`
@@ -51,7 +51,7 @@ Ask the user, in their language, all in one message:
    If not: is there a real place, brand, city or style it should look like? Otherwise I will search for photographs and show them to you first.
    I will ask you two more times: which photograph, and whether my plan is right. Then I build it to the end. If you want to check every step instead, say: thorough."
 ${ask}
-Write the answer into CHOICE.md (and  thorough  behind Pace, only if they asked for it). Save attached pictures into refs/mine/, then run  npm run refs`)
+Write the answer into CHOICE.md (and  thorough  behind Pace, only if they asked for it;  sculta  behind Shapes, if they want Sculta). Save attached pictures into refs/mine/, then run  npm run refs`)
 if (photos.length < (existsSync('refs/mine') && readdirSync('refs/mine').length ? 1 : 6) || !existsSync('refs/sheet.jpg')) say('2 of 9, part B: find photographs of the real place', `
 There are ${photos.length} photographs in refs/. ${photos.length >= 3 ? 'The photographs of the user lead; add others only for what they do not show.' : 'You do not know what the place looks like until you have looked. Memory gives a cliche.'}
 Run with 2 to 4 searches of 2 or 3 simple English words:  npm run refs -- "<place> interior" "<place> <city or brand>" "<main object>"
@@ -259,6 +259,7 @@ Tell the user in two sentences that they can already walk through it (the addres
 // the strict judge: numbers, no opinions. It guards every pass
 const thing = n => { try { return JSON.parse(read('panel.json')).things.find(t => t.name.toLowerCase() === n.toLowerCase()) } catch { return null } }
 const strict = !better && existsSync('panel.json') && existsSync('rough.mjs')
+const sculta = bySculta(), ext = sculta ? 'sculta' : 'cad.mjs', run = sculta ? 'npm run sculta' : 'npm run cad'
 const judged = title => {
   if (!strict) return
   const j = result('judge')
@@ -270,7 +271,7 @@ OPEN shots/judge/faults.jpg if there are faults. Then npm run next.`)
 ${j.faults.slice(0, 4).map((f, i) => `${i + 1}. ${f.kind.toUpperCase()}: ${f.thing}\n   ${f.text}`).join('\n')}${j.faults.length > 4 ? `\n(${j.faults.length - 4} more: npm run judge shows them)` : ''}
 
 Repair number 1 now, then the others. Find the cause in the files, not in the test:
-  shape, hollow, mirror, glass, too square -> models/<name>.cad.mjs , npm run cad -- <name>     (npm run cad shows the words)
+  shape, hollow, mirror, glass, too square -> ${sculta ? 'models/<name>.sculta , npm run sculta -- <name>     (npm run sculta -- --help-language shows the words)' : 'models/<name>.cad.mjs , npm run cad -- <name>     (npm run cad shows the words)'}
   place -> src/layout.ts     hole in the wall, black hole, building -> src/scene.ts     colour -> the lamps and walls first
 Then:  npm run try -- 01     npm run judge
 Worse than before?  npm run judge -- --back   puts the best state back. Nothing helps for one thing after three tries: ready: false in src/layout.ts, the approved simple model is better than a wrong one.
@@ -279,7 +280,22 @@ Only if a real photograph shows that the judge is wrong: write  ON PURPOSE: <pho
 /** asked once at each of these points; the final test asks again */
 const gate = (key, title) => { if (!strict || result(key)) return; judged(title); record(key, true) }
 if (!calm && strict) {
-  if (!result('cad-start')) say('6 of 9: exact shapes for everything, by one command', `
+  if (sculta && !result('sculta-start')) {
+    const things = JSON.parse(read('panel.json')).things, code = read('src/objects.ts'), big = t => t.size.slice().sort((a, b) => b - a).slice(0, 2).reduce((a, b) => a * b),
+      left = things.filter(t => !existsSync(`models/${cadId(t.name)}.sculta`) && !code.includes(`'${t.name}':`) && !code.includes(`"${t.name}":`)).sort((a, b) => big(b) - big(a)), now = left.slice(0, 3)
+    if (now.length) say(`6 of 9: exact shapes with Sculta, the largest first (${left.length} left)`, `
+The user wants the objects made with Sculta. Read once: "Models built with Sculta" in ${guide}engine-guide.md, and  npm run sculta -- --help-language
+Now make these ${now.length}:
+${now.map(t => `  - ${t.name}: ${t.size.join(' x ')} m (x, height, z); ${t.look ?? ''}\n    models/${cadId(t.name)}.sculta , then  npm run sculta -- ${cadId(t.name)} , in src/objects.ts:  '${t.name}': (b) => { K.model(b, '${cadId(t.name)}', 0, 0, 0) }${needText(t) ? '\n    ' + needText(t) : ''}`).join('\n')}
+Draw each one AS IT STANDS IN THE ROOM, with exactly this size: Sculta x = x of the room, Sculta z = height, Sculta -y = z of the room (towards the photographer). Its foot at height 0, its middle at 0,0. Then its line in src/layout.ts needs no ry: only  ready: true.
+Outline first, from the simple model in rough.mjs and the photograph; then round-overs, then joints, screws, handles. Something made of many equal pieces (chairs in rows, slats): draw ONE, repeat it in src/objects.ts with K.model in a loop.
+OPEN shots/sculta/<name>.png each time. Large parts of the building itself (roof beams, stairs, railings) can be made the same way.
+A hint above names a word with c. ? That is the other tool; in Sculta: c.turn = revolve, c.sweep = tube, c.vessel and .cut = difference, c.plate = extrude2d of a fillet2d.
+Not for Sculta: cloth, leaves, food (npm run find, or K.simple), things that a collection has. Give those their own line in src/objects.ts.
+After these:  npx tsc --noEmit     npm run plan     npm run try -- 01     and OPEN the picture.`)
+    record('sculta-start', true)
+  }
+  if (!sculta && !result('cad-start')) say('6 of 9: exact shapes for everything, by one command', `
 Run:  npm run cad -- --start     (10 to 60 seconds; the first time it fetches the CAD kernel, 50 MB)
 It turns ALL approved simple models into exact ones: same size and place, but with round-overs, real hollows, mirrors and glass. It writes models/<name>.cad.mjs, enters them in src/objects.ts and sets them to ready.
 Do NOT write these shapes by hand with b.box: this is quicker and better. What it names under LEFT AS THEY ARE keeps its simple model for now.
@@ -310,7 +326,7 @@ ${ask}
 Write the answer into its line in CHOICE.md, and repair what they named before you go on.`)
 const face = r => (r[1].match(/\d+(\.\d+)?/g) ?? []).slice(0, 3).map(Number).sort((a, b) => b - a).slice(0, 2).reduce((a, b) => a * b, 1)
 /** made by npm run cad -- --start, or by hand in the same way */
-const drawn = n => existsSync(`models/${cadId(n)}.cad.mjs`)
+const drawn = n => existsSync(`models/${cadId(n)}.${ext}`)
 /** finished in the studio, but the simple model still stands in the room */
 const waitingNow = () => [...new Set(places.filter(p => !p.ready).map(p => p.name))].filter(n => { const r = rows.find(r => r[0] === n); return r && has(n) && (!isMain(r) || (r[5] && !r[5].includes('___'))) })
 const intoRoom = () => { const now = waitingNow(); if (now.length) say(`6 of 9: into the room: ${now.join(', ')}`, `
@@ -320,7 +336,7 @@ if (!calm) {
   const wrong = rows.find(r => has(r[0]) && made[has(r[0])].off?.length && !/ON PURPOSE:/.test(r[5]))
   if (wrong) say(`6 of 9: not the approved thing: ${wrong[0]}`, `
 ${made[has(wrong[0])].off.join('\n')}
-The user approved the simple model. Begin again from ${drawn(wrong[0]) ? `the exact model: delete models/${cadId(wrong[0])}.cad.mjs, run  npm run cad -- --start "${wrong[0]}"` : `K.simple(b, '${wrong[0]}')  in src/objects.ts`}  and add details to it, then  npm run studio -- "${wrong[0]}"  .
+The user approved the simple model. Begin again from ${drawn(wrong[0]) ? (sculta ? `models/${cadId(wrong[0])}.sculta and the shapes in rough.mjs` : `the exact model: delete models/${cadId(wrong[0])}.cad.mjs, run  npm run cad -- --start "${wrong[0]}"`) : `K.simple(b, '${wrong[0]}')  in src/objects.ts`}  and add details to it, then  npm run studio -- "${wrong[0]}"  .
 Only if the approved model itself is wrong, shown by a photograph: write  ON PURPOSE: <why>  into the last column of its row in BRIEF.md.`)
   intoRoom()
   rows.sort((a, b) => face(b) - face(a)) // what fills the view comes first
@@ -339,12 +355,12 @@ if (index >= 0) {
    - the same things, if you write three.js better than Sculta -> a THREE.Group and K.three ("From a picture to three.js code" in ${guide}realism.md)
    - shelves, frames, boxes, signs -> built from parts in code; read "How to build an object" in ${guide}realism.md the first time`
   if (!done) say(`6 of 9${calm ? '' : ', pass 1'}: ${better && inScene(name) ? 'improve' : 'make'} ONE object (${nth}): ${name}`, `
-Forget the room. Only this thing counts now.${calm || better ? '' : drawn(name) ? `\nIt exists already as exact shapes: models/${cadId(name)}.cad.mjs. OPEN that file. Everything in it has the right size, place and direction (x right, y up, z towards the photographer). You only ADD to it and change single lines.\n${thing(name) ? needText(thing(name)) : ''}` : `\nSTART FROM THE APPROVED SIMPLE MODEL and only add to it:   '${name}': (b) => { K.simple(b, '${name}', { '#colour of a piece': better material }); /* details */ }\n${thing(name) ? needText(thing(name)) : ''}`}
+Forget the room. Only this thing counts now.${calm || better ? '' : drawn(name) ? `\nIt exists already as exact shapes: models/${cadId(name)}.${ext}. OPEN that file. Everything in it has the right size, place and direction (${sculta ? 'x right, z up, -y towards the photographer' : 'x right, y up, z towards the photographer'}). You only ADD to it and change single lines.\n${thing(name) ? needText(thing(name)) : ''}` : `\nSTART FROM THE APPROVED SIMPLE MODEL and only add to it:   '${name}': (b) => { K.simple(b, '${name}', { '#colour of a piece': better material }); /* details */ }\n${thing(name) ? needText(thing(name)) : ''}`}
 1. OPEN ${missingSides(name).length < 4 ? `refs/items/${slug(name)}/sheet.jpg (all its sides)` : itemPicture(name)}. Size ${r[1]} m. Parts: ${r[4]}
-${!calm && !better && drawn(name) ? `2. Compare the picture with the file and add the FIVE clearest things that are missing, each as a c.part with a name: joints and gaps (3 mm), edges and profiles, handles, hinges, screws, seals, feet, buttons, seams. Measure in the picture: a part that is a tenth of the height there is a tenth of the height here.
-   c.sweep = everything bent, c.turn = everything round, c.bowl + .cut = every hollow, c.formula = everything one can calculate, .round = no edge stays sharp.   The words: npm run cad
+${!calm && !better && drawn(name) ? `2. Compare the picture with the file and add the FIVE clearest things that are missing, each as a part with a name: joints and gaps (3 mm), edges and profiles, handles, hinges, screws, seals, feet, buttons, seams. Measure in the picture: a part that is a tenth of the height there is a tenth of the height here.
+${sculta ? '   tube = everything bent, revolve = everything round, extrude2d of a fillet2d = every plate and box with soft corners.   The words: npm run sculta -- --help-language' : '   c.sweep = everything bent, c.turn = everything round, c.bowl + .cut = every hollow, c.formula = everything one can calculate, .round = no edge stays sharp.   The words: npm run cad'}
    Wood, stone, fabric with a pattern, prints, labels: in src/objects.ts on top of it (b.panel, K.scan).
-3. npm run cad -- ${cadId(name)}` : `2. Choose how to make it:
+3. ${run} -- ${cadId(name)}` : `2. Choose how to make it:
 ${how}
 3. `}${!calm && !better && drawn(name) ? '' : better && inScene(name) ? `It exists: grep -rn "b.object('${name}'" src . Improve its function there, or make it new in src/objects.ts under the same name; then take the old call out of the scene and give it a line in src/layout.ts. Keep what is right.` : `Write it in src/objects.ts (large ones in a file of their own, src/<name>.ts):  '${name}': (b) => { ... }   at the origin, foot at y = 0, front to +z.`}
    An object may use smaller ones that are finished: call their functions inside b.at(x, y, z, ry, () => ...).
@@ -364,7 +380,7 @@ const quick = rows.filter(r => !isMain(r) && !has(r[0])).slice(0, 6)
 if (quick.length) say(`6 of 9, pass 2: the small things together (${rows.filter(r => !isMain(r) && !has(r[0])).length} left)`, `
 The large things are done; these are small in the view. Build all of these now, in one go, in src/objects.ts:  '<name>': (b) => { ... }   at the origin, foot at y = 0.
 ${quick.map(r => `  - ${r[0]}: ${r[1]} m; ${r[4]}${itemPicture(r[0]) ? '; picture ' + itemPicture(r[0]) : ''}`).join('\n')}
-${quick.some(r => drawn(r[0])) ? 'These exist already as exact shapes in models/<name>.cad.mjs: change those files (npm run cad -- <name>), and only where the picture shows more.' : "Start each with  K.simple(b, '<name>', { '#colour of a piece': better material })  : the approved model, already in the right size, place and direction."} Then add what the picture shows: rounded edges, the right material, one joint or screw where the real one has it. Things that a collection has: npm run find -- model "..." and K.model. Goods and bottles: K.goods. How to: "How to build an object" in ${guide}realism.md.
+${quick.some(r => drawn(r[0])) ? 'These exist already as exact shapes in models/<name>.' + ext + ': change those files (' + run + ' -- <name>), and only where the picture shows more.' : "Start each with  K.simple(b, '<name>', { '#colour of a piece': better material })  : the approved model, already in the right size, place and direction."} Then add what the picture shows: rounded edges, the right material, one joint or screw where the real one has it. Things that a collection has: npm run find -- model "..." and K.model. Goods and bottles: K.goods. How to: "How to build an object" in ${guide}realism.md.
 Then photograph them all with ONE command:  npm run studio -- ${quick.map(r => `"${r[0]}"`).join(' ')}
 OPEN the pictures. Is each one better than its simple model at the bottom of the picture? If not, take the added parts away again. Repair only what one would notice from two steps away, then go on. No written judgement is needed for these.`)
 }
