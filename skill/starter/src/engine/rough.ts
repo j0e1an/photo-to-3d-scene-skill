@@ -1,6 +1,6 @@
 // The simple model of a thing (rough.mjs, approved with the panel) stands in the room until the finished one in src/objects.ts takes its place.
 import * as THREE from 'three'
-import { type Builder, S, type Surf } from './kit'
+import { type Builder, S, studio, type Surf } from './kit'
 import { three } from './models'
 
 type Make = (k: unknown) => void
@@ -26,6 +26,24 @@ export function simple(b: Builder, name: string, surfaces: Record<string, Surf |
     by = new Map(Object.entries(surfaces).map(([c, s]) => [new THREE.Color(c).getHex(), s])),
     met = new Set<number>()
   make(kit(g))
+  // how much of the approved surface is still there: the studio refuses a thing that threw most of it away
+  let all = 0,
+    kept = 0
+  g.updateMatrixWorld(true)
+  g.traverse((x) => {
+    const m = x as THREE.Mesh
+    if (!m.isMesh) return
+    const p = m.geometry.index ? m.geometry.toNonIndexed().attributes.position : m.geometry.attributes.position,
+      v = [0, 1, 2].map(() => new THREE.Vector3())
+    let area = 0
+    for (let i = 0; i < p.count; i += 3) {
+      v.forEach((q, j) => q.fromBufferAttribute(p, i + j).applyMatrix4(m.matrixWorld))
+      area += v[1].sub(v[0]).cross(v[2].sub(v[0])).length() / 2
+    }
+    all += area
+    if (by.get((m.material as THREE.MeshStandardMaterial).color.getHex()) !== null) kept += area
+  })
+  if (studio.on) studio.share = Math.max(studio.share, kept / (all || 1))
   three(b, g, { surf: (c) => (met.add(c), by.get(c)) })
   for (const c of by.keys()) if (!met.has(c)) throw new Error(`K.simple: "${name}" has no piece in #${c.toString(16).padStart(6, '0')}. It has: ${[...met].map((c) => '#' + c.toString(16).padStart(6, '0')).join(', ')}`)
 }

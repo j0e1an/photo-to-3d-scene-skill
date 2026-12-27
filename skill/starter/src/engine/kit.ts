@@ -79,7 +79,7 @@ const _m = new THREE.Matrix4(),
 const AX = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) }
 
 /** The studio (npm run studio): only the object with this name is built, at the place `to`. Everything else is left out. */
-export const studio = { only: '', on: false, to: new THREE.Matrix4(), first: null as THREE.Matrix4 | null, kept: 0, leaves: false }
+export const studio = { only: '', on: false, to: new THREE.Matrix4(), first: null as THREE.Matrix4 | null, kept: 0, leaves: false, share: 0 }
 /** Things of src/layout.ts replace things of the same name that the scene still builds itself: those are left out, only their lamps go on shining. */
 export const plan = { names: new Set<string>(), placing: false, mute: false, old: new Set<string>() }
 

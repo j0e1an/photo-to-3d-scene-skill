@@ -269,6 +269,7 @@ async function start() {
       },
       doorOpen,
       shots: SHOTS,
+      share: studio.share,
       views: VIEWS,
       moods: MOODS,
       THREE,

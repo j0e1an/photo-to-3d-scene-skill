@@ -53,7 +53,7 @@ for (const name of names) {
       s = o.box.getSize(new THREE.Vector3())
     window.app.pause()
     document.getElementById('load')?.remove()
-    return { c: c.toArray(), s: s.toArray(), lo: o.box.min.toArray(), hi: o.box.max.toArray(), parts: o.parts, prints: o.prints, models: o.models, colours: o.colours, mean: o.mean }
+    return { c: c.toArray(), s: s.toArray(), lo: o.box.min.toArray(), hi: o.box.max.toArray(), parts: o.parts, prints: o.prints, models: o.models, colours: o.colours, mean: o.mean, share: window.app.share }
   })
   const [w, h, d] = o.s,
     // distance at which the whole box fits into a lens of 30 degrees
@@ -97,6 +97,7 @@ for (const name of names) {
   }
   const off = []
   if (base) {
+    if (o.share < 0.5 && !o.models) off.push(`only ${Math.round(o.share * 100)} % of the approved shape is left; the rest was replaced by something of your own`)
     const seen = (s) => [Math.max(s[0], s[2]), s[1], Math.min(s[0], s[2])], // a thing may be turned
       [A, B] = [seen(o.s), seen(base.s)]
     if (A.some((v, i) => Math.abs(v - B[i]) > Math.max(0.04, B[i] * 0.15))) off.push(`size ${o.s.map((v) => v.toFixed(2)).join(' x ')} m, approved ${base.s.map((v) => v.toFixed(2)).join(' x ')} m`)
