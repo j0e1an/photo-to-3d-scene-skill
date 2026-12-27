@@ -12,3 +12,5 @@ public/models/*/*.png
 downloads
 status
 refs
+photo3d/*/work-*
+photo3d/.lock

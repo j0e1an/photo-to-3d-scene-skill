@@ -23,6 +23,7 @@
     "add": "node scripts/add.mjs",
     "paint": "node scripts/paint.mjs",
     "sculpt": "node scripts/sculpt.mjs",
+    "photo3d": "node scripts/photo3d.mjs",
     "people": "node scripts/people.mjs",
     "sculta": "node scripts/sculta.mjs",
     "cad": "node scripts/cad.mjs",

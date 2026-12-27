@@ -187,7 +187,7 @@ Write art.json, one line for each DIFFERENT thing you see in the photographs. Yo
 Forms: bag, cup, can, bottle, carton, wrap, tray, book, poster, banner, picture. Use the forms you SEE most in the photograph, in the same proportions: many soft bags there means many bags here.
 Invented names, no real brands. Then run (long timeout, about 15 s a picture):  npm run paint
 OPEN art/sheet.jpg.
-Irregular solid things you see and could not download (fried food, pastry, figures, soft toys): lines with  "form": "solid", "look": "one ...", "height": 0.05   and then  npm run sculpt  (see "Models made from a picture" in ${guide}engine-guide.md).
+Things you see and could not download: first  npm run photo3d  from a photograph of them. Irregular solid ones that fail there (fried food, pastry, soft toys): lines with  "form": "solid", "look": "one ...", "height": 0.05   and then  npm run sculpt  (see "Models made from a picture" in ${guide}engine-guide.md).
 The pictures come from ComfyUI if there is a server. If not, the command prints the prompts for Gemini (Nano Banana), ChatGPT or any image tool you or the user have.
 Important signs with exact wording: draw the text yourself in src/prints.ts, painted letters are often wrong.`)
 }
@@ -399,13 +399,14 @@ Only if the approved model itself is wrong, shown by a photograph: write  ON PUR
 const index = rows.findIndex(r => isMain(r) && (r[5].includes('___') || !r[5] || !has(r[0])))
 if (index >= 0) {
   const r = rows[index], name = r[0], done = has(name), nth = `${rows.filter((q, i) => i <= index && isMain(q)).length} of ${rows.filter(isMain).length}`
-  const how = `   - furniture, plants, dishes, fruit, frames, baskets, crates, clocks -> FIRST look for a scan: npm run find -- model "..." , npm run add , K.model. A scanned chair beats every chair of bevelled boxes. Take it when shape and kind agree with the photograph; correct its size and tint
+  const how = `   - plants, pots, vases, bottles, bowls, dishes, lamps, kettles, fruit, figures -> npm run photo3d -- "<name>" --photo=<photograph of it>  : FIRST choice whenever a photograph shows the thing whole. You read places off a grid, the tool measures, builds, compares and gives marks; 10 s a try. Several at once: name them all, then npm run photo3d -- --all ; can you start subagents, give each ONE object ("Objects out of a photograph" in ${guide}engine-guide.md)
+   - furniture, frames, baskets, crates, clocks, and plants without a good photograph -> look for a scan: npm run find -- model "..." , npm run add , K.model. A scanned chair beats every chair of bevelled boxes. Take it when shape and kind agree with the photograph; correct its size and tint
    - fronts of buildings, shops, streets -> K.facade ("Fronts of buildings" in ${guide}engine-guide.md): real windows with rooms behind them, shop fronts, billboards. Never a box with window pictures
    - no fitting scan: things with a clear shape (furniture, fittings, taps, vessels, lamps, machines) -> npm run cad: write models/<name>.cad.mjs, exact shapes in plain JavaScript; npm run cad shows the words
    - goods, packets, bottles, books -> K.goods / K.stock with the pictures of npm run paint ("Goods" in ${guide}engine-guide.md)
    - people (visitors, staff, a crowd on seats) -> npm run people -- sit 8 stand 2 , K.crowd or K.model; never build people from boxes
    - the same thing hundreds of times (seats, leaves, bottles) -> build ONE well, b.many(name, places, make); far ones are drawn lighter by themselves, do not make a second simple version
-   - irregular solid things (fried food, pastry) -> npm run sculpt makes a model from a picture
+   - irregular solid things (fried food, pastry) that photo3d does not get right -> npm run sculpt makes a model from a picture
    - machines, taps, handles, lamps, furniture with round-overs or bends -> Sculta: write models/<name>.sculta , npm run sculta -- <name> , K.model ("Models built with Sculta" in ${guide}engine-guide.md)
    - the same things, if you write three.js better than Sculta -> a THREE.Group and K.three ("From a picture to three.js code" in ${guide}realism.md)
    - shelves, frames, boxes, signs -> built from parts in code; read "How to build an object" in ${guide}realism.md the first time`

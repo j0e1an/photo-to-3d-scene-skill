@@ -69,6 +69,7 @@ Go down the list and take the first that gives a thing that looks like the photo
 | --- | --- | --- | --- |
 | **Surface** (floor, wall, wood, metal) | `npm run materials`: you say what it is made of, it finds the scan and puts it on (Poly Haven, ambientCG) | `npm run surface` with an image generator | drawn in code |
 | **General object** (chair, plant, crate, food) | `npm run find -- model` (Poly Haven, Amazon Berkeley Objects, Google Scanned Objects) | `npm run cad`, or `sculpt` | code |
+| **Plant, pot, vase, bottle, bowl, lamp, kettle, figure** that a photograph shows whole | **`npm run photo3d -- "<name>" --photo=...`**: you point, it measures, builds, compares, gives marks ([how](references/engine-guide.md#objects-out-of-a-photograph-npm-run-photo3d)); several at once | `npm run find -- model` | `sculpt` |
 | **Made object with exact shape** (machine, tap, handle, lamp, furniture with round-overs) | **`npm run cad`:** exact shapes from formulas, in plain JavaScript ([how](references/engine-guide.md#exact-shapes-npm-run-cad)); `-- --start` makes them from the approved simple models | Sculta (`npm run sculta`, a language of its own); the main way when the user asks for it: `Shapes: sculta` in CHOICE.md | three.js code with `K.three` ([how](references/realism.md#from-a-picture-to-threejs-code)) |
 | **People** (visitors, staff, thousands on seats) | `npm run people -- sit 8 stand 2 clap 1`, then `K.crowd` or `K.model` (free, MIT) | `--as=sports`, `police`, `medical`, `chef` ... | leave them out; people made of boxes make a real place look like a toy |
 | **Irregular solid object** (fried food, soft toy) | `npm run find -- model` | `npm run sculpt` (picture to model, ComfyUI) | leave it out; a lump is worse |
@@ -110,7 +111,7 @@ Each time **stop and wait** for the answer. An error or a notice from the questi
 7. **Units are metres**, y = 0 is the floor, the long axis runs along z.
 8. **Light comes only from lamps** with `b.light(...)`, and from the sun and sky with `LIGHT.sun`. No ambient or point lights.
 9. **Nothing that people buy, open or operate is a plain coloured block.** It has a label, a joint, a handle, an inside.
-10. **Download the general, build the special.** Furniture, plants, dishes, crates, clocks, food, wood, plaster: search with `npm run find` first (step 4) and take what looks like the photograph. Fronts of buildings come from `K.facade`. Machines, fittings and furniture without a fitting scan you build with `npm run cad`, never from bare boxes; signs you draw; packets, labels and posters get their picture from `npm run paint`; irregular solid things that no collection has (fried food, figures) come from `npm run sculpt`. Only free licences, always credited.
+10. **Download the general, build the special.** Furniture, plants, dishes, crates, clocks, food, wood, plaster: search with `npm run find` first (step 4) and take what looks like the photograph. Fronts of buildings come from `K.facade`. Machines, fittings and furniture without a fitting scan you build with `npm run cad`, never from bare boxes; signs you draw; packets, labels and posters get their picture from `npm run paint`; irregular solid things that no collection has (fried food, figures) come from `npm run sculpt`. Plants, vessels, lamps and figures that a photograph shows whole: `npm run photo3d`, several at the same time. Only free licences, always credited.
 11. **No pure colours** (`0xffffff`, `0x000000`, `0xff0000`), and no rainbow: take the colours from the photographs.
 12. **Do not edit `src/engine/`** unless a reference tells you to.
 13. **After your conversation was summarized or shortened, run `npm run next` before anything else.** It knows what is done. Do not write a list of remaining work from memory, and do not skip a step because its tool gave an error: read the error, repair the cause.
@@ -135,6 +136,7 @@ Each time **stop and wait** for the answer. An error or a notice from the questi
 | `npm run plan` | Drawing from above; finds what overlaps, floats or is in the way | 3 s |
 | `npm run find -- model "stool"`, `npm run add -- model <id>` | Free models, textures, skies | 10 s |
 | `npm run item`, `npm run views` | The picture of one thing, and its missing sides | 5 s; 2 min |
+| `npm run photo3d` | One object out of one photograph, with marks for shape, colour, detail; `--all` = all at once | 10 s a try |
 | `npm run paint`, `surface`, `sculpt`, `sculta` | Printed things, materials, irregular solid things, exact made things | 15 s; 30 s; 1.5 min; 3 s |
 | `npm run compare` | Real photograph left, yours right, with measurements | 10 s |
 | `npm run debug -- --view=hero "--pixel=800,400"` | Says which surface is at that point | 20 s |

@@ -162,7 +162,7 @@ export async function loadProbes() {
     GRIDS.map(async ({ nx, ny, nz }, g) => {
       const all = (raw[g] = new Uint16Array(nx * 6 * ny * F * nz * 4)),
         row = nx * 6 * ny * 4
-      if (studio.only) {
+      if (inStudio) {
         // the same soft light everywhere, a little stronger from above and from the front
         const soft = [0.17, 0.17, 0.27, 0.11, 0.21, 0.14].map((v) => THREE.DataUtils.toHalfFloat(v)),
           one = THREE.DataUtils.toHalfFloat(1)

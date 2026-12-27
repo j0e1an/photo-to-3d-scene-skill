@@ -275,6 +275,24 @@ knob  = cyl(0.03, 0.03, segs=40) | rot(90,0,0) | move(0.12,-0.195,0.34) | mat("r
 - A part that moves is a file, or a part, of its own: `K.model(b, 'door', 0, 0, 0, 0, { part: 'leaf' })`. A single part is moved to the middle of its own foot.
 - Do you have Sculta as an MCP server? Use it to try things out, but save the script in `models/` and make the model with `npm run sculta`, so that it is kept and can be changed.
 
+## Objects out of a photograph: npm run photo3d
+
+The quickest way to a believable plant, pot, vase, bottle, bowl, lamp, kettle or figure. No graphics card, no image server. A weak model can do it: it only points.
+
+1. `npm run photo3d -- "parlor palm" --photo=refs/07.jpg` prints a grid over the photograph and a form, `photo3d/parlor_palm/object.json`.
+2. Fill in: real height, the box round the object, its parts (box, what kind, what it is made of). For leaves: do they grow one by one, as a fan or as a feather, and where 1 to 4 of them lie.
+3. The same command again. The tool cuts the object out, takes outline and colours from it, builds, lays the result over the photograph and says PASS, or what is wrong and where. Repair ONE thing, run again. After three tries without gain it takes the best one.
+4. In a scene the model is added by itself: `K.model(b, 'parlor_palm', x, y, z, ry)`.
+
+**Several at once:** `npm run photo3d -- "palm" "money tree" "hoya" --photo=refs/07.jpg` makes all forms, `npm run photo3d -- --all` builds everything without PASS at the same time. If you can start subagents: ONE object each, tell each only the name, the photograph and this section; every object has its own folder and the list of models is protected. You place them in the scene afterwards.
+
+- The photograph decides. Good: the whole thing, from the side, nothing before it, quiet background. A restless background costs shape; use another photograph or let an image tool put the same object before white.
+- Leaves are painted clean from the colours of the photograph; two colours in one leaf stay apart. Leaves shown wrongly are left out by themselves.
+- One photograph shows one side. The other sides are made up: turned parts stay round, plants grow all round.
+- Marks compare one side only. OPEN look.jpg and look at the lower picture, which is another side.
+- Not for chairs, machines or anything with many straight edges: scan or `npm run cad`.
+- The engine (Prisma, Apache-2.0) is fetched and built once, about 1 minute, into the cache folder of the user. Without a C++ compiler it uses a portable one through `uv`.
+
 ## Models made from a picture
 
 For irregular solid things that no collection has and that boxes cannot show: fried food, pastry, fruit, figures, soft toys, stones, carved or cast ornaments. First look with `npm run find -- model`.
