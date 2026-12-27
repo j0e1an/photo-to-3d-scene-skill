@@ -42,7 +42,7 @@ for (const [name, args] of [
     continue
   }
   const t = Date.now(),
-    r = spawnSync('npm', ['run', '-s', ...args], { encoding: 'utf8', maxBuffer: 1 << 28 }),
+    r = spawnSync('npm', ['run', '-s', ...args], { encoding: 'utf8', shell: process.platform === 'win32', maxBuffer: 1 << 28 }),
     out = r.stdout + r.stderr
   writeFileSync(`status/${name}.log`, out)
   console.log(`${r.status === 0 ? 'ok  ' : 'FAIL'}  ${name}  ${((Date.now() - t) / 1000).toFixed(0)} s`)

@@ -10,7 +10,7 @@ for (const [name, ...cmd] of [
   ['build', 'npm', 'run', '-s', 'build'],
   ['photograph', 'node', 'scripts/capture.mjs', `--only=${only}`, '--size=1280x720', '--frames=8'],
 ]) {
-  const r = spawnSync(cmd[0], cmd.slice(1), { encoding: 'utf8' }),
+  const r = spawnSync(cmd[0], cmd.slice(1), { encoding: 'utf8', shell: process.platform === 'win32' && cmd[0] === 'npm' }),
     text = (r.stdout + r.stderr)
       .split('\n')
       .filter((l) => l.trim() && !/vite\]|\d+%|woff2|modules|rendering|gzip|computing|npm notice/.test(l))
@@ -18,7 +18,7 @@ for (const [name, ...cmd] of [
   if (r.status) process.exit(1)
   if (name === 'bake') {
     // cheap here, expensive to find out in the final test
-    const lint = spawnSync('npm', ['run', '-s', 'lint:probes'], { encoding: 'utf8' })
+    const lint = spawnSync('npm', ['run', '-s', 'lint:probes'], { encoding: 'utf8', shell: process.platform === 'win32' })
     if (lint.status) console.log(lint.stdout.split('\n').filter((l) => /FAIL/.test(l)).join('\n') + '\nRepair this in LEVELS (src/config.ts) before the final test.')
   }
 }

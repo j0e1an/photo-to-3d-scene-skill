@@ -16,7 +16,7 @@ const hex = (c) => '#' + c.map((v) => Math.round(v).toString(16).padStart(2, '0'
     return !!t && new RegExp(`(^|[\\s'"{,])${(t.shape ?? name).replace(/[^\w ]/g, '.')}['"]?\\s*:`).test(shapes)
   }
 const words = process.argv.slice(2),
-  types = spawnSync('npx', ['tsc', '--noEmit'], { encoding: 'utf8' })
+  types = spawnSync('npx', ['tsc', '--noEmit'], { encoding: 'utf8', shell: process.platform === 'win32' })
 if (types.status) {
   console.error('STOP: repair these first:\n' + types.stdout.split('\n').filter((l) => /error/.test(l)).slice(0, 12).join('\n'))
   process.exit(1)
