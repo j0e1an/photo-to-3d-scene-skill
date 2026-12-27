@@ -42,6 +42,8 @@ for (const a of process.argv.filter((v) => v.startsWith('--photo='))) {
   spots[m[1]] = { photo: m[2], box: m.slice(3).map(Number) }
   writeFileSync('finish.json', JSON.stringify(spots, null, 1))
 }
+// Only a camera that fits to the pixel shows the same surface at the same place. Otherwise the court is compared with a wall and tinted like it.
+const fit = result('match')?.errors?.map((e) => e[1]).sort((a, b) => a - b), off = fit?.length ? fit[fit.length >> 1] : 99, loose = off > 1.5
 const url = (f) => `data:image/${f.endsWith('png') ? 'png' : 'jpeg'};base64,${readFileSync(f).toString('base64')}`,
   map = JSON.parse(readFileSync('status/map.json', 'utf8')),
   browser = await launch(),
@@ -125,7 +127,11 @@ const out = await page.evaluate(
         a = q; aw = nw; ah = nh
       }
       const all = bands.reduce((t, v) => t + v * v, 0)
-      return { lab: lab(...c), rgb: c, bands, life: Math.sqrt(all), size: reach(L, r.w, r.h) }
+      // a piece with two clearly different halves shows two things, not one surface
+      const part = Array.from({ length: 9 }, () => [0, 0, 0, 0])
+      for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) { const o = ((r.y + y) * row + r.x + x) * 4, q = part[Math.floor((y * 3) / r.h) * 3 + Math.floor((x * 3) / r.w)]; q[0] += d[o]; q[1] += d[o + 1]; q[2] += d[o + 2]; q[3]++ }
+      const tones = part.map((q) => lab(q[0] / q[3], q[1] / q[3], q[2] / q[3])), mixed = Math.max(...tones.flatMap((p, i) => tones.slice(i + 1).map((q) => Math.hypot(...p.map((v, k) => v - q[k])))))
+      return { mixed, lab: lab(...c), rgb: c, bands, life: Math.sqrt(all), size: reach(L, r.w, r.h) }
     }
     const rows = Object.entries(best).map(([n, r]) => {
       const m = 0.12, R = { x: Math.ceil((r.x + r.w * m) * s), y: Math.ceil((r.y + r.h * m) * s), w: Math.floor(r.w * (1 - 2 * m) * s), h: Math.floor(r.h * (1 - 2 * m) * s) }
@@ -206,6 +212,17 @@ const out = await page.evaluate(
     const jpg = async (c) => { const b = new Uint8Array(await (await c.convertToBlob({ type: 'image/jpeg', quality: 0.92 })).arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768)); return btoa(s) }
     const craft = { dims, brights, dim: Object.entries(dim).sort((a, b) => b[1] - a[1]).slice(0, 4).map((v) => v[0]), need, got, worst, grainy, plain, bare: Object.entries(bare).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([n, v]) => [n, v / who.length]), cells: who.length, sheet: await jpg(view) }
     const whole = (d, x0, x1) => { const l = []; let burnt = 0; for (let y = 0; y < H; y += 3) for (let x = Math.ceil(x0); x < x1; x += 3) { const o = (y * W + x) * 4; l.push(lab(d[o], d[o + 1], d[o + 2])[0]); if (Math.min(d[o], d[o + 1], d[o + 2]) > 249) burnt++ } l.sort((a, b) => a - b); const at = (q) => l[Math.floor(q * (l.length - 1))]; return { burnt: burnt / l.length, dark: at(0.05), low: at(0.25), mid: at(0.5), high: at(0.75), light: at(0.95) } }
+    // the main colours, wherever they are: this needs no camera that fits. 12 families of colour, and how much of the picture each one fills
+    const family = (p) => {
+      const l = Array.from({ length: 12 }, () => [0, 0, 0, 0]); let n = 0
+      for (let y = 0; y < H; y += 3) for (let x = Math.ceil(Math.max(P.x0, Q.x0)); x < Math.min(P.x1, Q.x1); x += 3) {
+        const o = (y * W + x) * 4, q = lab(p.d[o], p.d[o + 1], p.d[o + 2]); n++
+        if (Math.hypot(q[1], q[2]) < 22) continue
+        const f = l[Math.floor(((Math.atan2(q[2], q[1]) * 6) / Math.PI + 12) % 12)]; for (let k = 0; k < 3; k++) f[k] += p.d[o + k]; f[3]++
+      }
+      return l.map((f) => ({ part: f[3] / n, rgb: f[3] ? f.slice(0, 3).map((v) => Math.round(v / f[3])) : null }))
+    }
+    const colours = [family(P), family(Q)]
     let same = null
     if (moods) {
       const small = (p) => { const c = new OffscreenCanvas(96, 54), q = c.getContext('2d'); q.drawImage(p, 0, 0, 96, 54); return q.getImageData(0, 0, 96, 54).data }, a = small(await load(moods[0])), b = small(await load(moods[1]))
@@ -215,7 +232,7 @@ const out = await page.evaluate(
     let str = ''
     for (let i = 0; i < buf.length; i += 32768) str += String.fromCharCode(...buf.subarray(i, i + 32768))
     for (const v of rows) delete v.own
-    return { rows, sheet: btoa(str), all: [whole(P.d, P.x0, P.x1), whole(Q.d, Q.x0, Q.x1)], same, craft }
+    return { rows, colours, sheet: btoa(str), all: [whole(P.d, P.x0, P.x1), whole(Q.d, Q.x0, Q.x1)], same, craft }
   },
   [url(ref), url(`shots/${shot}.png`), map, night && twin && existsSync(`shots/${night[0]}.png`) && existsSync(`shots/${twin[0]}.png`) ? [url(`shots/${night[0]}.png`), url(`shots/${twin[0]}.png`)] : null, Object.fromEntries(Object.entries(spots).map(([k, v]) => [k, { ...v, url: url(`refs/${v.photo}.jpg`) }]))],
 )
@@ -223,12 +240,15 @@ await browser.close()
 mkdirSync('shots/finish', { recursive: true })
 writeFileSync('shots/finish/sheet.jpg', Buffer.from(out.sheet, 'base64'))
 
-const faults = [], [real, own] = out.all, n = (v) => Math.round(v),
+const faults = [], open = [], [real, own] = out.all, n = (v) => Math.round(v),
   // the photograph as a whole may be brighter or darker; a surface is judged by its place in its own picture
   lift = own.mid - real.mid
 for (const [i, { n: name, a, b, area, from }] of out.rows.entries()) {
   const t = `${i + 1} ${name}`, big = 1 + Math.min(1.5, area * 8), ratio = b.size && a.size ? b.size / a.size : 1,
     put = (how, kind, text) => faults.push({ how: how * big, thing: name, kind, text: `${t}: ${text}` })
+  // no measurement without the certainty that LEFT is the same thing
+  if (loose && !from) { open.push(name); put(1.5, 'NOT COMPARED', `your camera is ${off > 50 ? 'not measured' : off.toFixed(1) + ' % beside the real one'}, so LEFT shows something else at this place. Point at this surface in a photograph:  npm run finish -- "--photo=${name}:<photograph>:left,top,width,height"  (in %)`); continue }
+  if (from && a.mixed > 42) { open.push(name); put(1.5, 'POINTED WRONG', `the place in refs/${from}.jpg that you gave shows two different things (or an edge). OPEN shots/finish/sheet.jpg, LEFT. Choose a smaller one with only this surface`); continue }
   if (a.life > 1.2 && b.life < a.life * 0.45) put(2.4, 'TOO PLAIN', `the photograph has a lively surface here (${a.life.toFixed(1)}), yours is nearly flat (${b.life.toFixed(1)}). What is it LEFT: grain, joints, weave, dirt, brush marks, prints? A scan of this material (npm run materials, or npm run surface), its joints, or K.wear`)
   else if (b.life > 1.2 && b.life > a.life * 2.2) put(2.2, 'TOO ROUGH', `it varies ${(b.life / Math.max(0.3, a.life)).toFixed(1)} times as much as in the photograph (${b.life.toFixed(1)}, real ${a.life.toFixed(1)}). A calmer scan of the same material, or less K.wear`)
   if (!from && a.life > 1.2 && b.life > a.life * 0.45 && (ratio > 1.6 || ratio < 0.62)) put(2.3, 'PATTERN SIZE', `its pattern is about ${ratio > 1 ? ratio.toFixed(1) + ' times too large' : (1 / ratio).toFixed(1) + ' times too small'}. Multiply its scale by ${(1 / ratio).toFixed(2)} (npm run materials -- --scale <number>=..., or scale in K.scan). Still another pattern (cracks instead of grains)? Then it is the wrong scan: search with the name of the real material`)
@@ -241,15 +261,24 @@ if (own.burnt > real.burnt + 0.03) faults.push({ how: 7, thing: 'light', kind: '
 const span = [real.high - real.low, own.high - own.low]
 if (span[1] < span[0] * 0.6) faults.push({ how: 6, thing: 'light', kind: 'FLAT LIGHT', text: `between lighter and darker places there are only ${n(span[1])} steps (photograph ${n(span[0])}). Fewer or weaker lamps that shine everywhere, stronger ones where the photograph has its light, dark corners stay dark` })
 if (span[1] > span[0] * 1.7 && span[1] > 25) faults.push({ how: 5.5, thing: 'light', kind: 'HARD LIGHT', text: `between lighter and darker places there are ${n(span[1])} steps (photograph ${n(span[0])}). Shadows are too deep: larger light areas, light from the sky or from bright walls` })
+// ---- the main colours of the whole picture
+const [ca, cb] = out.colours, round12 = (l, i) => l[i].part + 0.5 * (l[(i + 1) % 12].part + l[(i + 11) % 12].part)
+let paint = 0
+if (process.argv.includes('--numbers')) ca.forEach((c, i) => console.log(`colour ${i}: photograph ${(c.part * 100).toFixed(1)} % rgb(${c.rgb})   yours ${(cb[i].part * 100).toFixed(1)} % rgb(${cb[i].rgb})`))
+ca.forEach((c, i) => { if (c.part > 0.04 && round12(cb, i) < c.part * 0.45) (paint++, faults.push({ how: 4 + c.part * 12, thing: 'the whole picture', kind: 'MAIN COLOUR MISSING', text: `${n(c.part * 100)} % of the photograph is a colour like rgb(${c.rgb}), in yours it is ${n(cb[i].part * 100)} %. Which large thing has it there? Give THAT thing this colour, in the light it has here` })) })
+const strong = (c) => { const [r, g, b] = c.rgb; return (Math.max(r, g, b) - Math.min(r, g, b)) / Math.max(r, g, b) }
+ca.forEach((c, i) => { if (c.part > 0.06 && cb[i].part > 0.04 && strong(cb[i]) < strong(c) * 0.72) (paint++, faults.push({ how: 3 + c.part * 8, thing: 'the whole picture', kind: 'MAIN COLOUR TOO PALE', text: `the strong colour of the photograph is rgb(${c.rgb}), yours is only rgb(${cb[i].rgb}). Which large thing has it? A stronger tint for THAT thing` })) })
+cb.forEach((c, i) => { if (c.part > 0.07 && round12(ca, i) < c.part * 0.3) (paint++, faults.push({ how: 3.5 + c.part * 8, thing: 'the whole picture', kind: 'COLOUR OF ITS OWN', text: `${n(c.part * 100)} % of your picture is a colour like rgb(${c.rgb}), in the photograph only ${n(ca[i].part * 100)} %. Which large thing has it here, and what colour is that thing in the photograph?` })) })
 if (out.same !== null && out.same < 6) faults.push({ how: 2.2, thing: 'light', kind: 'SECOND MOOD', text: `day and night look the same (${night[0]}). Which lamps go off, which signs glow, how dark is the sky? LEVELS has two values for each group: day, night` })
 // ---------------------------------------------------------------- the three marks
 const K = out.craft
 if (K.dims >= 10) faults.push({ how: 4 + (K.dims / K.brights) * 8, thing: K.dim[0], kind: 'DOES NOT SHINE', text: `${K.dims} of ${K.brights} bright places of the photograph are dark in yours, at: ${K.dim.join(', ')}. Signs, screens, lit windows, the bright end of the street? Boards and screens: "is": "screen: <what one sees>" in materials.json, npm run materials. Lit windows and lamps: gain on the surface, and b.light() for what lights its surroundings. Far things swallowed by haze: a smaller density in FOG (src/config.ts)` })
 const LIGHTS = /^(DOES NOT SHINE|BURNT OUT|FLAT LIGHT|HARD LIGHT|SECOND MOOD|TOO LIGHT|TOO DARK)$/, cost = (l) => l.reduce((t, f) => t + Math.min(4, f.how) * 3, 0),
   bareShare = K.grainy > K.cells * 0.02 ? K.plain / K.grainy : 0,
-  texture = Math.max(0, Math.round(100 - bareShare * 60 - cost(faults.filter((f) => !LIGHTS.test(f.kind))))),
+  sure = 100 - (45 * open.length) / Math.max(1, out.rows.length), // what was not compared cannot get full marks
+  texture = Math.max(0, Math.round(sure - bareShare * 60 - cost(faults.filter((f) => !LIGHTS.test(f.kind))))),
   detail = K.need > 0.3 ? Math.round((100 * K.got) / K.need) : 100,
-  light = Math.max(0, Math.round(100 - 2 * cost(faults.filter((f) => LIGHTS.test(f.kind))))),
+  light = Math.max(0, Math.round(sure - 2 * cost(faults.filter((f) => LIGHTS.test(f.kind))))),
   points = Math.round((texture + detail + light) / 3), old = result('finish')
 if (bareShare > 0.15) faults.push({ how: 3 + 3 * bareShare, thing: K.bare.map((b) => b[0]).slice(0, 4).join(', '), kind: 'BARE PAINT', text: `${Math.round(bareShare * 100)} % of what has a grain in the photograph is one plain colour in yours: ${K.bare.filter((b) => b[1] > 0.004).map((b) => `${b[0]} (${(b[1] * 100).toFixed(1)} % of the picture)`).join(', ')}. npm run materials: say what each is made of; it finds the scan and puts it on` })
 if (detail < 70 && K.worst.length) faults.push({ how: 2.5 + (70 - detail) / 20, thing: K.worst[0].who[0] ?? 'the scene', kind: 'TOO LITTLE DETAIL', text: `there is ${detail} % as much to see as in the photograph. Emptiest places, OPEN shots/finish/detail.jpg: ${K.worst.map((v, i) => `${'ABCDE'[i]} ${v.who[0] ?? 'nothing'} (${v.b < 0.004 ? 'yours is empty' : (v.a / v.b).toFixed(1) + ' times less'})`).join(', ')}. Say what you see LEFT that is missing RIGHT (ledges, frames, joints, cables, handles, signs, small things standing there), and build THAT: into the thing with npm run cad or sculta, prints with K.print, small things with npm run find -- model. Never random lines or clutter` })

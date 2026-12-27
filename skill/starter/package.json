@@ -28,6 +28,7 @@
     "sculta": "node scripts/sculta.mjs",
     "cad": "node scripts/cad.mjs",
     "judge": "node scripts/judge.mjs",
+    "kept": "node scripts/kept.mjs",
     "finish": "node scripts/finish.mjs",
     "lineup": "node scripts/lineup.mjs",
     "materials": "node scripts/materials.mjs",

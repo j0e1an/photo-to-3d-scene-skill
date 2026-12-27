@@ -1,5 +1,6 @@
 // npm run stands     Looks at the finished geometry itself, not at the plan:
 //  FLOATS: pieces that touch nothing: lamps without a pole, signs without a wall, roofs without posts.
+//  BURIED: flat things (lines on the floor, signs, mats) that lie in or behind the surface they belong on, so that nobody sees them.
 //  STUCK CAMERA: views of src/config.ts whose camera stands inside or right in front of something.
 // A thing that really hangs free (a balloon, a bird, a thrown ball): give it "floats": "why" in panel.json, or in its line of src/layout.ts.
 import { existsSync, readFileSync } from 'node:fs'
@@ -38,8 +39,9 @@ const free = new Set(existsSync('panel.json') ? JSON.parse(readFileSync('panel.j
 for (const f of bad.slice(0, 12))
   console.log(`FAIL  FLOATS: ${f.name || 'something built in src/scene.ts'}: ${f.count > 1 ? f.count + ' pieces touch' : 'a piece touches'} nothing. ${f.count > 1 ? 'One is' : 'It is'} ${f.size.map((v) => v.toFixed(2)).join(' x ')} m, at ${p(f.at)}, ${f.gap ? `${f.gap.toFixed(2)} m from the nearest solid thing` : 'far from everything'}.`)
 if (bad.length) console.log('      What carries it in the photograph? Build that (pole, rod, bracket, beam, wall), or move it to what carries it.')
+for (const f of out.buried.slice(0, 8)) console.log(`FAIL  BURIED: ${f.name}: ${Math.round(f.part * 100)} % of it lies in or under another surface, for example at ${p(f.at)}. One does not see it, or it flickers. Lift it to 3 to 7 mm in FRONT of that surface. Is the same thing built there twice (once in src/scene.ts or its functions, once in src/layout.ts)? Then take one away, and OPEN the picture: the other one must still be seen.`)
 for (const c of out.cameras) console.log(`FAIL  STUCK CAMERA: view "${c.name}" at ${p(c.at)} ${c.why}. Move it to a place where a visitor can stand, about 1.6 m above the floor there.`)
-const ok = !bad.length && !out.cameras.length
+const ok = !bad.length && !out.cameras.length && !out.buried.length
 console.log(ok ? `PASS  everything is carried by something, ${out.views} cameras stand free` : 'FAILED')
-record('stands', ok, { floats: bad.length, cameras: out.cameras.length })
+record('stands', ok, { floats: bad.length, buried: out.buried.map((f) => f.name), cameras: out.cameras.length })
 process.exit(ok ? 0 : 1)

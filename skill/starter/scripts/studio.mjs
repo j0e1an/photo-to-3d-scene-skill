@@ -96,7 +96,8 @@ for (const name of names) {
     }
   }
   const off = []
-  if (base) {
+  // an improved scene is measured against itself (npm run kept), not against a simple model made afterwards
+  if (base && !existsSync('IMPROVE.md')) {
     if (o.share < 0.5 && !o.models) off.push(`only ${Math.round(o.share * 100)} % of the approved shape is left; the rest was replaced by something of your own`)
     const seen = (s) => [Math.max(s[0], s[2]), s[1], Math.min(s[0], s[2])], // a thing may be turned
       [A, B] = [seen(o.s), seen(base.s)]

@@ -13,6 +13,7 @@ export async function stands() {
     box = new THREE.Box3(),
     v = new THREE.Vector3(),
     tri: number[] = [],
+    triOwn: number[] = [], // whose triangle
     who: string[] = [],
     names: string[] = []
   const all: Builder[] = [b, ...buildMoving().map((m) => m.b)]
@@ -57,6 +58,7 @@ export async function stands() {
         const n = id(name ?? k.own[o]?.[1] ?? '')
         A.fromArray(k.pos, k.idx[i] * 3); B.fromArray(k.pos, k.idx[i + 1] * 3); C.fromArray(k.pos, k.idx[i + 2] * 3)
         tri.push(A.x, A.y, A.z, B.x, B.y, B.z, C.x, C.y, C.z)
+        triOwn.push(n)
         fill((x, y, z) => put(x, y, z, n))
       }
     }
@@ -80,6 +82,7 @@ export async function stands() {
         // for the cameras a block is enough
         const g = new THREE.BoxGeometry(...bb.getSize(new THREE.Vector3()).toArray()).translate(...bb.getCenter(new THREE.Vector3()).toArray()).applyMatrix4(M.copy(m)).toNonIndexed().attributes.position.array
         for (const c of g) tri.push(c)
+        for (let i = 0; i < g.length; i += 9) triOwn.push(n)
       }
     }
   }
@@ -103,7 +106,7 @@ export async function stands() {
   const list = [...pieces.values()].sort((a, c) => c.n - a.n),
     floats = new Map<string, { name: string; count: number; at: number[]; size: number[]; gap: number; free: boolean }>(),
     geo = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(tri), 3)),
-    bvh = new MeshBVH(geo),
+    bvh = new MeshBVH(geo, { indirect: true }),
     ray = new THREE.Ray(),
     title = (o: string) => (o.startsWith('#') ? LAYOUT[+o.slice(1)]?.name ?? o : o)
   for (const p of list.slice(1)) {
@@ -132,6 +135,43 @@ export async function stands() {
     if (q) q.count++
     else floats.set(name, { name, count: 1, at: at.toArray(), size: s.toArray(), gap, free: o.startsWith('#') && !!(LAYOUT[+o.slice(1)] as { floats?: string })?.floats })
   }
+  // flat things (lines on a floor, signs, mats) must lie IN FRONT of what they lie on: at the same depth they flicker or are gone
+  const flat = new Map<number, { box: THREE.Box3; t: number[] }>()
+  triOwn.forEach((o, i) => {
+    if (!title(names[o])) return
+    let f = flat.get(o)
+    if (!f) flat.set(o, (f = { box: new THREE.Box3(), t: [] }))
+    for (let k = 0; k < 9; k += 3) f.box.expandByPoint(v.fromArray(tri, i * 9 + k))
+    f.t.push(i)
+  })
+  const buried: { name: string; part: number; at: number[] }[] = [], N = new THREE.Vector3()
+  for (const [o, f] of flat) {
+    const s = f.box.getSize(new THREE.Vector3()).toArray(), thin = s.indexOf(Math.min(...s))
+    if (s[thin] > 0.04 || Math.max(...s) < 0.15) continue
+    let hid = 0, all = 0, at: number[] = []
+    // the side one looks at: up for things on the floor, both sides for upright ones, the better one counts
+    const sides = thin === 1 ? [1] : [1, -1], got = sides.map(() => [0, 0])
+    sides.forEach((side, w) => {
+      for (let q = 0; q < f.t.length; q += Math.max(1, Math.floor(f.t.length / 400))) {
+        A.fromArray(tri, f.t[q] * 9); B.fromArray(tri, f.t[q] * 9 + 3); C.fromArray(tri, f.t[q] * 9 + 6)
+        N.crossVectors(B.clone().sub(A), C.clone().sub(A))
+        if (N.length() < 1e-5) continue
+        if (N.normalize().getComponent(thin) * side < 0.9) continue
+        for (const [p, r] of [[0.33, 0.33], [0.7, 0.15], [0.15, 0.7]]) {
+          ray.origin.copy(A).multiplyScalar(1 - p - r).addScaledVector(B, p).addScaledVector(C, r)
+          const here = ray.origin.clone()
+          ray.origin.addScaledVector(N, 0.03); ray.direction.copy(N).negate()
+          let mine = 9, other = 9
+          for (const h of bvh.raycast(ray, THREE.DoubleSide)) { if (triOwn[h.faceIndex!] === o) mine = Math.min(mine, h.distance); else if (h.distance > 0.001) other = Math.min(other, h.distance) }
+          got[w][1]++
+          if (other < mine + 0.002) { got[w][0]++; at = here.toArray() }
+        }
+      }
+    })
+    const w = got.map((g) => (g[1] ? g[0] / g[1] : 1)), k = w.indexOf(Math.min(...w))
+    ;[hid, all] = got[k]
+    if (all && hid / all > 0.3) buried.push({ name: title(names[o]), part: hid / all, at })
+  }
   // cameras: the first one belongs to the photograph and may stand outside
   const cameras: { name: string; at: number[]; why: string }[] = [],
     views = Object.values(VIEWS)
@@ -154,5 +194,5 @@ export async function stands() {
     if (back / n > 0.12) cameras.push({ name: w.name, at: w.pos as number[], why: 'stands inside something: one sees its inner side' })
     else if (close / n > 0.25) cameras.push({ name: w.name, at: w.pos as number[], why: `has something less than 0.7 m before it on ${Math.round((close / n) * 100)} % of the picture` })
   }
-  return { floats: [...floats.values()].sort((a, c) => Math.max(...c.size) * c.count - Math.max(...a.size) * a.count), cameras, views: views.length, cell }
+  return { floats: [...floats.values()].sort((a, c) => Math.max(...c.size) * c.count - Math.max(...a.size) * a.count), cameras, buried, views: views.length, cell }
 }

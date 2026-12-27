@@ -1,10 +1,10 @@
 // Called by improve-project.sh: node improve-project.mjs <starter> <project> <copy of the project before>
 import { cpSync, existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 // planning = still on paper, nothing built: it simply goes on with newer tools
-const [S, P, B] = process.argv.slice(2), read = f => readFileSync(f, 'utf8'), planning = /SAMPLE START/.test(read(`${process.argv[3]}/src/scene.ts`)), again = planning || existsSync(`${process.argv[3]}/IMPROVE.md`), put = (f, t) => writeFileSync(`${P}/${f}`, t)
+const [S, P, B] = process.argv.slice(2), read = f => readFileSync(f, 'utf8').replace(/\r\n/g, '\n'), planning = /SAMPLE START/.test(read(`${process.argv[3]}/src/scene.ts`)), again = planning || existsSync(`${process.argv[3]}/IMPROVE.md`), put = (f, t) => writeFileSync(`${P}/${f}`, t)
 
 // 1. tools, engine, helpers: new. The scene and its own tests: untouched
-for (const f of readdirSync(`${S}/scripts`)) if (f !== 'check.mjs' && f !== 'original.json') cpSync(`${S}/scripts/${f}`, `${P}/scripts/${f}`)
+for (const f of readdirSync(`${S}/scripts`)) if (f !== 'check.mjs' && f !== 'original.json') cpSync(`${S}/scripts/${f}`, `${P}/scripts/${f}`, { recursive: true })
 for (const f of ['imagine.mjs']) rmSync(`${P}/scripts/${f}`, { force: true }) // replaced by panel.mjs
 const names = t => new Set([...t.matchAll(/^export (?:const|function|class|interface|type) (\w+)|^  (\w+)(?=[(:])/gm)].map(m => m[1] ?? m[2]))
 const lost = existsSync(`${P}/src/build.ts`) ? [...names(read(`${P}/src/build.ts`))].filter(n => !names(read(`${S}/src/build.ts`)).has(n)) : []
@@ -26,6 +26,7 @@ const blocks = [...fresh.matchAll(/((?:^(?:\/\*\*|\/\/| \*).*\n)*)^export (?:con
 const added = blocks.filter(m => !new RegExp(`^export (?:const|interface|type) ${m[2]}\\b`, 'm').test(c))
 for (const m of added) c = c.trimEnd() + '\n\n' + m[0].trim() + '\n'
 if (!/\bfov\?:/.test(c)) c = c.replace(/(export interface View \{\n)/, '$1  /** Vertical angle of the lens for the photograph (default 54). Walking always uses 54. */\n  fov?: number\n')
+if (!/\bshift\?:/.test(c)) c = c.replace(/(export interface View \{\n)/, '$1  shift?: number\n')
 if (!/type Fixture[^\n]*'sky'/.test(c)) c = c.replace(/(export type Fixture = [^\n]*)/, "$1 | 'sky'").replace(/(export const LEVELS[^\n]*\{\n)/, '$1  // the surroundings from K.sky(), if you use them\n  sky: [\n    [1, 1, 1],\n    [0.6, 0.6, 0.65],\n  ],\n')
 put('src/config.ts', c)
 
@@ -59,9 +60,7 @@ if (!existsSync(`${P}/panel.json`) || (oldPanel && planning)) {
   const fresh = read(`${S}/CHOICE.md`).split('\n').find(l => l.startsWith('- Shown what I would put'))
   put('CHOICE.md', read(`${P}/CHOICE.md`).split('\n').map(l => (l.startsWith('- Shown what I would put') ? fresh + (l.includes('___') ? '' : `\n  (earlier, about other pictures: ${l.replace(/^.*?: /, '')})`) : l)).join('\n'))
 }
-// every object is looked at again: the judgement goes back to ___ (the old one is in the copy)
-const [plan, table] = read(`${P}/BRIEF.md`).split('## Objects')
-if (table && !again) put('BRIEF.md', plan + '## Objects' + table.split('\n').map(l => (/^\|/.test(l) && !/^\|\s*(-|Object )/.test(l) ? l.replace(/\|[^|]*\|\s*$/, '| ___ |') : l)).join('\n'))
+// objects and their judgements stay: npm run next asks again only for those named under "Made anew" in IMPROVE.md
 if (!again) put('REVIEW.md', read(`${S}/REVIEW.md`).replace(/## Empty room\n[\s\S]*?(?=\n## |$(?![\s\S]))/, '## Empty room\n- Before the improvement, beside the main photograph: the ten clearest differences, the largest first: ___\n'))
 const ignore = existsSync(`${P}/.gitignore`) ? read(`${P}/.gitignore`) : ''
 put('.gitignore', ignore.trimEnd() + '\n' + read(`${S}/.gitignore`).split('\n').filter(l => l && !ignore.split('\n').includes(l)).join('\n') + '\n')
@@ -71,6 +70,10 @@ if (!again) put('IMPROVE.md', `# Improving a finished scene
 This scene is not built again. It is made better, one thing at a time. The state before is in ${B}, for looking things up and for comparing.
 
 - What is wrong or missing in the scene as it is now. The user's answer, word for word: ___
+- Made anew: only things whose SHAPE the user called wrong or that they called missing (names as in BRIEF.md, separated by commas), or the word none: ___
+- May places, sizes and cameras change? yes or no, from the user's words: ___
+
+What the user did not name is good as it is. It gets better materials, light and small details, and is not built again.
 `)
 console.log(`Kept: scene.ts, your own files, photographs, plan, scripts/check.mjs.\nNew: engine, src/build.ts, src/main.ts, test tools. Added to config.ts: ${added.map(m => m[2]).join(', ') || 'nothing'}.`)
 if (lost.length) console.log(`Your old src/build.ts had things that the new one does not have: ${lost.join(', ')}. If your scene uses them, copy them from ${B}/src/build.ts into a file of your own.`)

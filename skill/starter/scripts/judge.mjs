@@ -282,6 +282,7 @@ if (points >= best || out.ready > (before?.bestReady ?? 0)) {
 }
 const saved = points >= best - 5 && (points >= best || out.ready > (before?.bestReady ?? 0))
 if (small.length) console.log(`\nSmall in this room, costs no points, do not spend time on it: ${[...new Set(small.map((f) => f.thing))].join(', ')}`)
+if (existsSync('IMPROVE.md')) console.log('\nThis scene is being improved: shapes and places stay unless the user named them. The list above is only for things under "Made anew". Your work are the marks below.')
 console.log(`\n${list.length ? 'FAILED' : 'PASS'}: ${points} of 100 points   (${out.ready} of ${things.length} things with details${before ? `; last time ${before.points}, best ${best}` : ''})${!saved && points < best - 5 ? `\nWORSE THAN BEFORE. If you cannot repair it at once:  npm run judge -- --back   puts the best state back.` : ''}`)
 if (list.length) console.log(`Repair number 1 first, then npm run try -- 01 and npm run judge again. OPEN shots/judge/faults.jpg: the numbers stand where the faults are.`)
 record('judge', !list.length, { points, best: saved ? points : best, bestReady: saved ? out.ready : before?.bestReady ?? 0, faults: list.slice(0, 20).map((f) => ({ thing: f.thing, kind: f.kind, text: f.text })), tries, src, still: points > best || !before ? 0 : src === before.src ? (before.still ?? 0) : (before.still ?? 0) + 1, approved: before?.approved ?? print })

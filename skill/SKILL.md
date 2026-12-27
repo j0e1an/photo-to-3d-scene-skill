@@ -21,7 +21,7 @@ npm run next
 
 ## Improving a scene that exists
 
-Does the user want a scene **improved** that was made with this skill? Do not build it again and do not make a second project:
+Does the user want a scene **improved** that was made with this skill? Do not build it again and do not make a second project. What the user did not name stays; `npm run kept` shows in red what got lost on the way:
 
 ```sh
 sh SKILL/scripts/improve-project.sh /absolute/path/to/project
