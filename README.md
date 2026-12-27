@@ -6,7 +6,7 @@ Give your AI agent a photograph, or only a wish such as "an Olympic tennis court
 
 ![A clay tennis court with full stands, seen from five places](https://cdn.jsdelivr.net/gh/j0e1an/photo-to-3d-scene-skill@774964f922d0/docs/sheet-tennis.jpg)
 
-[More about the tennis court](#example-1-an-olympic-tennis-court) · [Example 2: a photorealistic Tokyo subway station](#example-2-a-tokyo-subway-station)
+[More about the tennis court](#example-1-an-olympic-tennis-court) · [Best demo so far: a photorealistic Tokyo subway station, by Claude Opus 5.6](#example-2-a-tokyo-subway-station)
 
 ## Install
 
@@ -65,7 +65,7 @@ These are unretouched captures of unfinished work. Space and proportions are its
 
 ## Example 2: a Tokyo subway station
 
-Shinjuku-sanchōme at 21:42. This repository also holds the complete station; the skill grew out of building it.
+**The best demo so far.** Shinjuku-sanchōme at 21:42, built by Claude Opus 5.6. What it learned while building became the first version of this skill, and the goal since then is that smaller models reach the same level. The complete station is in this repository.
 
 ![A tiled subway platform with trains, stairs, vending machines and the upper concourse](https://cdn.jsdelivr.net/gh/j0e1an/photo-to-3d-scene-skill@774964f922d0/docs/sheet-station.jpg)
 
