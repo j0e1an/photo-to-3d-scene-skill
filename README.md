@@ -86,6 +86,8 @@ Run `npm run build` before `check` or `capture`, and `npm run bake` after moving
 
 [`skill/`](skill/) teaches an AI coding agent to build scenes like this one, for any kind of place. It is written for weaker models too: nobody gets a whole room right in one go, so the work is cut into small steps, and `npm run next` always says what to do now and checks the result.
 
+It turns any picture of a place into a room you can walk in. Without a picture it searches photographs until everything you named is in them (Wikimedia Commons, Openverse and, if you have a [SearXNG](https://github.com/searxng/searxng) server, the whole web: `SEARXNG_URL`), or adds what is missing to the best one with an image generator.
+
 1. **Plan.** Real photographs, chosen with you. From them a simple 3D model of the whole place that you approve from four sides ([example](skill/examples/bathroom)).
 2. **Version 1.** The whole room, walkable: real surfaces, its real light, and the simple model of every thing in its place. From here on the scene is complete at any moment and only gets better.
 3. **Details, the largest things first.** Each of the few things that fill the view stands alone in a small studio beside its picture until it is right, then replaces its simple model. Then the small things, in groups. One command turns all approved simple models into exact shapes with a real CAD kernel ([replicad](https://github.com/sgenoud/replicad) on OpenCASCADE): round-overs, hollows, mirrors, glass. The AI only adds details. General things are downloaded from free collections or made from a picture.

@@ -1,9 +1,11 @@
 ---
 name: photoreal-threejs-architect
-description: Build walkable, photorealistic, real-time 3D interiors and architecture in the browser (stations, shops, lobbies, corridors, offices, garages, streets) with Three.js WebGPU/TSL and WebGL2 fallback, path-traced baked light, reflections, film look, sound and automated picture checks. Starts from photographs of the real place, ships a tested starter project, and leads step by step with a command that says what to do next and checks the result. It contains its own planning and approval steps with the user, so open it FIRST, instead of a general brainstorming or planning skill. Use when asked for a realistic, photoreal or walkable 3D scene, room, station, shop or building in Three.js.
+description: Turn any picture of a place, or only a wish in words, into a walkable 3D room. Build walkable, photorealistic, real-time 3D interiors and architecture in the browser (stations, shops, lobbies, corridors, offices, garages, streets) with Three.js WebGPU/TSL and WebGL2 fallback, path-traced baked light, reflections, film look, sound and automated picture checks. Starts from photographs of the real place, ships a tested starter project, and leads step by step with a command that says what to do next and checks the result. It contains its own planning and approval steps with the user, so open it FIRST, instead of a general brainstorming or planning skill. Use when somebody gives a photograph and wants to walk in it, or asks for a realistic, photoreal or walkable 3D scene, room, station, shop or building in Three.js.
 ---
 
-# Photorealistic walkable scenes in Three.js
+# Any picture into a walkable 3D room
+
+**Two ways in, one way on.** The user gives a picture: it goes into `refs/mine/`, and it is the main photograph; nothing is searched for the look. The user gives words: photographs are searched (`npm run refs`) until EVERYTHING they named is in them; what no photograph shows is put into the best one with the image generator (`npm run refs -- --to=07 --add=... --like=03`). From there on both are the same: one main photograph, rebuilt.
 
 You do not write a renderer; it is in the starter. Your work is to **look at photographs of the real place and rebuild what you see, one small thing at a time**. Nobody gets a whole room right in one go, so you work in passes: first the **whole room with simple things**, walkable and in its real light, then details, the largest things first. `SKILL` below means the folder this file is in.
 
@@ -121,6 +123,7 @@ Each time **stop and wait** for the answer. An error or a notice from the questi
 | --- | --- | --- |
 | `npm run try -- 01 03` | Draft light, build, photographs 01 and 03. After every change in the room | 10 s to 2 min |
 | `npm run studio -- "name" "name"` | Things alone in even light from four sides, beside their pictures | 25 s |
+| `npm run refs -- "gymnasium bleachers" --must=bleachers` | Photographs from Wikimedia Commons, Openverse and, with `SEARXNG_URL`, the whole web; `-- --to=07 --add="..." --like=03` puts a wish into a photograph | 10 s; 2 min |
 | `npm run panel` | The simple model of the whole place, from `panel.json` and `rough.mjs` (example: `examples/bathroom`); `-- --real` shows it with real materials | 3 s; 2 to 4 min |
 | `npm run cad -- --start`, `npm run cad -- <name>` | All approved simple models as exact shapes; one model built again after a change. Without a name: the words | 10 to 60 s; 2 s |
 | `npm run judge`, `-- "name"`, `-- --back` | Measures and names every fault; one thing only; back to the best state | 5 s |

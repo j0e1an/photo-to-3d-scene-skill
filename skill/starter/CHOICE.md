@@ -4,6 +4,7 @@ The user decides which photographs are right. Write here only what the user real
 
 - Pace (fast; or thorough, when the user wants the best and has many hours): fast
 - Shapes (cad; or sculta, when the user asks for Sculta): cad
+- Wishes (everything the user named = its trade name (numbers of the photographs that show it); the next one): ___
 - Asked for own photographs, a place, or a style. The user's answer, word for word: ___
 - Shown refs/sheet.jpg. The user's answer, word for word: ___
 - Confirmed photographs (numbers): ___

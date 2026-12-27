@@ -23,6 +23,8 @@ for (const [k, label] of Object.entries(names)) {
 }
 const J = existsSync('panel.json') && result('judge')
 if (J) console.log(`Judge: ${J.points} of 100 points.${J.faults?.length ? ' Still wrong: ' + J.faults.slice(0, 6).map((f) => `${f.thing} (${f.kind})`).join('; ') : ''}`)
+const changedPlan = (result('approved')?.prints?.length ?? 1) - 1
+if (changedPlan > 0) console.log(`THE APPROVED PLAN WAS CHANGED ${changedPlan} TIME(S) while building. The judge compares with the plan as it is now. Tell the user what was changed and why.`)
 if (existsSync('BRIEF.md')) for (const l of readFileSync('BRIEF.md', 'utf8').split('\n').filter((l) => l.startsWith('|') && l.includes('ON PURPOSE:'))) console.log(`Judge overruled: ${l.split('|')[1].trim()}: ${l.split('ON PURPOSE:')[1].replace(/\|\s*$/, '').trim()}`)
 const choice = existsSync('CHOICE.md') ? readFileSync('CHOICE.md', 'utf8').split('\n').filter((l) => l.startsWith('- ')) : []
 if (choice.some((l) => l.includes('___'))) console.log('Asked the user             NOT YET about: ' + choice.filter((l) => l.includes('___')).map((l) => l.slice(2).split(/[:.,(]/)[0].trim()).join('; '))

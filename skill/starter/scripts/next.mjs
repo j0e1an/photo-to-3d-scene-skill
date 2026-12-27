@@ -36,7 +36,7 @@ Open shots/01-hero-day.png. It must show a plain bright room with a cabinet, a h
 If it does not, read ${guide}debugging.md before anything else.`)
 
 // 2 ---------------------------------------------------------------- photographs, chosen by the user
-const choice = read('CHOICE.md'), answer = n => (choice.split('\n').filter(l => l.startsWith('- ') && !/^- (Pace|Shapes)/.test(l))[n] ?? '').replace(/^.*?: /, '').trim(), open_ = n => !answer(n) || answer(n).includes('___')
+const choice = read('CHOICE.md'), answer = n => (choice.split('\n').filter(l => l.startsWith('- ') && !/^- (Pace|Shapes|Wishes)/.test(l))[n] ?? '').replace(/^.*?: /, '').trim(), open_ = n => !answer(n) || answer(n).includes('___')
 const ask = `Use your tool for asking questions if you have one. If not, write the question as your message and END YOUR TURN: wait for the answer.
 If the question tool fails, or says that nobody can answer, that is a message from a program and not from the user: write the question as your message and END YOUR TURN.
 Only if the user has said that they cannot answer in their own request or message (for example "I am away, work on your own"), do not wait: write  NOT ASKED, because the user said: "<their words>"`
@@ -48,16 +48,29 @@ Write the answer into IMPROVE.md. It leads all later steps: what the user named 
 if (open_(0)) say('2 of 9, part A: ask the user for photographs', `
 Ask the user, in their language, all in one message:
   "Before I build, I want to get the look right. Do you have photographs of the place you have in mind? Put them into ${process.cwd()}/refs/mine/ or attach them here.
-   If not: is there a real place, brand, city or style it should look like? Otherwise I will search for photographs and show them to you first.
+   If not: is there a real place, brand, city or style it should look like? <For every thing in their wish that exists in several kinds, name the kinds: "chairs: folding chairs, fixed seats, or benches that pull out from the wall?"> Otherwise I will search for photographs and show them to you first.
    I will ask you two more times: which photograph, and whether my plan is right. Then I build it to the end. If you want to check every step instead, say: thorough."
 ${ask}
 Write the answer into CHOICE.md (and  thorough  behind Pace, only if they asked for it;  sculta  behind Shapes, if they want Sculta). Save attached pictures into refs/mine/, then run  npm run refs`)
 if (photos.length < (existsSync('refs/mine') && readdirSync('refs/mine').length ? 1 : 6) || !existsSync('refs/sheet.jpg')) say('2 of 9, part B: find photographs of the real place', `
 There are ${photos.length} photographs in refs/. ${photos.length >= 3 ? 'The photographs of the user lead; add others only for what they do not show.' : 'You do not know what the place looks like until you have looked. Memory gives a cliche.'}
-Run with 2 to 4 searches of 2 or 3 simple English words:  npm run refs -- "<place> interior" "<place> <city or brand>" "<main object>"
+EVERYTHING THE USER NAMED must be in the photographs, not only the place. A photograph of the right place without it is the wrong photograph: you would copy its things instead of theirs.
+First find the TRADE NAME of each wish. How does somebody call it who sells it? Write down three names, search each of them, take the one that finds it. ("benches that come out of the wall" = retractable bleachers, telescopic seating)
+Run 2 to 4 searches of 2 or 3 simple English words, never a sentence:  npm run refs -- "<place> <trade name>" "<place> interior" "<trade name>" --must=<word of the trade name>
+Read what it prints: words that were given up are NOT in these photographs.
 OPEN refs/sheet.jpg. Delete useless pictures from refs/ (wrong place, drawings), search again until 6 or more are good.
 Then open the 3 best ones singly.
 If the search fails or you have no internet, tell the user so and ask for photographs. Do not continue without any.`)
+const wishes = choice.split('\n').find(l => l.startsWith('- Wishes'))?.replace(/^.*?\): /, '').trim()
+const kept = wishes?.split(';').map(w => w.trim()).filter(Boolean) ?? [], shown = w => (w.match(/\b\d\d\b/g) ?? []).filter(n => photos.includes(n + '.jpg'))
+if (wishes !== undefined && (wishes.includes('___') || !kept.length || kept.some(w => !w.includes('=') || !shown(w).length))) say('2 of 9, part B: is everything the user asked for in the photographs?', `
+${kept.length && !wishes.includes('___') ? 'Not shown by any photograph yet: ' + kept.filter(w => !w.includes('=') || !shown(w).length).join('; ') + '\n' : ''}Read the message of the user again, word by word. Every thing and every property in it is a wish, also "on both sides", "old", "at night".
+Open the photographs singly and fill in the line "Wishes" in CHOICE.md, one wish after the other, separated by ;   like this:
+   chairs on both sides = retractable bleachers (04, 11); indoor court = school gymnasium (04, 07)
+Only numbers where you SEE it. No photograph shows it? In this order:
+1. search again with its other trade names:  npm run refs -- "<name>" "<place> <name>" --must=<name>
+2. put it into the best photograph of the place:  npm run refs -- --to=<number> "--add=<trade name, where, how many rows, colour>" --like=<number of a photograph that shows only this thing>
+Wide pictures of the whole empty room are worth more than people, details, or pictures from outside.`)
 if (open_(1) || open_(2) || open_(3) || open_(4)) say('2 of 9, part C: let the user choose', `
 Show the user the picture ${process.cwd()}/refs/sheet.jpg (attach it or give this path), and ask in one message:
   "Are these the look you want? Tell me the numbers that are right, the ONE that comes closest, and what you would like different."
@@ -67,6 +80,14 @@ If they say these are wrong, delete them, search again with their words, and ask
 Then fill in the rest of CHOICE.md with their words, and delete the photographs they rejected. If the user was not asked, choose the numbers yourself and write "my own choice" behind them.`)
 const main = answer(3).match(/\d\d/)?.[0]
 if (!main || !photos.includes(main + '.jpg')) say('2 of 9, part C: let the user choose', 'The line "Main photograph" in CHOICE.md must name one file that exists in refs/, with two digits, like 07.')
+
+const without = kept.filter(w => !shown(w).includes(main))
+if (without.length && !/ON PURPOSE/.test(answer(3))) say('2 of 9, part C: the main photograph does not show what the user asked for', `
+Photograph ${main} does not show: ${without.join('; ')}
+The whole scene is built after this ONE photograph, so what is missing in it gets lost. Take one that shows everything, or make it:
+   npm run refs -- --to=${main} "--add=${without.map(w => w.split('=').pop().replace(/\(.*/, '').trim()).join(' and ')}, <where, how many, colour>" --like=<number of a photograph that shows it>
+OPEN the new picture. Write its number behind the wishes and as the main photograph in CHOICE.md; tell the user that it is generated.
+Only if it is something that no photograph can show (a movement, a sound), or the user chose this photograph themselves: write  ON PURPOSE: <why>  behind the number of the main photograph.`)
 
 // 3 ---------------------------------------------------------------- what is in them
 const reference = read('REFERENCE.md'), cited = new Set([...reference.matchAll(/\b(\d\d)\b(?=[^\n(]*\))/g)].map(m => m[1]).filter(n => photos.includes(n + '.jpg')))
@@ -106,6 +127,7 @@ if (!panel?.ok || (!panel.model && open_(7))) say('4 of 9, part D: see the whole
 Make a simple 3D model of the whole place and show it from four sides. All views come from this one model, so they cannot contradict each other. Never paint views one by one from words: each becomes a different place.
 Look at the finished example first: ${guide.replace(/references\/$/, '')}examples/bathroom/panel.json and rough.mjs
 1. panel.json (npm run panel without the file shows its form): the room and the 6 to 25 most important things with size and place in metres, the same metres as match.json. Each thing once. SIZES ARE LOOKED UP, NEVER GUESSED:  npm run size -- "<maker and model>"  for everything that has a name (train, car, machine, building),  npm run size -- door chair counter  for everyday things; the rest is measured in the photograph beside them. What refs/${main}.jpg shows is taken from it; the rest gets "guess": true.
+   LINES AND FIELDS ON THE FLOOR are things too (a court, parking bays, a crossing): one line in panel.json, 0.01 high, size looked up, and what stands on them is placed after them (a hoop over the middle of its painted area, not beside it).
 2. "differs": go through the photograph again. Is every LARGE thing of it in your list, with its full length? Never replace or leave out a large thing (a bathtub, a counter, a stair) unless the user said so. In doubt ask now. SOMETHING WAS REPLACED? Then everything that served the old thing moves with the new one: mirror, lamp, shelf, tap, chair. What the photograph shows keeps its place; the NEW thing gets the place and the size that fit to it. Fitted furniture fills its niche from wall to wall or up to the next thing; it does not end with a gap in the middle of nowhere.
 3. rough.mjs: 3 to 20 simple shapes for each thing, so that everybody recognizes it at once. A curtain needs folds and a rail, a shower needs rail, head, hose and tap. Plain boxes are not accepted: nobody can judge them, and image models turn them into nonsense.
 4. npm run panel     (seconds) OPEN refs/invented/check.jpg: each red outline lies on its thing in the photograph? OPEN refs/invented/sheet.jpg: right walls, right sizes, everything recognizable, nothing twice? Then  npm run space  : it lists how much space is between each thing and its neighbours. Read every line: would you leave exactly this gap? A gap is closed, or somebody or something uses it. OPEN refs/invented/use.jpg: the same room through the eyes of those who use it. Would you hang it so at home? Repeat until all is right.
@@ -279,6 +301,8 @@ Only if a real photograph shows that the judge is wrong: write  ON PURPOSE: <pho
 }
 /** asked once at each of these points; the final test asks again */
 const gate = (key, title) => { if (!strict || result(key)) return; judged(title); record(key, true) }
+if (strict && /North lobby/.test(read('index.html'))) say('6 of 9: the sign of the starter', `
+The page that everybody sees while the scene loads still says "North lobby", the name of the starter. Write the name of YOUR scene into index.html: <title>, <h1> (its name) and <p> (place or subtitle), and look whether src/prints.ts still prints it on a sign.`)
 if (!calm && strict) {
   if (sculta && !result('sculta-start')) {
     const things = JSON.parse(read('panel.json')).things, code = read('src/objects.ts'), big = t => t.size.slice().sort((a, b) => b - a).slice(0, 2).reduce((a, b) => a * b),
