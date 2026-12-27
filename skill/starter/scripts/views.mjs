@@ -5,10 +5,10 @@
 // npm run views -- "wall clock" --only=back                 makes this one again
 // npm run views -- "wall clock" --skip="hangs flat on the wall, only the front is ever seen"
 // A real photograph of a side always wins. Made sides are marked GENERATED: they are a likely answer, not a fact. They never go into the scene.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { launch } from './browser.mjs'
 import { findServer, run, upload } from './comfy.mjs'
-import { SIDES, itemPicture, rows, sidePicture, slug } from './items.mjs'
+import { SIDES, itemPicture, lookOf, rows, sidePicture, slug } from './items.mjs'
 import { record, result } from './status.mjs'
 
 const words = process.argv.slice(2),
@@ -65,19 +65,22 @@ for (const side of SIDES) {
     from = ref === 'item' ? main : `refs/${ref}.jpg`,
     v = (box ?? '0,0,100,100').split(',').map(Number)
   if (!existsSync(from) || v.length !== 4 || v.some((n) => !(n >= 0 && n <= 100)) || v[2] - v[0] < 2 || v[3] - v[1] < 2) stop(`--${side}=07:left,top,right,bottom   a photograph in refs/, in % from the left and the top. --${side}=item if the picture of the thing already shows exactly this side`)
-  writeFileSync(`refs/items/${id}/${side}-real.jpg`, await cut(readFileSync(from), v, false))
-  console.log(`${side}: from ${from}`)
+  const invented = ref === 'item' && existsSync(`refs/items/${id}.invented`) // a painted picture is never called real
+  if (invented) rmSync(`refs/items/${id}/${side}-real.jpg`, { force: true })
+  writeFileSync(`refs/items/${id}/${side}${invented ? '' : '-real'}.jpg`, await cut(readFileSync(from), v, invented))
+  console.log(`${side}: from ${from}${invented ? ' (invented)' : ''}`)
 }
 const HOW = {
     front: 'exactly from the front',
     side: 'exactly in profile, the camera at the left of it, so that its front points to the right edge of the picture',
-    back: 'from behind: only its rear is visible, plain and technical, with the seams, vents, screws or cables that such a thing has there',
+    back: 'from behind: only its rear is visible, as it really is for this kind of thing. Pots, tubs, bottles, cloth, bowls and simple furniture are as plain behind as in front; only electric machines have a technical rear. Do not invent panels, vents, screws or labels',
     top: 'from directly above, looking straight down on it',
   },
   only = arg('only')?.split(','),
   mine = (k) => ['png', 'jpg', 'jpeg', 'webp'].map((e) => `refs/items/mine/${id}-${k}.${e}`).find(existsSync),
   todo = SIDES.filter((s) => !existsSync(`refs/items/${id}/${s}-real.jpg`) && (only ? only.includes(s) : !sidePicture(name, s))),
-  same = `It is this: ${name}. Parts: ${row[4]}. Real size ${row[1]} m (width x height x depth). Keep the same object: same shape, proportions, number of parts, materials and colours as in the picture. Leave out everything that does not belong to it. Plain light grey background, soft even light, almost no perspective, the whole object visible, no words added.`,
+  look = lookOf(name),
+  same = `It is this: ${name}. Parts: ${row[4]}. Real size ${row[1]} m (width x height x depth). ${look ? `Its approved look: ${look}. Where the picture has other colours or another number of parts, the approved look is right. ` : ''}Keep the same object: same shape, proportions, number of parts, materials and colours in all four pictures. The number of parts seen from above is the same as from the front. Leave out everything that does not belong to it. Plain light grey background, soft even light, almost no perspective, the whole object visible, no words added.`,
   sheetAsk = `Turnaround sheet of the object in this picture: a grid of four equal pictures, two by two, all in the same scale. Top left ${HOW.front}. Top right ${HOW.side}. Bottom left ${HOW.back}. Bottom right ${HOW.top}. ${same}`,
   keep = async (side, bytes, box = [0, 0, 100, 100]) => writeFileSync(`refs/items/${id}/${side}.jpg`, await cut(bytes, box, true)),
   QUARTER = { front: [0, 0, 50, 50], side: [50, 0, 100, 50], back: [0, 50, 50, 100], top: [50, 50, 100, 100] }

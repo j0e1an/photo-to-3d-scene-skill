@@ -122,7 +122,8 @@ const faceless = rows.filter(r => !itemPicture(r[0]))
 if (faceless.length) say('4 of 9, part F: one picture for each thing', `
 You build each thing after ONE clear picture of it. Missing: ${faceless.map(r => r[0]).join(', ')}
 Best is a piece of a real photograph:   npm run item -- "${faceless[0][0]}" --crop=${main}:left,top,right,bottom     (in %, the ruler is in shots/match/grid.jpg)
-What no photograph shows clearly:       npm run item -- "${faceless[0][0]}"      paints it from its row in BRIEF.md. All that are left:  npm run item -- --all
+Not in a photograph, or there in another colour or shape than the user approved: cut it out of the approved panel, refs/invented/mood.png (2 x 2 pictures in one, so 0 to 50 % is the left half):   npm run item -- "${faceless[0][0]}" --crop=mood:left,top,right,bottom
+What neither shows clearly:       npm run item -- "${faceless[0][0]}"      paints it from its row in BRIEF.md. All that are left:  npm run item -- --all
 OPEN each one: is it the right kind, age and shape?`)
 const sided = result('views')?.names ?? {}, sideless = rows.filter(r => !sided[r[0]]?.startsWith('skip') && missingSides(r[0]).length)
 if (sideless.length) say(`4 of 9, part F: the sides of each thing (${rows.length - sideless.length} of ${rows.length} done)`, `
@@ -131,7 +132,7 @@ One picture shows one side. Whoever builds after it guesses the rest, and guesse
    Another photograph shows a side:   npm run views -- "${sideless[0][0]}" --side=07:left,top,right,bottom     (also --front= --back= --top=)
    Its picture is exactly the front:  npm run views -- "${sideless[0][0]}" --front=item
 2. The same command makes what is still missing, from its real picture (about 2 minutes each; use a long timeout). Without an image server it prints the prompt for Gemini or ChatGPT.
-3. OPEN refs/items/${slug(sideless[0][0])}/sheet.jpg. The same object in all? If not:  npm run views -- "${sideless[0][0]}" --only=<side>
+3. OPEN refs/items/${slug(sideless[0][0])}/sheet.jpg. The same object in all: same colours as in the approved panel, same number of parts, nothing invented on the back? If not:  npm run views -- "${sideless[0][0]}" --only=<side>
 Only for things without other sides (signs, posters, lamps in the ceiling), for goods made with K.goods, and for things you download:  npm run views -- "${sideless[0][0]}" --skip="<why>"
 Still to do: ${sideless.map(r => r[0]).join(', ')}`)
 if (open_(8)) say('4 of 9, part F: show the things to the user', `

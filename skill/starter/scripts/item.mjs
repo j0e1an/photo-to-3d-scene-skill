@@ -1,12 +1,13 @@
 // The picture of ONE thing, to build it after: refs/items/<name>.jpg
 // npm run item -- "wall clock" --crop=07:62,10,71,24     cuts it out of photograph 07 (left, top, right, bottom in %). Best: it is real
 // npm run item -- "wall clock"                           paints it from its row in BRIEF.md, when no photograph shows it clearly
+// npm run item -- "wall clock" --crop=mood:20,5,30,14   cuts it out of the approved realistic panel (refs/invented/mood.png): right colours and shape for things no photograph shows
 // npm run item -- --all                                  paints everything that has no picture yet
 // These pictures are only to look at. They are never put into the scene.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { launch } from './browser.mjs'
 import { findServer, picture } from './comfy.mjs'
-import { itemPicture, rows, slug } from './items.mjs'
+import { itemPicture, lookOf, rows, slug } from './items.mjs'
 
 const words = process.argv.slice(2),
   crop = words.find((w) => w.startsWith('--crop='))?.slice(7),
@@ -43,20 +44,24 @@ const b = await launch(),
       [`data:image/${type};base64,${bytes.toString('base64')}`, box, mark],
     )
     writeFileSync(`refs/items/${slug(name)}.jpg`, Buffer.from(d.split(',')[1], 'base64'))
+    if (mark) writeFileSync(`refs/items/${slug(name)}.invented`, 'no photograph of the place shows it like this\n')
+    else rmSync(`refs/items/${slug(name)}.invented`, { force: true })
     console.log(`refs/items/${slug(name)}.jpg   ${mark ? 'invented' : 'from the photograph'}`)
   }
 let bad = 0
 if (crop) {
   const [ref, box] = crop.split(':'),
-    v = (box ?? '').split(',').map(Number)
-  if (names.length !== 1 || !existsSync(`refs/${ref}.jpg`) || v.length !== 4 || v.some((n) => !(n >= 0 && n <= 100)) || v[2] - v[0] < 2 || v[3] - v[1] < 2) stop('--crop=07:left,top,right,bottom   with a photograph in refs/, in % from the left and the top. npm run match -- grid shows the main photograph with a ruler')
-  await save(names[0], readFileSync(`refs/${ref}.jpg`), 'jpeg', v, false)
+    v = (box ?? '').split(',').map(Number),
+    mood = ref === 'mood',
+    from = mood ? 'refs/invented/mood.png' : `refs/${ref}.jpg`
+  if (names.length !== 1 || !existsSync(from) || v.length !== 4 || v.some((n) => !(n >= 0 && n <= 100)) || v[2] - v[0] < 2 || v[3] - v[1] < 2) stop('--crop=07:left,top,right,bottom   with a photograph in refs/, in % from the left and the top. npm run match -- grid shows the main photograph with a ruler')
+  await save(names[0], readFileSync(from), mood ? 'png' : 'jpeg', v, mood)
 } else {
   const style = existsSync('panel.json') ? (JSON.parse(readFileSync('panel.json', 'utf8')).style ?? '') : '',
     server = await findServer()
   for (const name of names) {
     const r = table.find((r) => r[0] === name),
-      ask = `Realistic product photograph of one single object, complete, seen from the front at a slight angle, standing alone on a plain light grey background, soft even light, sharp: ${name}. It consists of: ${r[4]}. Real size about ${r[1]} m. It comes from this place: ${style}`,
+      ask = `Realistic product photograph of one single object, complete, seen from the front at a slight angle, standing alone on a plain light grey background, soft even light, sharp: ${name}. ${lookOf(name) ? `Its approved look: ${lookOf(name)}. ` : ''}It consists of: ${r[4]}. Real size about ${r[1]} m. It comes from this place: ${style}`,
       mine = ['png', 'jpg', 'jpeg', 'webp'].map((e) => `refs/items/mine/${slug(name)}.${e}`).find(existsSync)
     if (!mine && !server?.painter) {
       bad++

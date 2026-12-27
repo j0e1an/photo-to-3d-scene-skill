@@ -2,6 +2,14 @@
 import { existsSync, readFileSync } from 'node:fs'
 export const slug = (name) => name.toLowerCase().normalize('NFKD').replace(/[^\p{L}\d]+/gu, '-').replace(/^-|-$/g, '')
 export const itemPicture = (name) => [`refs/items/${slug(name)}.jpg`].find(existsSync) ?? null
+/** the approved look of a thing from panel.json; it counts more than its colour in a photograph or a painted picture */
+export const lookOf = (name) => {
+  try {
+    return JSON.parse(readFileSync('panel.json', 'utf8')).things?.find((t) => t.name.toLowerCase() === name.toLowerCase())?.look ?? ''
+  } catch {
+    return ''
+  }
+}
 export const SIDES = ['front', 'side', 'back', 'top']
 /** The picture of one side: a real photograph of it, else the generated one, else null */
 export const sidePicture = (name, side) => [`refs/items/${slug(name)}/${side}-real.jpg`, `refs/items/${slug(name)}/${side}.jpg`].find(existsSync) ?? null
