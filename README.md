@@ -2,7 +2,7 @@
 
 Give your AI agent a photograph, or only a wish such as "an Olympic tennis court", and it builds a place you can walk through in the browser: planned, built, lit and checked step by step. Made for smaller models too. Three.js WebGPU with a WebGL2 fallback.
 
-**Built with this skill by Qwen 3.8 Flash Next, a small model, without corrections along the way:**
+**Built with this skill by Qwen 3.8 Flash Next, without corrections along the way:**
 
 ![A clay tennis court with full stands, seen from five places](https://cdn.jsdelivr.net/gh/j0e1an/photo-to-3d-scene-skill@774964f922d0/docs/sheet-tennis.jpg)
 
