@@ -1,34 +1,88 @@
-# Shinjuku-sanchōme, 21:42
+# Photo to 3D scene: a skill for AI coding agents
 
-A walkable Tokyo subway station that runs in the browser in real time, built to look like a photograph. Three.js WebGPU with a WebGL2 fallback.
+Give your AI agent a photograph, or only a wish such as "an Olympic tennis court", and it builds a place you can walk through in the browser: planned, built, lit and checked step by step. Made for smaller models too. Three.js WebGPU with a WebGL2 fallback.
 
-![The platform at 21:42, with tiled floor reflections, hanging signs and platform doors](docs/01-hero-active.jpg)
+**Built with this skill by Qwen 3.8 Flash Next, a small model, without corrections along the way:**
+
+![A clay tennis court with full stands, seen from five places](https://cdn.jsdelivr.net/gh/j0e1an/photo-to-3d-scene-skill@774964f922d0/docs/sheet-tennis.jpg)
+
+[More about the tennis court](#example-1-an-olympic-tennis-court) · [Example 2: a photorealistic Tokyo subway station](#example-2-a-tokyo-subway-station)
+
+## Install
+
+```sh
+git clone https://github.com/j0e1an/photo-to-3d-scene-skill.git
+mkdir -p ~/.claude/skills
+cp -r photo-to-3d-scene-skill/skill ~/.claude/skills/photoreal-threejs-architect
+```
+
+`~/.claude/skills` is the folder of Claude Code; other agents look elsewhere, for example `~/.agents/skills`. You need [Node.js](https://nodejs.org) (tested on version 24).
+
+Then ask for a scene:
+
+- "Build a walkable, photorealistic hotel lobby."
+- "Turn this photograph into a room I can walk in."
+- "Improve the lobby in /path/to/project with the photoreal skill."
+
+Without an agent, the starter works too: `sh skill/scripts/new-project.sh /absolute/path/to/new-project`
+
+## How the skill works
+
+Nobody gets a whole place right in one go. So the work is cut into small steps, and `npm run next` always says what to do now and checks the result.
+
+It turns any picture of a place into a room you can walk in. Without a picture it searches photographs until everything you named is in them (Wikimedia Commons, Openverse and, if you have a [SearXNG](https://github.com/searxng/searxng) server, the whole web: `SEARXNG_URL`), or adds what is missing to the best one with an image generator.
+
+1. **Plan.** Real photographs, chosen with you. From them a simple 3D model of the whole place that you approve from four sides ([example](skill/examples/bathroom)).
+2. **Version 1.** The whole room, walkable: real surfaces, its real light, and the simple model of every thing in its place. From here on the scene is complete at any moment and only gets better.
+3. **Details, the largest things first.** Each of the few things that fill the view stands alone in a small studio beside its picture until it is right, then replaces its simple model. Then the small things, in groups. One command turns all approved simple models into exact shapes with a real CAD kernel ([replicad](https://github.com/sgenoud/replicad) on OpenCASCADE): round-overs, hollows, mirrors, glass. The AI only adds details. General things are downloaded from free collections or made from a picture.
+
+4. **Real materials.** The AI only says what each surface is made of ("brushed concrete", "oak"). `npm run materials` finds a scanned material, colours it like the approved surface and puts it on.
+5. **Movement, atmosphere,** and comparing with the photographs.
+
+**The AI does not judge its own work.** `npm run judge` measures the scene against the approved plan and against what real things are like (a basin holds water, a mirror reflects, nothing is black behind a door). Then it gives marks for texture, detail and light, compared with the photograph. It names every fault, the worst first, and the AI repairs until the marks are good or nothing helps any more. `npm run size` looks up real dimensions, so that nothing is guessed.
+
+You are asked three times: for photographs, which one comes closest, and whether the plan is right. If you say "thorough", every single thing gets this care and you check more steps. An existing scene can be improved without building it again.
+
+Where things come from, freely mixed:
 
 | | |
 | --- | --- |
-| ![Train standing at the platform with its doors open](docs/02-train-doors-tunnel.jpg) | ![Escalator and stairs up to the concourse](docs/03-escalator-b1f.jpg) |
-| ![Close-up of the vending machines](docs/04-vending-closeup.jpg) | ![The same platform after midnight, lit by a few lamps](docs/05-hero-late-night.jpg) |
-| ![Symmetrical view along the platform](docs/06-wide-overview.jpg) | ![Upper concourse with ticket gates](docs/07-concourse.jpg) |
+| Textures, skies, general models | Poly Haven, ambientCG, Amazon Berkeley Objects, Google Scanned Objects (searched together, licence and credit handled) |
+| Exact objects: machines, fittings, furniture | `npm run cad`: a real CAD kernel (OpenCASCADE via replicad) driven by short JavaScript files; Sculta or three.js code also work |
+| Labels, posters, views, item pictures | A [ComfyUI](https://github.com/comfyanonymous/ComfyUI) server of your own (`COMFYUI_URL`), Gemini (Nano Banana), ChatGPT, or any other image tool: without a server the commands print the prompts |
+| People, alone or in crowds | [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) (MIT), posed by `npm run people` |
+| Irregular solid things: food, figures | From a picture to a model, with ComfyUI and Hunyuan3D |
+
+![Left: the construction plan of a test room with size, place and order of each thing. Right: one object alone in the studio, from four sides](https://cdn.jsdelivr.net/gh/j0e1an/photo-to-3d-scene-skill@774964f922d0/docs/sheet-skill.jpg)
+
+## Example 1: an Olympic tennis court
+
+Qwen 3.8 Flash Next was asked for an Olympic-standard tennis court like those of recent Games, built with [Sculta](https://www.npmjs.com/package/sculta-3d). It chose the photograph, looked up the official sizes, planned the stadium and built it, without corrections along the way. It is walkable, holds about 9,000 seats, and ran at 60 frames per second on an Apple M5 Max.
+
+The first walkable version was online after about one hour, and these pictures show the scene after about two. The language model ran on a computer with two RTX 5090 graphics cards, the image model on a Mac in the same network. Neither is required: another setup only takes a different amount of time, any capable coding agent can use the skill, and without an image server the commands print the prompts for an image tool of your choice.
+
+These are unretouched captures of unfinished work. Space and proportions are its strong side. Materials, light and fine details are not photographic yet, and they are what the skill is being improved on next. The block-shaped people come from this version too: the skill has since learned to add realistic ones (`npm run people`). This is an unofficial demonstration, not affiliated with or endorsed by the Olympic Games, Roland-Garros or any player.
+
+## Example 2: a Tokyo subway station
+
+Shinjuku-sanchōme at 21:42. This repository also holds the complete station; the skill grew out of building it.
+
+![A tiled subway platform with trains, stairs, vending machines and the upper concourse](https://cdn.jsdelivr.net/gh/j0e1an/photo-to-3d-scene-skill@774964f922d0/docs/sheet-station.jpg)
 
 These are unretouched captures of the running scene.
 
-## Run it
-
-You need [Node.js](https://nodejs.org) (tested on version 24) and a current browser.
+### Run it
 
 ```sh
-git clone https://github.com/j0e1an/sanchome-station.git
-cd sanchome-station
+cd photo-to-3d-scene-skill
 npm install
 npm run build
 npm run preview
 ```
 
-Open http://127.0.0.1:5191. The baked light, textures and photographs are included, so there is nothing else to download.
+Open http://127.0.0.1:5191. The baked light, textures and photographs are included, so there is nothing else to download. To open it from another device on your network, use `npm run lan` instead of `npm run preview`. Browsers allow WebGPU only on https or localhost, so other devices get the WebGL2 version.
 
-To open it from another device on your network, use `npm run lan` instead of `npm run preview`. Browsers allow WebGPU only on https or localhost, so other devices get the WebGL2 version.
-
-## Controls
+### Controls
 
 | Input | Action |
 | --- | --- |
@@ -40,7 +94,7 @@ To open it from another device on your network, use `npm run lan` instead of `np
 | `H` | Hide the interface |
 | Touch | Left side walks, right side looks |
 
-## What is in the scene
+### What is in the scene
 
 - An island platform with arriving, stopping and departing trains, and platform doors that open with them
 - Stairs and a moving escalator to an upper concourse with ticket gates
@@ -48,7 +102,7 @@ To open it from another device on your network, use `npm run lan` instead of `np
 - Signs, posters, timetables and departure boards, all drawn in code
 - Synthesised sound: room tone, trains, door chimes and footsteps
 
-## How it works
+### How it works
 
 - **Baked light.** A path tracer running in the browser follows light for four bounces from 207 lamps and stores it in a 3D grid, once for each mood. The scene uses no flat ambient light.
 - **Materials.** Shaders combine scanned surfaces with tile joints, dirt, scratches and polished walking lanes.
@@ -81,63 +135,6 @@ Run `npm run build` before `check` or `capture`, and `npm run bake` after moving
 | `scripts/bake.ts` | The path tracer |
 
 </details>
-
-## Build your own: the AI skill
-
-[`skill/`](skill/) teaches an AI coding agent to build scenes like this one, for any kind of place. It is written for weaker models too: nobody gets a whole room right in one go, so the work is cut into small steps, and `npm run next` always says what to do now and checks the result.
-
-It turns any picture of a place into a room you can walk in. Without a picture it searches photographs until everything you named is in them (Wikimedia Commons, Openverse and, if you have a [SearXNG](https://github.com/searxng/searxng) server, the whole web: `SEARXNG_URL`), or adds what is missing to the best one with an image generator.
-
-1. **Plan.** Real photographs, chosen with you. From them a simple 3D model of the whole place that you approve from four sides ([example](skill/examples/bathroom)).
-2. **Version 1.** The whole room, walkable: real surfaces, its real light, and the simple model of every thing in its place. From here on the scene is complete at any moment and only gets better.
-3. **Details, the largest things first.** Each of the few things that fill the view stands alone in a small studio beside its picture until it is right, then replaces its simple model. Then the small things, in groups. One command turns all approved simple models into exact shapes with a real CAD kernel ([replicad](https://github.com/sgenoud/replicad) on OpenCASCADE): round-overs, hollows, mirrors, glass. The AI only adds details. General things are downloaded from free collections or made from a picture.
-
-The AI does not judge its own work: `npm run judge` measures the room against the approved plan and against what real things are like (a basin holds water, a mirror reflects, nothing is black behind a door), and names every fault. `npm run size` looks up real dimensions, so that nothing is guessed.
-4. **Movement, atmosphere,** and comparing with the photographs.
-
-You are asked three times: for photographs, which one comes closest, and whether the plan is right. If you say "thorough", every single thing gets this care and you check more steps. An existing scene can be improved without building it again.
-
-Where things come from, freely mixed:
-
-| | |
-| --- | --- |
-| Textures, skies, general models | Poly Haven, ambientCG, Amazon Berkeley Objects, Google Scanned Objects (searched together, licence and credit handled) |
-| Exact objects: machines, fittings, furniture | `npm run cad`: a real CAD kernel (OpenCASCADE via replicad) driven by short JavaScript files; Sculta or three.js code also work |
-| Labels, posters, views, item pictures | A [ComfyUI](https://github.com/comfyanonymous/ComfyUI) server of your own (`COMFYUI_URL`), Gemini (Nano Banana), ChatGPT, or any other image tool: without a server the commands print the prompts |
-| People, alone or in crowds | [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) (MIT), posed by `npm run people` |
-| Irregular solid things: food, figures | From a picture to a model, with ComfyUI and Hunyuan3D |
-
-| | |
-| --- | --- |
-| ![Construction plan of a test room: place, size and order of each thing, and the way of the things that move](docs/skill-plan.jpg) | ![One object alone in the studio, from four sides](docs/skill-studio.jpg) |
-
-### Made with it: an Olympic tennis court, by Qwen 3.8 Flash Next
-
-![A clay tennis court with net, umpire's chair, benches and full stands](docs/tennis-1-court.jpg)
-
-| | |
-| --- | --- |
-| ![The whole stadium from the upper stand](docs/tennis-2-stadium.jpg) | ![The court from the corner, under the half-open roof](docs/tennis-3-corner.jpg) |
-| ![The umpire's chair and an information board](docs/tennis-4-umpire-chair.jpg) | ![The curved roof with its floodlights](docs/tennis-5-roof.jpg) |
-
-Qwen 3.8 Flash Next was asked for an Olympic-standard tennis court like those of recent Games, built with [Sculta](https://www.npmjs.com/package/sculta-3d). It chose the photograph, looked up the official sizes, planned the stadium and built it, without corrections along the way. It is walkable, holds about 9,000 seats, and ran at 60 frames per second on an Apple M5 Max.
-
-The first walkable version was online after about one hour, and these pictures show the scene after about two. The language model ran on a computer with two RTX 5090 graphics cards, the image model on a Mac in the same network. Neither is required: another setup only takes a different amount of time, any capable coding agent can use the skill, and without an image server the commands print the prompts for an image tool of your choice.
-
-These are unretouched captures of unfinished work. Space and proportions are its strong side. Materials, light and fine details are not photographic yet, and they are what the skill is being improved on next. The block-shaped people come from this version too: the skill has since learned to add realistic ones (`npm run people`). This is an unofficial demonstration, not affiliated with or endorsed by the Olympic Games, Roland-Garros or any player.
-
-Copy it to the folder where your agent looks for skills, for example:
-
-```sh
-mkdir -p ~/.claude/skills
-cp -r skill ~/.claude/skills/photoreal-threejs-architect
-```
-
-Then ask for a scene, such as "build a walkable, photorealistic hotel lobby". Or, for a scene you already have: "improve the lobby in /path/to/project with the photoreal skill". You can also use the starter without an agent:
-
-```sh
-sh skill/scripts/new-project.sh /absolute/path/to/new-project
-```
 
 ## Limits
 
