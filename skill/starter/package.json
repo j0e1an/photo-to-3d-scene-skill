@@ -27,6 +27,7 @@
     "cad": "node scripts/cad.mjs",
     "judge": "node scripts/judge.mjs",
     "size": "node scripts/sizes.mjs",
+    "space": "node scripts/spaces.mjs",
     "surface": "node scripts/surface.mjs",
     "around": "node scripts/around.mjs",
     "flicker": "node scripts/flicker.mjs",

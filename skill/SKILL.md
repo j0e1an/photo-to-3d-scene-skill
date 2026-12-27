@@ -125,6 +125,7 @@ Each time **stop and wait** for the answer. An error or a notice from the questi
 | `npm run cad -- --start`, `npm run cad -- <name>` | All approved simple models as exact shapes; one model built again after a change. Without a name: the words | 10 to 60 s; 2 s |
 | `npm run judge`, `-- "name"`, `-- --back` | Measures and names every fault; one thing only; back to the best state | 5 s |
 | `npm run size -- "maker and model"` | Real dimensions, looked up | 2 s |
+| `npm run space`, `-- sofa table` | How much space is between the things of the plan; how much there should be | 1 s |
 | `npm run plan` | Drawing from above; finds what overlaps, floats or is in the way | 3 s |
 | `npm run find -- model "stool"`, `npm run add -- model <id>` | Free models, textures, skies | 10 s |
 | `npm run item`, `npm run views` | The picture of one thing, and its missing sides | 5 s; 2 min |

@@ -1,5 +1,6 @@
 // Does the room make sense to somebody who USES it? Puts a person in front of things: does the face meet the mirror, does the tap reach the basin, can the door be opened?
 // Used by npm run panel (before the user approves), npm run plan and npm run judge. Pure arithmetic with places and sizes; it does not know how a thing looks.
+import { spaces } from './spaces.mjs'
 const has = (re) => (t) => re.test(t.name.toLowerCase())
 const KIND = {
   basin: has(/wash ?basin(?! ?(tap|mixer|faucet))|\bsink\b(?! ?(tap|mixer))|vanity/),
@@ -168,18 +169,6 @@ export function sense(things, room) {
     const n = near(p, [...all('table'), ...all('counter')])
     if (n && n.d < 0.6 && n.d > 0.05) say(p, `it hangs beside "${n.u.name}", not above it`)
   }
-  for (const s of all('stool')) {
-    const n = near(s, all('counter'))
-    if (n && n.d > 0.8) say(s, `it stands ${cm(n.d)} away from "${n.u.name}"`)
-  }
-  for (const c of all('workChair')) {
-    const n = near(c, [...all('table'), ...all('counter')])
-    if (n && n.d > 1) say(c, `nobody can sit on it at "${n.u.name}", ${cm(n.d)} away`)
-  }
-  for (const p of all('paper')) {
-    const n = near(p, all('toilet'))
-    if (n && n.d > 0.7) say(p, `out of reach: ${cm(n.d)} from "${n.u.name}"`)
-  }
   for (const v of all('tv')) {
     const n = near(v, all('sofa')),
       w = back(v)
@@ -220,6 +209,8 @@ export function sense(things, room) {
     if (t.how === 'in' && !(over(t, u) && t.at[1] < top(u) && t.at[1] >= u.at[1])) say(t, `it must be in "${u.name}"`)
     if (t.how && !['centred', 'above', 'on', 'in', 'beside'].includes(t.how)) say(t, `"how" must be centred, above, on, in or beside`)
   }
+  // how much space belongs between two things
+  for (const f of spaces(T, { x: X, z: Z })) say(T.find((t) => t.name === f.thing), f.text)
   const seen = new Set()
   return out.filter((f) => !seen.has(f.thing + f.text) && seen.add(f.thing + f.text))
 }

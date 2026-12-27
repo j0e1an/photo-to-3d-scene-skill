@@ -22,6 +22,7 @@ const form = `{
 differs which LARGE things of the main photograph are left out or replaced, and who decided it. Nobody decided: ask the user first, or keep them.
 for     who uses it, and from where. Think of that person before you give it a place: a mirror belongs over the middle of the basin, a tap over it, a switch beside the door.
 "with": "counter", "how": "centred" | "above" | "on" | "in" | "beside" = it belongs to another thing; that is checked, and it moves when the other one moves
+"gap": [["counter", 0.9, 1.4]] = the space between this thing and another, least and most, from edge to edge. Usual ones:  npm run space -- sofa table
 room    the same metres as match.json; the main photograph looks towards -z. Wall z[0] is in front of the photographer, z[1] behind, x[0] left, x[1] right.
 size    [along x, height, along z] as it stands in the room.   at = [middle x, height of its FOOT above the floor, middle z]
 A window or door in a wall is a thin block (0.05) in front of that wall. A curtain or sliding door that is open: only the part that is there, a gathered curtain is 0.2 to 0.3 wide. Leave out things thinner than 5 cm (curtain rails, wires); name them in the look of the thing they belong to.
