@@ -104,11 +104,25 @@ Where things come from, freely mixed:
 | Textures, skies, general models | Poly Haven, ambientCG, Amazon Berkeley Objects, Google Scanned Objects (searched together, licence and credit handled) |
 | Exact objects: machines, fittings, furniture | `npm run cad`: a real CAD kernel (OpenCASCADE via replicad) driven by short JavaScript files; Sculta or three.js code also work |
 | Labels, posters, views, item pictures | A [ComfyUI](https://github.com/comfyanonymous/ComfyUI) server of your own (`COMFYUI_URL`), Gemini (Nano Banana), ChatGPT, or any other image tool: without a server the commands print the prompts |
+| People, alone or in crowds | [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) (MIT), posed by `npm run people` |
 | Irregular solid things: food, figures | From a picture to a model, with ComfyUI and Hunyuan3D |
 
 | | |
 | --- | --- |
 | ![Construction plan of a test room: place, size and order of each thing, and the way of the things that move](docs/skill-plan.jpg) | ![One object alone in the studio, from four sides](docs/skill-studio.jpg) |
+
+### Made with it: an Olympic tennis court, by Qwen 3.8 Flash Next
+
+![A clay tennis court with net, umpire's chair, benches and full stands](docs/tennis-1-court.jpg)
+
+| | |
+| --- | --- |
+| ![The whole stadium from the upper stand](docs/tennis-2-stadium.jpg) | ![The court from the corner, under the half-open roof](docs/tennis-3-corner.jpg) |
+| ![The umpire's chair and an information board](docs/tennis-4-umpire-chair.jpg) | ![The curved roof with its floodlights](docs/tennis-5-roof.jpg) |
+
+Qwen 3.8 Flash Next was asked for an Olympic-standard tennis court like those of recent Games, built with [Sculta](https://www.npmjs.com/package/sculta-3d). It chose the photograph, looked up the official sizes, planned the stadium and built it, without corrections along the way. It is walkable, holds about 9,000 seats, and ran at 60 frames per second on an Apple M5 Max.
+
+These are unretouched captures of unfinished work. Space and proportions are its strong side. Materials, light and fine details are not photographic yet, and they are what the skill is being improved on next. The block-shaped people come from this version too: the skill has since learned to add realistic ones (`npm run people`). This is an unofficial demonstration, not affiliated with or endorsed by the Olympic Games, Roland-Garros or any player.
 
 Copy it to the folder where your agent looks for skills, for example:
 
@@ -125,9 +139,9 @@ sh skill/scripts/new-project.sh /absolute/path/to/new-project
 
 ## Limits
 
-- Developed and tested with software rendering. Frame rate on real graphics cards has not been measured; `P` shows yours.
+- The station was developed and tested with software rendering. Its frame rate on real graphics cards has not been measured; `P` shows yours.
 - Touch controls and sound have not been checked on real devices.
-- The skill's current workflow is new: its tools have been tested one by one, but no AI has built a complete scene with it yet. Extended brightness (HDR) has not been seen on such a display.
+- The skill's workflow is new. The tennis court above is the first large scene another model built with it, and it did not pass all of the skill's own checks. Extended brightness (HDR) has not been seen on such a display.
 - The station is inspired by the real one and is not an exact copy.
 
 ## Credits
