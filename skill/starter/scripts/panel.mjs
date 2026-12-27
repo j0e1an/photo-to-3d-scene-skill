@@ -21,7 +21,8 @@ differs which LARGE things of the main photograph are left out or replaced, and 
 room    the same metres as match.json; the main photograph looks towards -z. Wall z[0] is in front of the photographer, z[1] behind, x[0] left, x[1] right.
 size    [along x, height, along z] as it stands in the room.   at = [middle x, height of its FOOT above the floor, middle z]
 A window or door in a wall is a thin block (0.05) in front of that wall. A curtain or sliding door that is open: only the part that is there, a gathered curtain is 0.2 to 0.3 wide. Leave out things thinner than 5 cm (curtain rails, wires); name them in the look of the thing they belong to.
-colour  the REAL colour of the thing.   guess = no photograph shows where it is`,
+colour  the REAL colour of the thing.   guess = no photograph shows where it is
+"key": true = small, but everybody looks at it (a shower, a coffee machine): it gets the same care as the largest things`,
   shapes = `rough.mjs: one function for each thing, 3 to 20 simple shapes, so that everybody recognizes it at once. Whole examples: examples/bathroom in the folder of the skill.
 export default {
   counter: (k) => {
@@ -212,6 +213,11 @@ save('refs/invented/check.jpg', made.check)
 writeFileSync(
   'refs/invented/layout.txt',
   T.map((t) => `  { name: ${JSON.stringify(t.name)}, x: ${t.at[0]}, z: ${t.at[2]}${t.at[1] ? `, y: ${t.at[1]}` : ''}, size: [${t.size.join(', ')}], ready: false },`).join('\n') + '\n',
+)
+// and as rows for the table in BRIEF.md
+writeFileSync(
+  'refs/invented/objects.txt',
+  T.map((t) => `| ${t.name} | ${t.size.join(' x ')} | ${t.at[1] ? 'height ' + t.at[1] + ' m' : 'floor'} | ${t.guess ? 'not in the photograph' : main} | ${t.look} | ___ |`).join('\n') + '\n',
 )
 for (const [n, v] of made.hid) console.log(`HINT  ${n} covers most of the view "${v}", so it is left out there. Is it really so large? A curtain or sliding door that is open is a narrow block (a gathered curtain is 0.2 to 0.3 m wide), not the whole way it can move.`)
 const end = async (ok, data) => {

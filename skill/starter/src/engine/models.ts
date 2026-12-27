@@ -191,6 +191,38 @@ export function model(b: Builder, id: string, x: number, y: number, z: number, r
 }
 
 const tiled = new Map<string, HTMLCanvasElement>()
+/** Has the surface a border? Then one can look behind it. */
+function isOpen(g: THREE.BufferGeometry) {
+  const p = g.attributes.position,
+    ix = g.index!,
+    edges = new Map<string, number>(),
+    key = (i: number) => [p.getX(i), p.getY(i), p.getZ(i)].map((v) => Math.round(v * 1e4)).join()
+  if (ix.count > 60000) return false
+  const k = Array.from({ length: p.count }, (_, i) => key(i))
+  for (let i = 0; i < ix.count; i += 3)
+    for (let j = 0; j < 3; j++) {
+      const a = k[ix.getX(i + j)],
+        c = k[ix.getX(i + ((j + 1) % 3))]
+      if (a === c) continue
+      const e = a < c ? a + '|' + c : c + '|' + a
+      edges.set(e, (edges.get(e) ?? 0) + 1)
+    }
+  return [...edges.values()].some((n) => n === 1)
+}
+function reversed(g: THREE.BufferGeometry) {
+  const r = g.clone(),
+    p = r.attributes.position,
+    n = r.attributes.normal,
+    ix = Array.from(r.index!.array)
+  for (let i = 0; i < p.count; i++) {
+    const v = [n.getX(i), n.getY(i), n.getZ(i)]
+    p.setXYZ(i, p.getX(i) - v[0] * 0.0006, p.getY(i) - v[1] * 0.0006, p.getZ(i) - v[2] * 0.0006)
+    n.setXYZ(i, -v[0], -v[1], -v[2])
+  }
+  for (let i = 0; i < ix.length; i += 3) [ix[i + 1], ix[i + 2]] = [ix[i + 2], ix[i + 1]]
+  r.setIndex(ix)
+  return r
+}
 /** Any ordinary three.js model made in code: a Mesh or a Group, front to +z, foot at y = 0, metres. It is placed as it was made.
  *  Its colours, roughness, metal and canvas pictures are kept; its lamps, shaders, relief maps and animations are not. */
 export function three(b: Builder, root: THREE.Object3D, o: { height?: number } = {}) {
@@ -255,11 +287,14 @@ export function three(b: Builder, root: THREE.Object3D, o: { height?: number } =
         for (let i = 0; i < uv.count; i++) uv.setXY(i, Math.min(1, Math.max(0, (uv.getX(i) - ou) / nu)), Math.min(1, Math.max(0, (uv.getY(i) - ov) / nv)))
         surf = { ...print(c, rough), color: colour, metal, cut: m.alphaTest > 0 || m.transparent }
       } else surf = S(colour, rough, metal)
+      // the engine draws front faces only: an open sheet (curtain, inside of a tub, leaf) that shall be seen from both sides gets its back
+      const back = m.side !== THREE.FrontSide && isOpen(geo) ? reversed(geo) : null
       const many = mesh as THREE.InstancedMesh,
         one = new THREE.Matrix4()
       for (let i = 0; i < (many.isInstancedMesh ? many.count : 1); i++) {
         if (many.isInstancedMesh) many.getMatrixAt(i, one)
         b.geo(surf, geo, size.clone().multiply(mesh.matrixWorld).multiply(one))
+        if (back) b.geo(surf, back, size.clone().multiply(mesh.matrixWorld).multiply(one))
       }
     }
   })

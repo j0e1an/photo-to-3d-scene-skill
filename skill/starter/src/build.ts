@@ -10,6 +10,7 @@ import type { Obstacle } from './scene'
 import { LAYOUT } from './layout'
 import { OBJECTS } from './objects'
 import { blocks, footprint, moves } from './engine/motion'
+import { hasRough, rough } from './engine/rough'
 import { P } from './engine/art'
 import { Builder, S, plan, print, type Surf } from './engine/kit'
 
@@ -59,13 +60,12 @@ export function placeAll(b: Builder, solid?: Obstacle[]) {
       if (solid && !p.through) blocks(p, solid)
       continue // built by movers()
     }
-    const [w, h, d] = p.size,
-      y = p.y ?? 0,
+    const y = p.y ?? 0,
       ry = p.ry ?? 0,
       make = OBJECTS[p.name]
     if (p.ready && !make) throw new Error(`src/layout.ts says "${p.name}" is ready, but src/objects.ts has no object of this name`)
     if (p.ready) b.object(p.name, p.x, y, p.z, ry, () => make(b))
-    else b.at(p.x, y, p.z, ry, () => b.box(S(0xb9b7b0, 0.7), 0, h / 2, 0, w, h, d, 0.004))
+    else b.at(p.x, y, p.z, hasRough(p.name) ? 0 : ry, () => rough(b, p.name, p.size))
     if (!solid || p.through || y > 1.9) continue
     solid.push(footprint(p))
   }

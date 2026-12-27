@@ -3,7 +3,8 @@ import * as THREE from 'three'
 import { MOVES } from '../moves'
 import { LAYOUT, type Place } from '../layout'
 import { OBJECTS } from '../objects'
-import { Builder, S, plan } from './kit'
+import { Builder, plan } from './kit'
+import { hasRough, rough } from './rough'
 import { footprint, pose, seconds, travelled } from './pose'
 import type { Moving, Obstacle } from '../scene'
 
@@ -19,7 +20,7 @@ export function movers(): Moving[] {
     if (p.ready && !OBJECTS[p.name]) throw new Error(`src/layout.ts says "${p.name}" is ready, but src/objects.ts has no object of this name`)
     plan.placing = true
     if (p.ready) b.object(p.name, p.x, p.y ?? 0, p.z, p.ry ?? 0, () => OBJECTS[p.name](b))
-    else b.at(p.x, p.y ?? 0, p.z, p.ry ?? 0, () => b.box(S(0xb9b7b0, 0.7), 0, p.size[1] / 2, 0, p.size[0], p.size[1], p.size[2], 0.004))
+    else b.at(p.x, p.y ?? 0, p.z, hasRough(p.name) ? 0 : (p.ry ?? 0), () => rough(b, p.name, p.size))
     plan.placing = false
     return { name: m.name, b, bake: m.kind !== 'drive', shadow: m.shadow }
   })

@@ -2,6 +2,8 @@
 import { Vector3 } from 'three'
 import { MATCH } from './match' // the camera of the main photograph, written by npm run match
 
+// Only a shorthand for the sample room. Do NOT move your room so that 0 is its middle: keep the metres of match.json and panel.json,
+// and write its real edges into ENV.lo / ENV.hi, REFLECTORS and GRID.
 export const ROOM = { x: 4, z: 5.5, h: 2.7 } // half width, half length, ceiling height
 export const DOOR = { z: 0, w: 1.9, h: 2.1, travel: 0.93 } // automatic sliding door in the +x wall
 
@@ -94,7 +96,7 @@ export interface View {
   fov?: number
 }
 export const VIEWS: Record<string, View> = {
-  hero: { name: 'Room', ...MATCH }, // always the first view
+  hero: { name: 'Room', ...MATCH }, // always the first view. It may stand behind a wall, as photographers do: the picture is cut open there by itself
   door: { name: 'Door', pos: [-0.6, 1.6, 3.4], look: [4, 1.2, 0] },
 }
 export const VIEW_KEYS = Object.keys(VIEWS)

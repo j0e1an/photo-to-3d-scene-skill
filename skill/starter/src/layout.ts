@@ -1,5 +1,6 @@
 // THE LAYOUT: what stands where. One line for each thing. npm run plan draws it from above and finds mistakes.
-// While `ready` is false a grey block of this size stands there. Set it to true when the object looks right in the studio.
+// While `ready` is false the simple model from rough.mjs stands there (or a grey block). Set it to true when the object looks right in the studio,
+// and then give ry and size as seen from its front; the simple model needs no ry.
 export interface Place {
   name: string // the name in src/objects.ts
   x: number

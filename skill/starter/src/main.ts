@@ -1,6 +1,7 @@
 // Boot order, frame loop and input. Rarely needs editing: scene content belongs in scene.ts.
 import * as THREE from 'three'
-import { WebGPURenderer } from 'three/webgpu'
+import { ClippingGroup, WebGPURenderer } from 'three/webgpu'
+import { openings } from './engine/view'
 import { ENV, LIGHT, MOODS, ROOMS, SHOTS, VIEWS, type View } from './config'
 import { animate, buildMoving, buildStatic, doorOpen } from './scene'
 import { OBJECTS } from './objects'
@@ -90,7 +91,10 @@ async function start() {
   const { b, solid } = alone ? stage(alone) : buildStatic()
   const room = batch(b, atlas, makeMaterial),
     crowd = swarms(b, atlas, makeMaterial)
-  scene.add(room, crowd)
+  const all = new ClippingGroup()
+  all.enabled = false
+  all.add(room, crowd)
+  scene.add(all)
   await breathe()
   const parts: Record<string, THREE.Object3D> = {}
   const objects = [...b.objects]
@@ -108,7 +112,7 @@ async function start() {
     parts[m.name].traverse((o) => {
       if (!m.shadow) o.castShadow = false
     })
-    scene.add(parts[m.name])
+    all.add(parts[m.name])
   }
 
   const frozen = q.has('freeze'),
@@ -158,6 +162,14 @@ async function start() {
     setMoodLabel(target > 0.5)
   }
   let lens = 0 // photographs may use the lens of their reference
+  const shoot = (view: string | View) => {
+    const v = typeof view === 'string' ? (VIEWS[view] ?? Object.values(VIEWS)[0]) : view
+    walker.view(v, true)
+    lens = v.fov ?? 0
+    // the measured camera may stand behind a wall
+    all.clippingPlanes = openings(v)
+    all.enabled = all.clippingPlanes.length > 0
+  }
   const layout = () => {
     const w = innerWidth,
       h = innerHeight
@@ -274,8 +286,7 @@ async function start() {
       torch,
       /** Moves the camera and keeps the light and reflections as they are: quick. set() also takes the reflections again. */
       look(view: string | View) {
-        walker.view(view)
-        lens = (typeof view === 'string' ? VIEWS[view]?.fov : view.fov) ?? 0
+        shoot(view)
         layout()
         cull()
         optics.reset()
@@ -287,8 +298,7 @@ async function start() {
         optics.reset()
       },
       set(view: string | View, nightNow: boolean) {
-        walker.view(view)
-        lens = (typeof view === 'string' ? VIEWS[view]?.fov : view.fov) ?? 0
+        shoot(view)
         layout()
         target = night = captured = nightNow ? 1 : 0
         light.mood(night)

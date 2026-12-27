@@ -1,6 +1,7 @@
 // First-person movement. Where one can stand is decided by scene.ts floorAt() plus the solid boxes.
 import * as THREE from 'three'
 import { VIEWS, VIEW_KEYS, type View } from '../config'
+import { stepIn } from './view'
 import { floorAt, type Obstacle } from '../scene'
 
 const EYE = 1.6,
@@ -28,11 +29,13 @@ export class Walker {
     this.view(VIEW_KEYS[0])
   }
 
-  view(name: string | View) {
+  /** exact = for a photograph: also outside the room */
+  view(name: string | View, exact = false) {
     const v: View = typeof name === 'string' ? (VIEWS[name] ?? VIEWS[VIEW_KEYS[0]]) : name,
       d = new THREE.Vector3(...v.look).sub(new THREE.Vector3(...v.pos))
-    this.pos.set(v.pos[0], 0, v.pos[2])
-    this.floorY = floorAt(v.pos[0], v.pos[2], v.pos[1] - EYE) ?? 0
+    const [x, z] = exact ? [v.pos[0], v.pos[2]] : stepIn(v)
+    this.pos.set(x, 0, z)
+    this.floorY = floorAt(x, z, v.pos[1] - EYE) ?? 0
     this.eye = v.pos[1] - this.floorY
     this.free = this.eye
     this.yaw = Math.atan2(-d.x, -d.z)

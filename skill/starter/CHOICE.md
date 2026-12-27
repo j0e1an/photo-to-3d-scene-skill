@@ -2,6 +2,7 @@
 
 The user decides which photographs are right. Write here only what the user really answered. Never answer for them.
 
+- Pace (fast; or thorough, when the user wants the best and has many hours): fast
 - Asked for own photographs, a place, or a style. The user's answer, word for word: ___
 - Shown refs/sheet.jpg. The user's answer, word for word: ___
 - Confirmed photographs (numbers): ___

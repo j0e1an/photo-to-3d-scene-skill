@@ -13,6 +13,21 @@ export const lookOf = (name) => {
 export const SIDES = ['front', 'side', 'back', 'top']
 /** The picture of one side: a real photograph of it, else the generated one, else null */
 export const sidePicture = (name, side) => [`refs/items/${slug(name)}/${side}-real.jpg`, `refs/items/${slug(name)}/${side}.jpg`].find(existsSync) ?? null
+/** Fast is the normal pace. "- Pace: thorough" in CHOICE.md: every thing gets sides, a judgement of its own, and the user is asked more often. */
+export const thorough = () => existsSync('CHOICE.md') && /^- Pace[^\n]*: *thorough/im.test(readFileSync('CHOICE.md', 'utf8'))
+const dims = (r) => (r[1].match(/\d+(\.\d+)?/g) ?? []).slice(0, 3).map(Number)
+/** The things that fill the view: the largest third (4 to 8), and those with "key": true in panel.json. They get the care; the rest is built quickly. */
+export const mainThings = (list) => {
+  let key = []
+  try {
+    key = JSON.parse(readFileSync('panel.json', 'utf8')).things.filter((t) => t.key).map((t) => t.name.toLowerCase())
+  } catch {}
+  const face = (r) => dims(r).sort((a, b) => b - a).slice(0, 2).reduce((a, b) => a * b, 1),
+    big = [...list].sort((a, b) => face(b) - face(a)).slice(0, Math.min(8, Math.max(4, Math.ceil(list.length / 3))))
+  return new Set(list.filter((r) => big.includes(r) || key.includes(r[0].toLowerCase())).map((r) => r[0]))
+}
+/** flat things (door, mirror, curtain, sign) have no sides worth a picture */
+export const flat = (r) => dims(r).length === 3 && Math.min(...dims(r)) < 0.15
 export const missingSides = (name) => SIDES.filter((s) => !sidePicture(name, s))
 /** [name, size, stands on, photograph, parts, judgement] of each object in BRIEF.md */
 export const rows = () =>

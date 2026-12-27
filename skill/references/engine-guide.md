@@ -131,7 +131,7 @@ Three lists make the scene. Each is changed on its own.
 ```ts
 // src/objects.ts: what it looks like. At the origin, foot at y = 0, front to +z
 'coat stand': (b) => { b.rod(M.wood, [0, 0, 0], [0, 1.75, 0], 0.02); ... },
-// src/layout.ts: where it stands. ready: false = a grey block of this size stands there
+// src/layout.ts: where it stands. ready: false = the simple model from rough.mjs stands there (or a grey block)
 { name: 'coat stand', x: -1.8, z: 2.1, ry: 0.4, size: [0.5, 1.75, 0.5], ready: false },
 { name: 'wall clock', x: 0, z: -4.96, y: 2.1, size: [0.3, 0.3, 0.06], ready: false },
 ```

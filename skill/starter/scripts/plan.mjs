@@ -90,6 +90,16 @@ const view = Object.values(VIEWS)[0],
   free = new Uint8Array(nx * nz),
   queue = []
 for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) free[j * nx + i] = shut(R.x0 + (i + 0.5) * g, R.z0 + (j + 0.5) * g) ? 0 : 1
+// a camera behind the wall is right for a photograph; visitors start one step inside
+const clampIn = (v, a, b) => Math.min(b - 0.35, Math.max(a + 0.35, v)),
+  out = view.pos[0] < R.x0 || view.pos[0] > R.x1 || view.pos[2] < R.z0 || view.pos[2] > R.z1
+if (out) {
+  view.pos = [clampIn(view.pos[0], R.x0, R.x1), view.pos[1], clampIn(view.pos[2], R.z0, R.z1)]
+  const free1 = []
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) if (free[j * nx + i]) free1.push([R.x0 + (i + 0.5) * g, R.z0 + (j + 0.5) * g])
+  const near = free1.sort((a, b) => Math.hypot(a[0] - view.pos[0], a[1] - view.pos[2]) - Math.hypot(b[0] - view.pos[0], b[1] - view.pos[2]))[0]
+  if (near) view.pos = [near[0], view.pos[1], near[1]]
+}
 let start = [Math.floor((view.pos[0] - R.x0) / g), Math.floor((view.pos[2] - R.z0) / g)]
 const inside = (i, j) => i >= 0 && j >= 0 && i < nx && j < nz
 if (inside(...start) && free[start[1] * nx + start[0]]) {

@@ -5,7 +5,7 @@ description: Build walkable, photorealistic, real-time 3D interiors and architec
 
 # Photorealistic walkable scenes in Three.js
 
-You do not write a renderer; it is in the starter. Your work is to **look at photographs of the real place and rebuild what you see, one small thing at a time**. Nobody gets a whole room right in one go, so you never try: first the plan, then each object alone, then the room out of finished objects. `SKILL` below means the folder this file is in.
+You do not write a renderer; it is in the starter. Your work is to **look at photographs of the real place and rebuild what you see, one small thing at a time**. Nobody gets a whole room right in one go, so you work in passes: first the **whole room with simple things**, walkable and in its real light, then details, the largest things first. `SKILL` below means the folder this file is in.
 
 ## Do exactly this
 
@@ -15,7 +15,7 @@ cd /absolute/path/to/new-project
 npm run next
 ```
 
-`npm run next` prints **one step**. Do that step, then run `npm run next` again. Repeat until it prints `ALL STEPS DONE`. It reads your files and test results, so it cannot be talked round. Do not plan your own order and do not do several steps at once. Steps 2 to 4 are the design phase with the user's approval: no separate design document or plan is needed. If another skill has already written a plan, still start here and follow these steps; that plan does not replace them.
+`npm run next` prints **one step**. Do that step, then run `npm run next` again. Repeat until it prints `ALL STEPS DONE`. It reads your files and test results, so it cannot be talked round. Do not plan your own order and do not do several steps at once. No separate design document is needed; a plan from another skill does not replace these steps.
 
 ## Improving a scene that exists
 
@@ -36,24 +36,22 @@ The nine steps:
 1. The tools work.
 2. Photographs, chosen with the user.
 3. Write down what is in them.
-4. **Scene on paper:** what can be downloaded, camera of the main photograph, *where, when, what, who, how* in words, a **simple 3D model of the whole place, shown from four sides** and compared with the photograph (the user approves it), a **list of every thing** in it, one picture for each thing, and **its other sides** (the user approves them).
-5. **Construction plan:** place, height and size of every thing, drawn from above and checked; how moving things move (way, speed, braking, stops); then the empty building with a grey block at every place (the user approves it).
-6. **Objects:** each one alone in the studio, beside its picture, until it is right. A download, Sculta, code, or a model made from a picture. Then into the room, one by one.
-7. **Textures** on floor, walls, ceiling and large things; then movement.
-8. **Atmosphere:** lamps, brightness, reflections, sound; then rounds of comparing with the photographs, and turning round.
+4. **Plan:** downloads, camera of the main photograph, and a **simple 3D model of the whole place** seen from four sides (the user approves it).
+5. **Version 1:** the whole room with real surfaces, its light, and the simple model of every thing in its place. The user can already walk in it.
+6. **Details, pass 1:** the 4 to 8 things that fill the view, one by one, each alone in the studio beside its picture, then into the room. **Pass 2:** all small things, in groups of up to six.
+7. Movement and tests.
+8. **Atmosphere** and comparing with the photograph, then turning round.
 9. Final test.
+
+After step 5 the scene is complete at any moment and only gets better: if time runs out, stop between two things.
+
+**Pace.** This is the fast way, and the normal one: the user is asked three times (photographs, which one, the plan). Only if they want to check every step and have many hours, write `thorough` behind "Pace" in CHOICE.md: then every thing gets its own pictures, judgement and place, with more questions and three rounds of comparing.
 
 ## From pictures to an object
 
-Never build a side that you have not seen. For each thing:
+For each **large** thing: one clear picture of it (from the photograph, or cut out of the approved panel). Has it depth, and can one walk round it? `npm run views` makes the sides that no photograph shows, marked GENERATED. Flat things (doors, mirrors, curtains, signs) need no sides. Then build and compare in the studio. Small things are built from their simple shape and one look at the photograph.
 
-1. **A picture of it:** from the user, or found and approved by the user.
-2. **Count the sides** you have for real: front, side, back, top. Look through all photographs, the user's first.
-3. **All there, or the others are never seen?** Build. **Some missing?** `npm run views -- "<name>"` makes them from the real picture with an image generator, marked GENERATED.
-4. **The user looks** at all things on one sheet, once, before anything is built.
-5. Build, and compare all four sides in the studio.
-
-A real photograph is always right; a generated side is only the most likely answer. Where the two disagree, follow the photograph.
+A real photograph is always right; a generated side is only the most likely answer.
 
 ## Where each thing comes from
 
@@ -87,7 +85,7 @@ Step 2 has two questions for the user, and they matter more than anything you bu
 1. **Before searching:** do they have photographs, or a real place, brand or style in mind? Their own pictures go into `refs/mine/` and lead over all others.
 2. **After searching:** show them `refs/sheet.jpg`. Which numbers are right, which ONE comes closest, what should be different?
 
-Four more follow while changes are still cheap: the panel of views (step 4; painted views are always called invented), the pictures of the single things with their sides (step 4), the construction plan with grey blocks (step 5) and the first finished object (step 6).
+One more follows while changes are still cheap: the simple 3D model of the whole place (step 4; painted views are always called invented). After that you show progress, but you do not wait.
 
 Each time **stop and wait** for the answer. An error or a notice from the question tool is not an answer from the user: then ask in a normal message and end your turn. Do not guess it, do not write an approval they did not give, and do not build in the meantime. Only when the user has said that they are away, continue with your own choice, and say so at the top of your final message. If searching does not work, asking the user is the way out, not memory.
 
@@ -97,7 +95,7 @@ Each time **stop and wait** for the answer. An error or a notice from the questi
 2. **Never write that you saw something you did not open.** Every "I see" needs the number of the photograph.
 3. **Open every picture you make**, one by one, before you write about it. "PASS" means only that no script found an error. Scripts cannot see ugliness.
    **The main view is not the scene.** A visitor turns round, looks at the floor and steps up to the wall. `npm run around` takes those pictures.
-4. **One object, one picture, one judgement.** While you work on an object, forget the room. `npm run studio` shows it alone in half a minute. Only finished objects go into the room, one at a time.
+4. **Care where one looks.** A large thing gets a picture, the studio and a judgement of its own. A floor drain does not: small things are made together, quickly.
 5. **Never turn a camera away from a weak place, never lower a limit, never edit a test tool.** Improve the scene. What still fails is reported to the user as failed; only they can accept it.
 6. **"Acceptable" and "no change needed" are not results.** Similar measurements do not mean that it looks like the photograph. The same repair written twice counts once. If you notice a defect, repair it now or list it in REVIEW.md and tell the user.
 7. **Units are metres**, y = 0 is the floor, the long axis runs along z.
@@ -111,31 +109,20 @@ Each time **stop and wait** for the answer. An error or a notice from the questi
 
 ## Commands
 
+`npm run next` names the command for each step. These are worth knowing at any time:
+
 | Command | What it does | Time without graphics card |
 | --- | --- | --- |
-| `npm run next` | The next step | 1 s |
-| `npm run refs -- "search" "search"` | Finds real photographs, takes in the user's from `refs/mine/`, makes `refs/sheet.jpg` | 20 s |
-| `npm run find -- model "stool"` | Searches four free collections (Poly Haven, ambientCG, Amazon Berkeley Objects, Google Scanned Objects) for models, textures and skies, makes `downloads/sheet.jpg` | 10 s |
-| `npm run add -- model <id>` | Downloads it, credits it, prints how to place it. Also `texture`, `sky`, and `file` for a `.glb` of the user | 5 to 15 s each |
-| `npm run match` | Finds the camera of the main photograph from points you measured; `-- grid` shows it with a ruler, `-- scene` checks your layout | 5 s |
-| `npm run paint` | Makes pictures for packets, labels, posters, food from `art.json`, with ComfyUI, or prints the prompts for Gemini, ChatGPT or another image tool | 15 s per picture |
-| `npm run sculpt` | Makes 3D models of irregular solid things (food, figures) from lines with `"form": "solid"` in `art.json`; needs a ComfyUI server with Hunyuan3D | 1.5 min per model |
-| `npm run sculta -- name` | Builds `models/name.sculta` into an exact 3D model (round-overs, holes, bent pipes, gears) with four views; `-- --help-language` prints the language | 1 to 3 s |
-| `npm run surface` | Makes floor and wall materials that no collection has, from `surfaces.json` | 30 s each |
-| `npm run panel`, then `npm run panel -- --real` | ONE place from four sides: `panel.json` says what stands where, `rough.mjs` gives each thing a simple, recognizable shape (example: `examples/bathroom`), the red outlines in `check.jpg` compare it with the photograph. The user approves this model. `--real` gives the same views real materials | 3 s; `--real` 4 min |
-| `npm run item -- "name"` | The picture of one thing to build it after: `--crop=07:left,top,right,bottom` out of a photograph, or painted | 5 to 20 s |
-| `npm run views -- "name"` | The missing sides of one thing (front, side, back, top), made from its real picture; `--back=07:left,top,right,bottom` takes a side from a photograph | 2 min, longer when the server is busy |
-| `npm run plan` | Construction plan from `src/layout.ts` and `src/moves.ts`: drawing, order of building; finds what overlaps, floats, or is hit by something that moves | 3 s |
-| `npm run studio -- "name"` | One object alone in even light from four sides, beside its picture, and each side under the picture of that side. No room, no baked light needed | 25 s |
-| `npm run try -- 01 03` | Draft light, build, photographs 01 and 03. Use it after every change | 30 s to 2 min |
-| `npm run walkaround` | Finds holes in the building and empty areas, from everywhere one can walk | 5 s |
-| `npm run objects -- --only="name"` | Photographs single objects where they stand in the room | 10 s per object |
-| `npm run around` | What a visitor sees who turns round, looks down, steps close | 1 to 4 min |
-| `npm run flicker` | Finds surfaces that shimmer while one walks | 1 to 4 min |
+| `npm run try -- 01 03` | Draft light, build, photographs 01 and 03. After every change in the room | 10 s to 2 min |
+| `npm run studio -- "name" "name"` | Things alone in even light from four sides, beside their pictures | 25 s |
+| `npm run panel` | The simple model of the whole place, from `panel.json` and `rough.mjs` (example: `examples/bathroom`); `-- --real` shows it with real materials | 3 s; 2 to 4 min |
+| `npm run plan` | Drawing from above; finds what overlaps, floats or is in the way | 3 s |
+| `npm run find -- model "stool"`, `npm run add -- model <id>` | Free models, textures, skies | 10 s |
+| `npm run item`, `npm run views` | The picture of one thing, and its missing sides | 5 s; 2 min |
+| `npm run paint`, `surface`, `sculpt`, `sculta` | Printed things, materials, irregular solid things, exact made things | 15 s; 30 s; 1.5 min; 3 s |
 | `npm run compare` | Real photograph left, yours right, with measurements | 10 s |
-| `npm run check` | Walking, doors, controls, your own tests | 20 s |
 | `npm run debug -- --view=hero "--pixel=800,400"` | Says which surface is at that point | 20 s |
-| `npm run verify` | Everything in final quality. Short tests first; it stops before the long photographs if one fails, and skips what already passed | 5 to 20 min, use a long timeout |
+| `npm run verify` | Everything in final quality; skips what already passed | 5 to 20 min |
 | `npm run report` | What was tested, and whether it is still valid | 1 s |
 
 ## Read when needed
