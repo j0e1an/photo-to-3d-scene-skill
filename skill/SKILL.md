@@ -36,12 +36,24 @@ The nine steps:
 1. The tools work.
 2. Photographs, chosen with the user.
 3. Write down what is in them.
-4. **Scene on paper:** what can be downloaded, camera of the main photograph, *where, when, what, who, how* in words, a **panel of pictures** of the whole scene made from these words (the user approves it), a **list of every thing** in it, one picture for each thing.
+4. **Scene on paper:** what can be downloaded, camera of the main photograph, *where, when, what, who, how* in words, a **panel of pictures** of the whole scene made from these words (the user approves it), a **list of every thing** in it, one picture for each thing, and **its other sides** (the user approves them).
 5. **Construction plan:** place, height and size of every thing, drawn from above and checked; how moving things move (way, speed, braking, stops); then the empty building with a grey block at every place (the user approves it).
 6. **Objects:** each one alone in the studio, beside its picture, until it is right. A download, Sculta, code, or a model made from a picture. Then into the room, one by one.
 7. **Textures** on floor, walls, ceiling and large things; then movement.
 8. **Atmosphere:** lamps, brightness, reflections, sound; then rounds of comparing with the photographs, and turning round.
 9. Final test.
+
+## From pictures to an object
+
+Never build a side that you have not seen. For each thing:
+
+1. **A picture of it:** from the user, or found and approved by the user.
+2. **Count the sides** you have for real: front, side, back, top. Look through all photographs, the user's first.
+3. **All there, or the others are never seen?** Build. **Some missing?** `npm run views -- "<name>"` makes them from the real picture with an image generator, marked GENERATED.
+4. **The user looks** at all things on one sheet, once, before anything is built.
+5. Build, and compare all four sides in the studio.
+
+A real photograph is always right; a generated side is only the most likely answer. Where the two disagree, follow the photograph.
 
 ## Where each thing comes from
 
@@ -58,7 +70,7 @@ Go down the list and take the first that gives a thing that looks like the photo
 
 **Image generators.** Any of these is right; use the one you have:
 
-1. **ComfyUI** on the user's own computer or network: `paint`, `surface`, `panel`, `item` and `sculpt` use it by themselves (`COMFYUI_URL`). Free and private.
+1. **ComfyUI** on the user's own computer or network: `paint`, `surface`, `panel`, `item`, `views` and `sculpt` use it by themselves (`COMFYUI_URL`). Free and private. `views` needs the MiniMax-H3-Image model there (tested; FLUX Kontext failed); without it, use 2 or 3 for the sides.
 2. **Gemini (Nano Banana)** or **ChatGPT images**, through a tool, MCP server or API that you already have. Run the same command: it prints the finished prompt, the size and the file name. Make the picture, save it there, run the command again.
 3. **No tool?** Give the user the printed prompts to paste into Gemini or ChatGPT, tell them the file names, and wait for the pictures.
 
@@ -75,7 +87,7 @@ Step 2 has two questions for the user, and they matter more than anything you bu
 1. **Before searching:** do they have photographs, or a real place, brand or style in mind? Their own pictures go into `refs/mine/` and lead over all others.
 2. **After searching:** show them `refs/sheet.jpg`. Which numbers are right, which ONE comes closest, what should be different?
 
-Three more follow while changes are still cheap: the panel of views (step 4; painted views are always called invented), the construction plan with grey blocks (step 5) and the first finished object (step 6).
+Four more follow while changes are still cheap: the panel of views (step 4; painted views are always called invented), the pictures of the single things with their sides (step 4), the construction plan with grey blocks (step 5) and the first finished object (step 6).
 
 Each time **stop and wait** for the answer. An error or a notice from the question tool is not an answer from the user: then ask in a normal message and end your turn. Do not guess it, do not write an approval they did not give, and do not build in the meantime. Only when the user has said that they are away, continue with your own choice, and say so at the top of your final message. If searching does not work, asking the user is the way out, not memory.
 
@@ -112,8 +124,9 @@ Each time **stop and wait** for the answer. An error or a notice from the questi
 | `npm run surface` | Makes floor and wall materials that no collection has, from `surfaces.json` | 30 s each |
 | `npm run panel` | Pictures of the whole scene from several places, from `panel.json`; what no photograph shows is painted and marked as invented | 20 s per view |
 | `npm run item -- "name"` | The picture of one thing to build it after: `--crop=07:left,top,right,bottom` out of a photograph, or painted | 5 to 20 s |
+| `npm run views -- "name"` | The missing sides of one thing (front, side, back, top), made from its real picture; `--back=07:left,top,right,bottom` takes a side from a photograph | 2 min, longer when the server is busy |
 | `npm run plan` | Construction plan from `src/layout.ts` and `src/moves.ts`: drawing, order of building; finds what overlaps, floats, or is hit by something that moves | 3 s |
-| `npm run studio -- "name"` | One object alone in even light from four sides, beside its picture. No room, no baked light needed | 25 s |
+| `npm run studio -- "name"` | One object alone in even light from four sides, beside its picture, and each side under the picture of that side. No room, no baked light needed | 25 s |
 | `npm run try -- 01 03` | Draft light, build, photographs 01 and 03. Use it after every change | 30 s to 2 min |
 | `npm run walkaround` | Finds holes in the building and empty areas, from everywhere one can walk | 5 s |
 | `npm run objects -- --only="name"` | Photographs single objects where they stand in the room | 10 s per object |

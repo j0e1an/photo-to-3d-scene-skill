@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process'
 import { launch } from './browser.mjs'
 import { stamp } from './stamp.mjs'
 import { record, result } from './status.mjs'
-import { itemPicture, slug } from './items.mjs'
+import { SIDES, itemPicture, sidePicture, slug } from './items.mjs'
 
 const words = process.argv.slice(2),
   types = spawnSync('npx', ['tsc', '--noEmit'], { encoding: 'utf8' })
@@ -61,8 +61,10 @@ for (const name of names) {
       ['side', from(-1.25, 0.16, fit(round, h + d * 0.15, round * 0.6))],
       ['close', from(0.3, 0.12, Math.max(0.22, fit(w, h, 0) * 0.36), near)],
     ],
+    turned = SIDES.filter((s) => sidePicture(name, s)),
+    same = { front: from(0, 0.02, fit(w, h, d)), side: from(-Math.PI / 2, 0.02, fit(d, h, w)), back: from(Math.PI, 0.02, fit(w, h, d)), top: from(0, 1.56, fit(w, d, h)) },
     pics = []
-  for (const [, v] of views) {
+  for (const v of [...views.map((v) => v[1]), ...turned.map((s) => same[s])]) {
     await page.evaluate((v) => (window.app.look(v), window.app.resume()), v)
     await page.waitForFunction(() => window.app.frames >= 5, null, { timeout: 120000, polling: 100 })
     await page.evaluate(() => window.app.pause())
@@ -73,9 +75,9 @@ for (const name of names) {
     sheet = await browser.newPage(),
     file = `shots/studio/${slug(name)}.jpg`
   const jpg = await sheet.evaluate(
-    async ([pics, like, title]) => {
+    async ([pics, like, title, turned]) => {
       const load = async (s) => createImageBitmap(await (await fetch(s)).blob()),
-        c = Object.assign(document.createElement('canvas'), { width: like ? 2000 : 1400, height: 1086 }),
+        c = Object.assign(document.createElement('canvas'), { width: like ? 2000 : 1400, height: 1086 + (turned.length ? 28 + 2 * 380 : 0) }),
         g = c.getContext('2d'),
         x0 = like ? 600 : 0
       g.fillStyle = '#222'
@@ -85,14 +87,26 @@ for (const name of names) {
           k = Math.min(592 / p.width, 1050 / p.height)
         g.drawImage(p, (592 - p.width * k) / 2, 36 + (1050 - p.height * k) / 2, p.width * k, p.height * k)
       }
-      for (const [i, s] of pics.entries()) g.drawImage(await load('data:image/png;base64,' + s), x0 + (i % 2) * 700, 36 + Math.floor(i / 2) * 525, 696, 522)
+      for (const [i, s] of pics.slice(0, 4).entries()) g.drawImage(await load('data:image/png;base64,' + s), x0 + (i % 2) * 700, 36 + Math.floor(i / 2) * 525, 696, 522)
       g.fillStyle = '#fff'
       g.font = '18px sans-serif'
       if (like) g.fillText('LIKE THIS', 8, 24)
       g.fillText(title, x0 + 8, 24)
+      // the same sides under each other: how it should look, and yours
+      for (const [i, [side, src]] of turned.entries()) {
+        const W = c.width / turned.length,
+          put = async (s, y) => {
+            const p = await load(s),
+              k = Math.min((W - 6) / p.width, 376 / p.height)
+            g.drawImage(p, i * W + (W - p.width * k) / 2, y + (376 - p.height * k) / 2, p.width * k, p.height * k)
+          }
+        g.fillText(`${side}: above LIKE THIS, below YOURS`, i * W + 8, 1106)
+        await put(src, 1114)
+        await put('data:image/png;base64,' + pics[4 + i], 1494)
+      }
       return c.toDataURL('image/jpeg', 0.9)
     },
-    [pics, like && `data:image/jpeg;base64,${readFileSync(like).toString('base64')}`, `YOURS: ${name}   ${o.s.map((v) => v.toFixed(2)).join(' x ')} m   ${o.parts} parts, ${o.prints} prints`],
+    [pics, like && `data:image/jpeg;base64,${readFileSync(like).toString('base64')}`, `YOURS: ${name}   ${o.s.map((v) => v.toFixed(2)).join(' x ')} m   ${o.parts} parts, ${o.prints} prints`, turned.map((s) => [s, `data:image/jpeg;base64,${readFileSync(sidePicture(name, s)).toString('base64')}`])],
   )
   await sheet.close()
   writeFileSync(file, Buffer.from(jpg.split(',')[1], 'base64'))
@@ -106,5 +120,5 @@ for (const name of names) {
 await browser.close()
 await server.close()
 record('studio', !failed, { objects })
-console.log(failed ? `FAILED: ${failed}` : 'NOW OPEN the picture(s). LEFT is how it should look. Name the three clearest differences: outline, how full, surface, print, small parts.')
+console.log(failed ? `FAILED: ${failed}` : 'NOW OPEN the picture(s). LEFT is how it should look. Name the three clearest differences: outline, how full, surface, print, small parts. (A flat metal top seen from above mirrors the studio lamp and looks white: that is no fault.)')
 process.exit(failed ? 1 : 0)

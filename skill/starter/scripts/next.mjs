@@ -2,7 +2,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { record, result } from './status.mjs'
 import { changedTools } from './tools.mjs'
-import { itemPicture } from './items.mjs'
+import { itemPicture, missingSides, slug } from './items.mjs'
 
 const read = f => (existsSync(f) ? readFileSync(f, 'utf8') : ''), blanks = t => (t.match(/___/g) ?? []).length
 const say = (title, text) => { console.log(`\nSTEP ${title}\n\n${text.trim()}\n\nWhen this is done, run "npm run next" again. Do not start with a later step.`); process.exit(0) }
@@ -118,6 +118,21 @@ You build each thing after ONE clear picture of it. Missing: ${faceless.map(r =>
 Best is a piece of a real photograph:   npm run item -- "${faceless[0][0]}" --crop=${main}:left,top,right,bottom     (in %, the ruler is in shots/match/grid.jpg)
 What no photograph shows clearly:       npm run item -- "${faceless[0][0]}"      paints it from its row in BRIEF.md. All that are left:  npm run item -- --all
 OPEN each one: is it the right kind, age and shape?`)
+const sided = result('views')?.names ?? {}, sideless = rows.filter(r => !sided[r[0]]?.startsWith('skip') && missingSides(r[0]).length)
+if (sideless.length) say(`4 of 9, part F: the sides of each thing (${rows.length - sideless.length} of ${rows.length} done)`, `
+One picture shows one side. Whoever builds after it guesses the rest, and guessed things look cheap. So each thing gets four pictures: front, side, back, top. The next one: ${sideless[0][0]}   (missing: ${missingSides(sideless[0][0]).join(', ')})
+1. OPEN ${itemPicture(sideless[0][0])} and count what is real already. Look through ALL photographs in refs/ for its other sides, those of the user first.
+   Another photograph shows a side:   npm run views -- "${sideless[0][0]}" --side=07:left,top,right,bottom     (also --front= --back= --top=)
+   Its picture is exactly the front:  npm run views -- "${sideless[0][0]}" --front=item
+2. The same command makes what is still missing, from its real picture (about 2 minutes each; use a long timeout). Without an image server it prints the prompt for Gemini or ChatGPT.
+3. OPEN refs/items/${slug(sideless[0][0])}/sheet.jpg. The same object in all? If not:  npm run views -- "${sideless[0][0]}" --only=<side>
+Only for things without other sides (signs, posters, lamps in the ceiling), for goods made with K.goods, and for things you download:  npm run views -- "${sideless[0][0]}" --skip="<why>"
+Still to do: ${sideless.map(r => r[0]).join(', ')}`)
+if (open_(8)) say('4 of 9, part F: show the things to the user', `
+Show the user ${process.cwd()}/refs/items/sheet.jpg and say plainly which sides are real and which are generated. Ask in one message:
+  "I will build each thing after these pictures. Which ones are wrong? Do you have a photograph of a side that is only generated here?"
+${ask}
+Write the answer into its line in CHOICE.md (last line; if an older project has none, add:  - Shown the pictures of the single things (refs/items/sheet.jpg). The user's answer, word for word: ___ ). Pictures they reject are made again; their photographs go into refs/mine/, then  npm run refs  and  npm run views -- "<name>" --back=<number>`)
 // pictures for everything printed
 let art = []
 try { art = JSON.parse(read('art.json') || '[]') } catch { say('4 of 9, part G: pictures for everything that is printed', 'art.json is not valid JSON. Repair it, then run  npm run paint') }
@@ -229,7 +244,7 @@ if (index >= 0) {
    - shelves, frames, boxes, signs -> built from parts in code; read "How to build an object" in ${guide}realism.md the first time`
   if (!done) say(`6 of 9: ${better && inScene(name) ? 'improve' : 'make'} ONE object (${index + 1} of ${rows.length}): ${name}`, `
 Forget the room. Only this thing counts now.
-1. OPEN ${itemPicture(name)}. Size ${r[1]} m. Parts: ${r[4]}
+1. OPEN ${missingSides(name).length < 4 ? `refs/items/${slug(name)}/sheet.jpg (all its sides)` : itemPicture(name)}. Size ${r[1]} m. Parts: ${r[4]}
 2. Choose how to make it:
 ${how}
 3. ${better && inScene(name) ? `It exists: grep -rn "b.object('${name}'" src . Improve its function there, or make it new in src/objects.ts under the same name; then take the old call out of the scene and give it a line in src/layout.ts. Keep what is right.` : `Write it in src/objects.ts (large ones in a file of their own, src/<name>.ts):  '${name}': (b) => { ... }   at the origin, foot at y = 0, front to +z.`}

@@ -13,6 +13,7 @@ Edit `src/config.ts`, `src/scene.ts` and `src/prints.ts`; construction helpers a
 | `npm run try -- 01` | Draft light, build, one photograph |
 | `npm run refs`, `compare` | Real photographs, and yours next to them |
 | `npm run find`, `add` | Search and download free models, textures and skies |
+| `npm run views -- "name"` | The missing sides of one thing, made from its real picture |
 | `npm run sculta -- name` | An exact 3D model from `models/name.sculta` |
 | `npm run paint`, `sculpt` | Pictures for packets and posters, 3D models of food and figures, from `art.json` with a ComfyUI server |
 | `npm run match` | Finds the camera of the main photograph and checks the layout |

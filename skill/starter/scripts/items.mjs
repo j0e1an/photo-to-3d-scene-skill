@@ -2,6 +2,10 @@
 import { existsSync, readFileSync } from 'node:fs'
 export const slug = (name) => name.toLowerCase().normalize('NFKD').replace(/[^\p{L}\d]+/gu, '-').replace(/^-|-$/g, '')
 export const itemPicture = (name) => [`refs/items/${slug(name)}.jpg`].find(existsSync) ?? null
+export const SIDES = ['front', 'side', 'back', 'top']
+/** The picture of one side: a real photograph of it, else the generated one, else null */
+export const sidePicture = (name, side) => [`refs/items/${slug(name)}/${side}-real.jpg`, `refs/items/${slug(name)}/${side}.jpg`].find(existsSync) ?? null
+export const missingSides = (name) => SIDES.filter((s) => !sidePicture(name, s))
 /** [name, size, stands on, photograph, parts, judgement] of each object in BRIEF.md */
 export const rows = () =>
   (existsSync('BRIEF.md') ? readFileSync('BRIEF.md', 'utf8') : '')

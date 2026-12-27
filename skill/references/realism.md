@@ -38,7 +38,9 @@ Fewer finished objects are better than many bare ones. If time is short, build t
 
 ## From a picture to three.js code
 
-For one object with its picture open. Write three things down first: which edge or foot everything is measured from, the real height, and what the picture does **not** show (the back, the inside). What you cannot see is a guess: keep it plain and say so.
+For one object with its picture open. Write three things down first: which edge or foot everything is measured from, the real height, and what no picture shows (the inside). That is a guess: keep it plain and say so.
+
+Its other sides are in `refs/items/<name>/sheet.jpg` (`npm run views`): real ones are facts, generated ones a likely answer.
 
 Then go through the object part by part. For each part choose the method by what you see:
 

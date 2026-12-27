@@ -10,3 +10,4 @@ The user decides which photographs are right. Write here only what the user real
 - Shown the grey layout beside the photograph (shots/plan.jpg, shots/compare/). The user's answer, word for word: ___
 - Shown the first finished object. The user's answer, word for word: ___
 - Shown what I would put where no photograph looks, as a panel of views (refs/invented/sheet.jpg). The user's answer, word for word: ___
+- Shown the pictures of the single things with all their sides (refs/items/sheet.jpg). The user's answer, word for word: ___

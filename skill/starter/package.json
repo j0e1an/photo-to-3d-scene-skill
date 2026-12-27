@@ -35,6 +35,7 @@
     "try": "node scripts/try.mjs",
     "panel": "node scripts/panel.mjs",
     "item": "node scripts/item.mjs",
+    "views": "node scripts/views.mjs",
     "plan": "node scripts/plan.mjs",
     "studio": "node scripts/studio.mjs"
   },

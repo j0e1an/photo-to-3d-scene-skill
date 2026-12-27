@@ -43,18 +43,49 @@ async function painter(url) {
       }
   return null
 }
-/** { url, painter } of the first server that answers. painter is null when it has no picture model that is known here. */
+/** Finds a model that shows the thing in a picture from another side. FLUX Kontext is left out on purpose: tested, it does not turn things or invents others. */
+async function turner(url) {
+  const [unets, clips, vaes] = await Promise.all([files(url, 'UNETLoader', 'unet_name'), files(url, 'CLIPLoader', 'clip_name'), files(url, 'VAELoader', 'vae_name')]),
+    unet = unets.find((f) => /minimax_h3_image/i.test(f)),
+    clip = clips.find((f) => /minimax_h3/i.test(f)),
+    vae = vaes.find((f) => /minimax_h3_image/i.test(f))
+  if (!unet || !clip || !vae) return null
+  return {
+    name: unet,
+    graph: (image, prompt, seed) => ({
+      1: { class_type: 'UNETLoader', inputs: { unet_name: unet, weight_dtype: 'default' } },
+      2: { class_type: 'CLIPLoader', inputs: { clip_name: clip, type: 'minimax', device: 'default' } },
+      3: { class_type: 'VAELoader', inputs: { vae_name: vae } },
+      4: { class_type: 'LoadImage', inputs: { image } },
+      // 4 megapixels is the smallest size that this model does well
+      5: { class_type: 'MiniMaxH3ImageConditioning', inputs: { clip: ['2', 0], vae: ['3', 0], prompt, width: 2048, height: 2048, 'images.image_0': ['4', 0] } },
+      6: { class_type: 'ConditioningZeroOut', inputs: { conditioning: ['5', 0] } },
+      7: { class_type: 'KSampler', inputs: { seed, steps: 6, cfg: 1, sampler_name: 'euler', scheduler: 'simple', denoise: 1, model: ['1', 0], positive: ['5', 0], negative: ['6', 0], latent_image: ['5', 1] } },
+      8: { class_type: 'VAEDecode', inputs: { samples: ['7', 0], vae: ['3', 0] } },
+      9: { class_type: 'PreviewImage', inputs: { images: ['8', 0] } },
+    }),
+  }
+}
+/** { url, painter, turner } of the first server that answers. painter (words to picture) and turner (picture to picture) are null when it has no such model that is known here. */
 export async function findServer() {
   for (const url of servers()) {
     const how = await json(url + '/system_stats').then(() => painter(url), () => undefined)
-    if (how !== undefined) return { url, painter: how }
+    if (how !== undefined) return { url, painter: how, turner: await turner(url).catch(() => null) }
   }
   return null
 }
 /** Runs a workflow and returns the first file it makes. */
 export async function run(url, graph) {
   const { prompt_id: id } = await json(url + '/prompt', { prompt: graph })
-  for (const end = Date.now() + 900000; Date.now() < end; await new Promise((r) => setTimeout(r, 1000))) {
+  let told = false
+  for (let end = Date.now() + 900000, round = 0; Date.now() < end; await new Promise((r) => setTimeout(r, 1000)), round++) {
+    // waiting behind the work of others is not a failure: the time counts only from its own turn
+    if (round % 10 === 5) {
+      const q = await json(url + '/queue').catch(() => null),
+        waits = q?.queue_pending?.some((x) => x[1] === id)
+      if (waits) end = Date.now() + 900000
+      if (waits && !told) (told = true), console.log(`The image server is busy with other work (${q.queue_running.length + q.queue_pending.length} jobs). Waiting for its turn; do not start it twice.`)
+    }
     const h = (await json(`${url}/history/${id}`))[id]
     if (!h) continue
     const f = Object.values(h.outputs ?? {}).flatMap((o) => Object.values(o)).flat().find((x) => x?.filename)
