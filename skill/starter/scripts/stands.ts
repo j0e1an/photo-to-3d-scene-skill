@@ -40,8 +40,8 @@ export async function stands() {
   }
   const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3()
   /** points on a triangle, closer together than the cells */
-  const fill = (use: (x: number, y: number, z: number) => void) => {
-    const n = Math.max(1, Math.ceil(Math.max(A.distanceTo(B), B.distanceTo(C), C.distanceTo(A)) / (cell * 0.9)))
+  const fill = (use: (x: number, y: number, z: number) => void, step = cell) => {
+    const n = Math.max(1, Math.ceil(Math.max(A.distanceTo(B), B.distanceTo(C), C.distanceTo(A)) / (step * 0.9)))
     for (let i = 0; i <= n; i++) for (let j = 0; j <= n - i; j++) {
       const p = i / n, q = j / n, r = 1 - p - q
       use(A.x * p + B.x * q + C.x * r, A.y * p + B.y * q + C.y * r, A.z * p + B.z * q + C.z * r)
@@ -62,12 +62,14 @@ export async function stands() {
     }
     // the same thing at many places: its points once, then at every place
     for (const s of q.swarms) {
-      const pts = new Map<string, number[]>()
+      // a place may enlarge the thing: its points must be as close there as everywhere
+      const pts = new Map<string, number[]>(),
+        step = cell / Math.max(1, ...s.at.map((m) => m.getMaxScaleOnAxis()))
       for (const k of s.b.buckets.values()) {
         if (!real(k)) continue
         for (let i = 0; i < k.idx.length; i += 3) {
           A.fromArray(k.pos, k.idx[i] * 3); B.fromArray(k.pos, k.idx[i + 1] * 3); C.fromArray(k.pos, k.idx[i + 2] * 3)
-          fill((x, y, z) => pts.set([x, y, z].map((c) => Math.round((c / cell) * 1.5)).join(), [x, y, z]))
+          fill((x, y, z) => pts.set([x, y, z].map((c) => Math.round((c / step) * 1.5)).join(), [x, y, z]), step)
         }
       }
       const n = id(name ?? (s.own || s.name)),

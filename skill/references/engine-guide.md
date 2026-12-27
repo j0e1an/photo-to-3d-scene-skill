@@ -394,7 +394,7 @@ When shapes and places are right, `npm run materials` turns plain colours into s
 3. Run again: the best scan is downloaded, coloured like the approved surface, credited, and put on through `src/skins.json`. Damaged, mossy or cracked scans are avoided unless you ask for them.
 4. `downloads/materials.jpg` shows six candidates for each surface. `-- --pick 3=C`, `-- --scale 3=0.5`, `-- --off 3`.
 
-It works on everything painted with `K.S(...)` or `K.C`, on simple models, and on models of Sculta or CAD; a surface that uses `K.scan` in the code is left alone. If you change the colour in the code, run it again. Joints between tiles still need `K.scan(id, { joint })`.
+It works on everything painted with `S(...)` or `K.C`, on simple models, and on models of Sculta or CAD; a surface that uses `K.scan` in the code is left alone. If you change the colour in the code, run it again. Joints between tiles still need `K.scan(id, { joint })`.
 
 ## Streets, views and distance
 
