@@ -485,7 +485,7 @@ OPEN shots/finish/sheet.jpg. Each row is one surface: LEFT in the photograph, RI
 - Say for each row what it IS on the left (brushed clay, oiled oak, painted steel), then whether the right one is the same material. A pattern that looks alive but is another material is wrong: cracked mud is not a clay court.
 - Light first (BURNT OUT, FLAT, HARD), because it changes all colours. Then the largest surface.
 - DETAIL: OPEN shots/finish/detail.jpg, the emptiest places beside the photograph. Name what is missing there and build it.
-Repair ONE thing, then the two commands again. Fewer points?  npm run finish -- --back  puts the best looking state back. This step ends when all marks reach 85, or when three repairs in a row bring nothing. ${polish?.faults?.length ? 'Open: ' + polish.faults.slice(0, 5).join('; ') : ''}`)
+Repair ONE thing, then the two commands again. Fewer points?  npm run finish -- --back  puts the best looking state back. Never add coloured blocks, lines or clutter to raise a number: only what has the colour and the place of something in the photograph counts. This step ends when all marks reach 85, or when three repairs in a row bring nothing: then do not go on by yourself, run npm run next. ${polish?.faults?.length ? 'Open: ' + polish.faults.slice(0, 5).join('; ') : ''}`)
 const lazy = /no change|no geometry change|left for|check (it )?later|intended|acceptable|good enough|none needed|already (added|fixed|done|repaired)|fixed: *(-|n\/a)?\s*$/i
 const repairs = t => t.split('\n').filter(l => /^\s*[-*\d]/.test(l) && /(fixed|repaired):/i.test(l) && !lazy.test(l) && !l.includes('___') && l.length > 70)
 // the same repair told twice counts once: compare the words after "fixed:" of each line with those of all earlier rounds

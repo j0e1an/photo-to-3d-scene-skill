@@ -158,21 +158,25 @@ const out = await page.evaluate(
       q.imageSmoothingQuality = 'high'; q.drawImage(p.c, 0, 0, kw, 540)
       const d = q.getImageData(0, 0, kw, 540).data, L = new Float32Array(kw * 540)
       for (let i = 0; i < L.length; i++) L[i] = lab(d[i * 4], d[i * 4 + 1], d[i * 4 + 2])[0]
-      const n = new Float32Array(144), hit = new Float32Array(144), grain = new Float32Array(w * h), many = new Float32Array(w * h)
+      const flat = new Float32Array(144), tone = Array.from({ length: 144 }, () => [0, 0, 0]), n = new Float32Array(144), hit = new Float32Array(144), grain = new Float32Array(w * h), many = new Float32Array(w * h)
       for (let y = 1; y < 539; y++) for (let x = 1; x < kw - 1; x++) {
         const X = (x * W) / kw
         if (X < P.x0 + 3 || X > P.x1 - 3 || X < Q.x0 + 3 || X > Q.x1 - 3) continue
         const i = y * kw + x, g = Math.hypot(L[i + 1] - L[i - 1], L[i + kw] - L[i - kw]), t = Math.floor((y * 9) / 540) * 16 + Math.floor((x * 16) / kw), k = Math.floor((y * h) / 540) * w + Math.floor((x * w) / kw)
-        n[t]++; if (g > 9) hit[t]++
+        n[t]++; if (g > 9) (hit[t]++, (flat[t] += Math.abs(L[i + 1] - L[i - 1]) / (Math.abs(L[i + 1] - L[i - 1]) + Math.abs(L[i + kw] - L[i - kw]))))
+        if (!(x & 3) && !(y & 3)) { const q = lab(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]); for (let k = 0; k < 3; k++) tone[t][k] += q[k] * 16 }
         many[k]++; grain[k] += Math.min(g, 9)
       }
-      return { n, hit, grain: grain.map((v, k) => (many[k] ? v / many[k] : 0)) }
+      return { n, hit, flat, tone, grain: grain.map((v, k) => (many[k] ? v / many[k] : 0)) }
     }
     const ea = edges(P), eb = edges(Q), tiles = [], thingAt = (t) => { const c = {}, tx = t % 16, ty = Math.floor(t / 16); for (let y = Math.floor((ty * h) / 9); y < Math.floor(((ty + 1) * h) / 9); y++) for (let x = Math.floor((tx * w) / 16); x < Math.floor(((tx + 1) * w) / 16); x++) { const v = who[y * w + x] || 'nothing (sky or a gap)'; if (v !== 'cut') c[v] = (c[v] ?? 0) + 1 } return Object.entries(c).sort((a, b) => b[1] - a[1]).slice(0, 2).map((v) => v[0]) }
     // cameras never agree to the pixel: a tile is compared together with its neighbours, the middle counts most
     const soft = (e, t) => { let s = 0, m = 0; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const x = (t % 16) + u, y = Math.floor(t / 16) + v; if (x < 0 || y < 0 || x > 15 || y > 8) continue; const g = u || v ? 0.35 : 1, k = y * 16 + x; if (e.n[k] > 100) (s += (g * e.hit[k]) / e.n[k]), (m += g) } return m ? s / m : 0 }
     let need = 0, got = 0
-    for (let t = 0; t < 144; t++) if (ea.n[t] > 400) { const a = soft(ea, t), b = soft(eb, t); need += a; got += Math.min(a, b); tiles.push({ t, a, b, miss: a - Math.min(a, b), who: thingAt(t) }) }
+    for (let t = 0; t < 144; t++) if (ea.n[t] > 400) { const a = soft(ea, t), c = Math.hypot(...[1, 2].map((k) => ea.tone[t][k] / ea.n[t] - eb.tone[t][k] / eb.n[t])), turn = Math.abs(ea.flat[t] / Math.max(1, ea.hit[t]) - eb.flat[t] / Math.max(1, eb.hit[t])),
+        // coloured blocks strewn over a wall are edges too: only what has the colours and the directions of the photograph counts in full
+        like = Math.max(0.25, 1 - Math.max(0, c - 14) / 45 - Math.max(0, turn - 0.12) * 1.5), b = soft(eb, t) * like
+      need += a; got += Math.min(a, b); tiles.push({ t, a, b, miss: a - Math.min(a, b), who: thingAt(t) }) }
     tiles.sort((x, y) => y.miss - x.miss)
     const bare = {}
     let grainy = 0, plain = 0
@@ -263,7 +267,12 @@ const was = (k) => (old?.[k] !== undefined ? ` (last ${old[k]})` : '')
 console.log(`\nTEXTURE ${texture}${was('texture')}     DETAIL ${detail}${was('detail')}     LIGHT ${light}${was('light')}     together ${points} of 100${old ? `, best ${Math.max(points, old.best ?? 0)}` : ''}`)
 const low = [['TEXTURE', texture], ['DETAIL', detail], ['LIGHT', light], ['SHAPE', result('judge')?.points ?? 100]].sort((a, b) => a[1] - b[1])[0]
 console.log(`THE SCENE IS ONLY AS GOOD AS ITS LOWEST MARK: ${low[0]} ${low[1]} of 100. Say this one to the user, not the best one.`)
-console.log(faults.length ? `Repair the first one, npm run try -- 01, npm run judge. ${old && points < (old.best ?? 0) - 3 ? 'WORSE THAN YOUR BEST:  npm run finish -- --back   puts the best looking state back.' : ''}` : 'PASS: the measurements agree; that does not mean it looks real: OPEN the pictures.')
+const still = better || !old ? 0 : (old.stuck ?? 0) + (src === old.src ? 0 : 1), round = (old?.rounds ?? 0) + (src === old?.src ? 0 : 1)
+if (faults.length && still >= 3) console.log(`
+STOP HERE: ${still} repairs in a row brought nothing (best was ${old.best}). More of the same will not help either.
+1. npm run finish -- --back     the best looking state again
+2. ${round >= 5 ? 'npm run next     it leads on; what is left goes into the report. Do not go on repairing by yourself.' : `Another WAY for "${faults[0].thing}", not another number: a picture instead of coloured boards (materials.json, "screen: ..."), an exact shape (npm run cad), a model (npm run find -- model), or the camera (npm run match).`}`)
+else console.log(faults.length ? `Repair the first one, npm run try -- 01, npm run judge. ${old && points < (old.best ?? 0) - 3 ? 'WORSE THAN YOUR BEST:  npm run finish -- --back   puts the best looking state back.' : ''}` : 'PASS: the measurements agree; that does not mean it looks real: OPEN the pictures.')
 if (!out.rows.length) console.log('No surface is large enough in the main view to compare.')
 record('finish', !faults.length, { points, best: Math.max(points, old?.best ?? 0), texture, detail, light, src, stuck: better || !old ? 0 : (old.stuck ?? 0) + (src === old.src ? 0 : 1), rounds: (old?.rounds ?? 0) + (src === old?.src ? 0 : 1), faults: faults.slice(0, 8).map((f) => f.kind + ' ' + f.thing) })
 process.exit(faults.length ? 1 : 0)
