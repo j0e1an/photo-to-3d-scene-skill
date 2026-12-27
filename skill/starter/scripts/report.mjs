@@ -30,6 +30,10 @@ if (changed?.length) {
   console.log(`TEST TOOLS WERE CHANGED: ${changed.join(', ')}. Tell the user: their results above count only as far as this change is right.`)
   if (existsSync('REVIEW.md')) console.log(readFileSync('REVIEW.md', 'utf8').split('\n').filter((l) => l.startsWith('TOOL CHANGED:')).join('\n'))
 }
-if (existsSync('panel.json') && JSON.parse(readFileSync('panel.json', 'utf8')).views.some((v) => !v.photo)) console.log('Some sides are INVENTED, because no photograph shows them. Name them in the message.')
+if (existsSync('panel.json')) {
+  const p = JSON.parse(readFileSync('panel.json', 'utf8')),
+    guess = (p.things ?? []).filter((t) => t.guess).map((t) => t.name)
+  if (guess.length || p.views?.some((v) => !v.photo)) console.log(`Some sides are INVENTED, because no photograph shows them. Name them in the message.${guess.length ? ' Places that were only guessed: ' + guess.join(', ') : ''}`)
+}
 if (/^export const LIGHT\b.*hdr: true/m.test(readFileSync('src/config.ts', 'utf8'))) console.log('Extended brightness (HDR) is on; it was not looked at on such a display.')
 console.log('Not tested by these scripts: speed on a real graphics card, touch control, how the sound is heard.')

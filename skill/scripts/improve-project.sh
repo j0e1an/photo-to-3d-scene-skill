@@ -4,6 +4,7 @@
 set -eu
 here=$(cd "$(dirname "$0")/.." && pwd); to=$(cd "${1:?give the folder of the project}" && pwd)
 for f in src/engine src/scene.ts src/config.ts scripts/next.mjs package.json; do [ -e "$to/$f" ] || { echo "STOP: $to has no $f. This command is only for projects made with this skill." >&2; exit 1; }; done
+# A project that is still being planned (nothing built) just gets newer tools and goes on where it was.
 # Run a second time it only brings newer tools: answers, judgements and results stay.
 before="$to-before"; n=2; while [ -e "$before" ]; do before="$to-before-$n"; n=$((n+1)); done
 mkdir "$before"; (cd "$to" && tar cf - --exclude=./node_modules --exclude=./.git .) | (cd "$before" && tar xf -)

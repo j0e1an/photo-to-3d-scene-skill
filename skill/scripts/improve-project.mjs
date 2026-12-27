@@ -1,6 +1,7 @@
 // Called by improve-project.sh: node improve-project.mjs <starter> <project> <copy of the project before>
 import { cpSync, existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
-const [S, P, B] = process.argv.slice(2), again = existsSync(`${process.argv[3]}/IMPROVE.md`), read = f => readFileSync(f, 'utf8'), put = (f, t) => writeFileSync(`${P}/${f}`, t)
+// planning = still on paper, nothing built: it simply goes on with newer tools
+const [S, P, B] = process.argv.slice(2), read = f => readFileSync(f, 'utf8'), planning = /SAMPLE START/.test(read(`${process.argv[3]}/src/scene.ts`)), again = planning || existsSync(`${process.argv[3]}/IMPROVE.md`), put = (f, t) => writeFileSync(`${P}/${f}`, t)
 
 // 1. tools, engine, helpers: new. The scene and its own tests: untouched
 for (const f of readdirSync(`${S}/scripts`)) if (f !== 'check.mjs' && f !== 'original.json') cpSync(`${S}/scripts/${f}`, `${P}/scripts/${f}`)
@@ -52,9 +53,11 @@ for (const [f, end] of [['CHOICE.md'], ['REFERENCE.md'], ['BRIEF.md', '## Object
   put(f, top.trimEnd() + '\n' + more.join('\n') + '\n' + rest)
 }
 // the panel of views is new: an earlier answer about single pictures does not count for it
-if (!existsSync(`${P}/panel.json`)) {
+const oldPanel = existsSync(`${P}/panel.json`) && !JSON.parse(read(`${P}/panel.json`)).room
+if (oldPanel && again) rmSync(`${P}/status/panel.json`, { force: true }) // its views were painted one by one and show different places
+if (!existsSync(`${P}/panel.json`) || (oldPanel && planning)) {
   const fresh = read(`${S}/CHOICE.md`).split('\n').find(l => l.startsWith('- Shown what I would put'))
-  put('CHOICE.md', read(`${P}/CHOICE.md`).split('\n').map(l => (l.startsWith('- Shown what I would put') ? fresh + (l.includes('___') ? '' : `\n  (earlier, about single pictures: ${l.replace(/^.*?: /, '')})`) : l)).join('\n'))
+  put('CHOICE.md', read(`${P}/CHOICE.md`).split('\n').map(l => (l.startsWith('- Shown what I would put') ? fresh + (l.includes('___') ? '' : `\n  (earlier, about other pictures: ${l.replace(/^.*?: /, '')})`) : l)).join('\n'))
 }
 // every object is looked at again: the judgement goes back to ___ (the old one is in the copy)
 const [plan, table] = read(`${P}/BRIEF.md`).split('## Objects')

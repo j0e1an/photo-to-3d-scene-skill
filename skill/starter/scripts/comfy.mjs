@@ -52,13 +52,14 @@ async function turner(url) {
   if (!unet || !clip || !vae) return null
   return {
     name: unet,
+    /** image: one uploaded name, or several; the prompt calls them <Picture 1>, <Picture 2> */
     graph: (image, prompt, seed) => ({
       1: { class_type: 'UNETLoader', inputs: { unet_name: unet, weight_dtype: 'default' } },
       2: { class_type: 'CLIPLoader', inputs: { clip_name: clip, type: 'minimax', device: 'default' } },
       3: { class_type: 'VAELoader', inputs: { vae_name: vae } },
-      4: { class_type: 'LoadImage', inputs: { image } },
+      ...Object.fromEntries([image].flat().map((name, i) => [20 + i, { class_type: 'LoadImage', inputs: { image: name } }])),
       // 4 megapixels is the smallest size that this model does well
-      5: { class_type: 'MiniMaxH3ImageConditioning', inputs: { clip: ['2', 0], vae: ['3', 0], prompt, width: 2048, height: 2048, 'images.image_0': ['4', 0] } },
+      5: { class_type: 'MiniMaxH3ImageConditioning', inputs: { clip: ['2', 0], vae: ['3', 0], prompt, width: 2048, height: 2048, ...Object.fromEntries([image].flat().map((_, i) => ['images.image_' + i, [String(20 + i), 0]])) } },
       6: { class_type: 'ConditioningZeroOut', inputs: { conditioning: ['5', 0] } },
       7: { class_type: 'KSampler', inputs: { seed, steps: 6, cfg: 1, sampler_name: 'euler', scheduler: 'simple', denoise: 1, model: ['1', 0], positive: ['5', 0], negative: ['6', 0], latent_image: ['5', 1] } },
       8: { class_type: 'VAEDecode', inputs: { samples: ['7', 0], vae: ['3', 0] } },

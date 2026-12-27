@@ -86,7 +86,7 @@ Run `npm run build` before `check` or `capture`, and `npm run bake` after moving
 
 [`skill/`](skill/) teaches an AI coding agent to build scenes like this one, for any kind of place. It is written for weaker models too: nobody gets a whole room right in one go, so the work is cut into small steps, and `npm run next` always says what to do now and checks the result.
 
-1. **On paper.** Real photographs, chosen with you. Where, when, what, who and how, in words. From that a panel of pictures of the whole scene, a list of every thing in it, and one picture for each thing. Sides that no photograph shows (front, side, back, top) are generated from the real picture and marked, so that nothing is built by guessing.
+1. **On paper.** Real photographs, chosen with you. Where, when, what, who and how, in words. From that a panel that shows the place from four sides, all from one list of positions, a list of every thing in it, and one picture for each thing. Sides that no photograph shows (front, side, back, top) are generated from the real picture and marked, so that nothing is built by guessing.
 2. **Construction plan.** Place, height and size of everything, drawn to scale and checked: what overlaps, floats, or is hit by something that moves. Doors, trains and lifts get a way, a speed and real braking.
 3. **One object at a time.** Each stands alone in a small studio beside its picture until it is right: downloaded from free collections, modelled with [Sculta](https://github.com/wrong-nebula/sculta), written in three.js, or made from a picture. Then into the room, one by one.
 4. **Textures, then atmosphere:** lamps, reflections, sound, and rounds of comparing with the photographs.

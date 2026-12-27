@@ -18,7 +18,7 @@ Edit `src/config.ts`, `src/scene.ts` and `src/prints.ts`; construction helpers a
 | `npm run paint`, `sculpt` | Pictures for packets and posters, 3D models of food and figures, from `art.json` with a ComfyUI server |
 | `npm run match` | Finds the camera of the main photograph and checks the layout |
 | `npm run surface` | Own floor and wall materials |
-| `npm run panel`, `item`, `plan`, `studio` | The scene in pictures, one picture per thing, the construction plan, one object alone |
+| `npm run panel -- --blocks`, `panel`, `item`, `plan`, `studio` | The scene in pictures, one picture per thing, the construction plan, one object alone |
 | `npm run around`, `flicker` | What one sees when turning round; surfaces that shimmer |
 | `npm run walkaround`, `objects`, `check` | Holes and emptiness, single objects, movement |
 | `npm run verify`, `report` | Everything at full quality, and what is still valid |

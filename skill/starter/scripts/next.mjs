@@ -99,11 +99,14 @@ if (blanks(plan)) say('4 of 9, part C: where, when, what, who, how', `
 Fill in the upper part of BRIEF.md (${blanks(plan)} blanks left). Write whole sentences: they become pictures in the next part, and every later decision is taken from them.`)
 const panel = result('panel')
 if (!panel?.ok) say('4 of 9, part D: see the whole scene before building it', `
-Turn your words into a panel of pictures. Write panel.json (npm run panel without the file shows its form): "style" = what is true everywhere, from BRIEF.md and the photographs; "views" = main (the photograph refs/${main}.jpg), left, back, right, and one close detail or the outside. Wherever a real photograph shows a side, use its number; only the rest is painted.
-Run:  npm run panel     OPEN refs/invented/sheet.jpg. All must look like one place. The real photographs stay the measure; an invented picture is never shown as the real place.`)
+Make a panel that shows the place from four sides. All sides come from ONE list of positions, so they are one room. Never paint views one by one from words: each becomes a different room.
+1. Write panel.json (npm run panel without the file shows its form): the room, and the 6 to 25 largest things with size and place in metres. Use the same metres as match.json. Each thing exists once. Every position that refs/${main}.jpg shows is taken from it; the rest gets "guess": true.
+2. npm run panel -- --blocks     (2 seconds) OPEN refs/invented/check.jpg: each red outline must lie on its thing in the photograph. OPEN refs/invented/blocks.png: is each thing on the right wall? Correct and repeat.
+3. npm run panel     (2 to 5 minutes, long timeout) turns the blocks into a realistic picture. OPEN refs/invented/sheet.jpg: same things on the same walls as the blocks, nothing doubled, no plain block left?
+The real photographs stay the measure; an invented picture is never shown as the real place.`)
 if (open_(7)) say('4 of 9, part D: show the panel to the user', `
 Show the user ${process.cwd()}/refs/invented/sheet.jpg and say plainly which views are invented. Ask in one message:
-  "This is how I imagine the whole scene, seen from several places. What is right, what is wrong or missing? What moves in it?"
+  "This is how I imagine the whole place, seen from four sides. Is everything on the right wall? What is wrong or missing? What moves in it?" Name the things whose place you only guessed.
 ${ask}
 Write the answer into its line in CHOICE.md. What they do not like is changed in panel.json and made again.`)
 const thin = rows.filter(r => r.slice(0, 5).some(c => !c || c.includes('___')) || r[4].split(/[,;]/).length < 8)
@@ -156,7 +159,7 @@ const inScene = n => new RegExp(`b\\.object\\((['"\`])${n.replace(/[.*+?^${}()|[
 if (homeless.length) say('5 of 9, part A: the construction plan', `
 Decide where every thing stands BEFORE building any of it. Write one line for each in src/layout.ts: place (x, z), height of its foot (y), turn (ry), size, ready: false.
 Missing: ${homeless.map(r => r[0]).join(', ')}
-The measured points in match.json say where the large things are. A thing that repeats gets one line for each place, all with the same name.
+Start with refs/invented/layout.txt if it exists: the approved places of the panel, ready to copy (use the names of the table in BRIEF.md). The measured points in match.json say where the large things are. A thing that repeats gets one line for each place, all with the same name.
 First correct ROOM, GRID and ENV in src/config.ts, because the plan uses them. Then run  npm run plan  and OPEN shots/plan.jpg.`)
 if (!result('plan')?.ok) say('5 of 9, part A: the construction plan', `
 Run:  npm run plan     ${result('plan') ? 'The last run found: ' + result('plan').bad.slice(0, 6).join('; ') : ''}

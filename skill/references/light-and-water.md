@@ -118,7 +118,7 @@ Build each room inside `b.room('kitchen', () => { ... })` and list it in `ROOMS`
 
 ## Sides that no photograph shows
 
-`npm run panel` paints them from `panel.json`, in the style you describe there, marked INVENTED (`-- --only=back` makes one again). Show the panel to the user before you build it. It is a guide for the arrangement only: colours, light and quality come from the real photographs.
+`npm run panel` shows them, marked INVENTED. Views painted one by one from words never match: each is another room with similar things. So `panel.json` holds one list of things with their places in metres. `npm run panel -- --blocks` draws it as blocks from four cameras and lays the outlines over the main photograph; when both are right, `npm run panel` lets the image model dress all four sides in one picture. If an image contradicts the blocks, the blocks are right. Show the panel to the user before you build it. Colours, light and quality come from the real photographs.
 
 ## When the user reports a spot
 
