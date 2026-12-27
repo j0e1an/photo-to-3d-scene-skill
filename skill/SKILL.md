@@ -124,6 +124,7 @@ Each time **stop and wait** for the answer. An error or a notice from the questi
 | `npm run try -- 01 03` | Draft light, build, photographs 01 and 03. After every change in the room | 10 s to 2 min |
 | `npm run studio -- "name" "name"` | Things alone in even light from four sides, beside their pictures | 25 s |
 | `npm run refs -- "gymnasium bleachers" --must=bleachers` | Photographs from Wikimedia Commons, Openverse and, with `SEARXNG_URL`, the whole web; `-- --to=07 --add="..." --like=03` puts a wish into a photograph | 10 s; 2 min |
+| `scripts/searxng-mcp.mjs` in the folder of the skill | An MCP server: web_search, image_search, read_page over your own SearXNG. The entry for your agent stands in its first lines | - |
 | `npm run panel` | The simple model of the whole place, from `panel.json` and `rough.mjs` (example: `examples/bathroom`); `-- --real` shows it with real materials | 3 s; 2 to 4 min |
 | `npm run cad -- --start`, `npm run cad -- <name>` | All approved simple models as exact shapes; one model built again after a change. Without a name: the words | 10 to 60 s; 2 s |
 | `npm run judge`, `-- "name"`, `-- --back` | Measures and names every fault; one thing only; back to the best state | 5 s |

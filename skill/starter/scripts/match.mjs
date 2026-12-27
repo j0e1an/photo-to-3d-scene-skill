@@ -161,15 +161,24 @@ if (mode === 'scene') {
   await draw('shots/match/points.jpg', r.points)
   const errors = r.points.map((p) => p.error).sort((a, b) => a - b),
     middle = errors[Math.floor(errors.length / 2)],
-    ok = middle <= 2.5 && errors[Math.floor(errors.length * 0.8)] <= 5
+    most = errors[Math.floor(errors.length * 0.8)],
+    now = JSON.stringify(points),
+    last = result('match'),
+    tries = last?.photo === main ? (last.tries ?? 1) + (last.points !== now ? 1 : 0) : 1,
+    good = middle <= 2.5 && most <= 5,
+    // a wide lens, a panorama, a tribune: no straight lens fits it exactly. After three honest tries nearly right is right enough
+    near = !good && ((tries >= 3 && middle <= 5 && most <= 10) || (tries >= 5 && middle <= 9)),
+    ok = good || near
   for (const [i, p] of r.points.entries()) console.log(`${p.error > 5 ? 'OFF ' : 'ok  '}  ${i + 1} ${p.name}: ${p.error.toFixed(1)}% beside its place`)
   const look = [c.pos[0] - Math.sin(c.yaw) * Math.cos(c.pitch) * 4, c.pos[1] + Math.sin(c.pitch) * 4, c.pos[2] - Math.cos(c.yaw) * Math.cos(c.pitch) * 4]
   console.log(`\nThe photographer stood at x ${n(c.pos[0])}, z ${n(c.pos[2])}, eye height ${c.pos[1].toFixed(2)} m, lens ${c.fov.toFixed(0)} degrees high.`)
   if (ok)
     writeFileSync('src/match.ts', `// Written by \`npm run match\`: the camera of refs/${main}.jpg. Do not edit by hand, use it for the first entry of VIEWS.\nimport type { View } from './config'\nexport const MATCH: Omit<View, 'name'> = ${JSON.stringify({ pos: c.pos.map(n), look: look.map(n), fov: +c.fov.toFixed(1), ref: main })}\n`)
-  record('match', ok, { errors: r.points.map((p) => [p.name, +p.error.toFixed(1)]), camera: c, photo: main, points: JSON.stringify(points) })
+  record('match', ok, { errors: r.points.map((p) => [p.name, +p.error.toFixed(1)]), camera: c, photo: main, points: now, tries, near })
   console.log(
-    ok
+    near
+      ? `NEAR ENOUGH after ${tries} tries (${middle.toFixed(1)}% off). Written to src/match.ts. The lens of this photograph is not straight, or some sizes are guessed: the picture will be similar, not equal. Go on. Do NOT take another photograph because of this.`
+      : ok
       ? 'PASS. Written to src/match.ts. Still OPEN shots/match/points.jpg: is each green circle really on the thing that its name says?'
       : `FAIL. OPEN shots/match/points.jpg. Green circle = where you say it is, red cross = where it would be with your sizes.
 - A circle beside its thing: correct x, y (npm run match -- grid --zoom=x,y shows the place larger).
