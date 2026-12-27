@@ -138,6 +138,12 @@ Each time **stop and wait** for the answer. An error or a notice from the questi
 14. **Do not cut output with `tail`, `head` or `grep`.** The commands here print little, and a pipe hides the exit code. Use `npm run -s <command>`.
 15. **Any change to `src/` makes earlier results invalid.** Copy the results for your final message from `npm run report`.
 
+## Validation before approval
+
+Use the official camera fit. A custom fit is diagnostic only. Missing coverage requires more independently supported points or a reported blocker. Open the actual model view on the approval sheet and inspect `refs/invented/visibility.json`. Red outlines do not establish that the subject is visible. Repair the geometry blocking the sightline. Keep the original viewpoint, collision and requested architecture, including open roofs.
+
+For the visitor route, mark important destinations `walkTo: true` in src/layout.ts. Model a passage by separating the solid sections on both sides. Use `through` for thin floor markings and overhead objects. If the photo is taken from an inaccessible position, preserve the first VIEWS entry for comparison and put a separate valid visitor view first in VIEW_KEYS. A floor plan tests horizontal connectivity. Walk the built route to check actual floors, elevation, moving barriers and collisions.
+
 ## Four-corner measurement for step 4
 
 When a known rectangle lies on the floor (court, rug, floor grid), use the original photo at native resolution. Write `plane.json` in the project. Example for a 4 by 6 metre rug in a hypothetical photo:

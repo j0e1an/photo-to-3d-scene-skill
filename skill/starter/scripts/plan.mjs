@@ -5,12 +5,14 @@ import { createServer } from 'vite'
 import { launch } from './browser.mjs'
 import { rows } from './items.mjs'
 import { sense } from './sense.mjs'
+import { routeStamp } from './gates.mjs'
 import { record } from './status.mjs'
 
 const vite = await createServer({ logLevel: 'error', server: { middlewareMode: true, ws: false, hmr: false, watch: null }, appType: 'custom' })
 const { LAYOUT } = await vite.ssrLoadModule('/src/layout.ts'),
   { MOVES } = await vite.ssrLoadModule('/src/moves.ts'),
-  { ROOM, VIEWS, ENV } = await vite.ssrLoadModule('/src/config.ts')
+  { ROOM, VIEWS, ENV, VIEW_KEYS } = await vite.ssrLoadModule('/src/config.ts')
+const { stepIn } = await vite.ssrLoadModule('/src/engine/view.ts')
 const { footprint, pose, seconds } = await vite.ssrLoadModule('/src/engine/pose.ts')
 await vite.close()
 if (!LAYOUT.length) {
@@ -107,25 +109,22 @@ for (const m of MOVES) {
 }
 
 // ---------------------------------------------------------------- can one walk to everything?
-const view = Object.values(VIEWS)[0],
-  g = 0.1,
+const view = VIEWS[VIEW_KEYS[0]]
+const required = b => b.p.walkTo || /\b(bench|kiosk|counter|turnstile|ticket machine|vending machine|reception|entrance|exit|controls?)\b/i.test(b.p.name)
+for (const b of B) {
+  if (b.p.through && b.y0 < 1.9 && b.y1 > 0.15 && !moving(b.p.name))
+    bad.push(label(b) + ' occupies player height but uses through:true. Split the collision footprint around actual openings or raise it above the walking path.')
+}
+const g = 0.1,
   nx = Math.ceil((R.x1 - R.x0) / g),
   nz = Math.ceil((R.z1 - R.z0) / g),
   shut = (x, z) => B.some((b) => !b.p.through && b.y0 < 1.9 && !moving(b.p.name) && x > b.x0 - 0.24 && x < b.x1 + 0.24 && z > b.z0 - 0.24 && z < b.z1 + 0.24),
   free = new Uint8Array(nx * nz),
   queue = []
 for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) free[j * nx + i] = shut(R.x0 + (i + 0.5) * g, R.z0 + (j + 0.5) * g) ? 0 : 1
-// a camera behind the wall is right for a photograph; visitors start one step inside
-const clampIn = (v, a, b) => Math.min(b - 0.35, Math.max(a + 0.35, v)),
-  out = view.pos[0] < R.x0 || view.pos[0] > R.x1 || view.pos[2] < R.z0 || view.pos[2] > R.z1
-if (out) {
-  view.pos = [clampIn(view.pos[0], R.x0, R.x1), view.pos[1], clampIn(view.pos[2], R.z0, R.z1)]
-  const free1 = []
-  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) if (free[j * nx + i]) free1.push([R.x0 + (i + 0.5) * g, R.z0 + (j + 0.5) * g])
-  const near = free1.sort((a, b) => Math.hypot(a[0] - view.pos[0], a[1] - view.pos[2]) - Math.hypot(b[0] - view.pos[0], b[1] - view.pos[2]))[0]
-  if (near) view.pos = [near[0], view.pos[1], near[1]]
-}
-let start = [Math.floor((view.pos[0] - R.x0) / g), Math.floor((view.pos[2] - R.z0) / g)]
+// Use the walker's actual entry point. A free cell elsewhere cannot rescue a blocked spawn.
+const [startX,startZ] = stepIn(view)
+const start = [Math.floor((startX - R.x0) / g), Math.floor((startZ - R.z0) / g)]
 const inside = (i, j) => i >= 0 && j >= 0 && i < nx && j < nz
 if (inside(...start) && free[start[1] * nx + start[0]]) {
   queue.push(start)
@@ -135,16 +134,19 @@ if (inside(...start) && free[start[1] * nx + start[0]]) {
     for (const [u, v] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) if (inside(u, v) && free[v * nx + u] === 1) (free[v * nx + u] = 2), queue.push([u, v])
   }
   for (const b of B) {
-    if (b.y0 > 0.4 || b.p.through || moving(b.p.name)) continue
+    if (!required(b) && (b.y0 > 0.4 || b.p.through || moving(b.p.name))) continue
     const c = [(b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2]
-    if (!inside(Math.floor((c[0] - R.x0) / g), Math.floor((c[1] - R.z0) / g))) continue
+    if (!inside(Math.floor((c[0] - R.x0) / g), Math.floor((c[1] - R.z0) / g))) {
+      if (required(b)) bad.push(label(b) + ' is outside the walkable bounds')
+      continue
+    }
     let near = false
     for (let j = Math.floor((b.z0 - R.z0 - 0.6) / g); j <= (b.z1 - R.z0 + 0.6) / g && !near; j++) for (let i = Math.floor((b.x0 - R.x0 - 0.6) / g); i <= (b.x1 - R.x0 + 0.6) / g; i++) if (inside(i, j) && free[j * nx + i] === 2) { near = true; break }
-    if (!near) hint.push(`nobody can walk up to ${label(b)}`)
+    if (!near) (required(b) ? bad : hint).push(`nobody can walk up to ${label(b)}`)
   }
   const cut = free.filter((v) => v === 1).length * g * g
   if (cut > 1.5) hint.push(`${cut.toFixed(1)} m2 of the floor cannot be reached (dark in the plan)`)
-} else bad.push('something stands where the first view has its camera')
+} else bad.push('visitor start is blocked. Give VIEW_KEYS[0] an open entry point. Preserve the measured first VIEWS camera.')
 
 // ---------------------------------------------------------------- the order: what carries comes before what is carried
 const kind = (b) => (b.y0 < 0.03 ? 0 : b.y1 > H - 0.06 ? 3 : B.some((o) => o !== b && over(o, b, 0) && b.y0 > o.y0 - 0.01 && b.y0 < o.y1 + 0.04) ? 1 : 2),
@@ -199,7 +201,7 @@ const b = await launch(),
       q.strokeStyle = '#c0c'
       for (const s of [-0.6, 0.6]) { q.beginPath(); q.moveTo(...e); q.lineTo(e[0] + Math.cos(a + s) * 90, e[1] + Math.sin(a + s) * 90); q.stroke() }
       q.fillStyle = '#c0c'
-      q.fillText('camera', e[0] + 6, e[1] + 16)
+      q.fillText('entry view', e[0] + 6, e[1] + 16)
       const y0 = 30 + D * k + side // seen from the front: heights
       q.fillStyle = '#444'
       q.font = '13px sans-serif'
@@ -236,7 +238,7 @@ for (const [i, n] of [...new Set(order.map((o) => o.p.name))].entries()) {
 for (const v of ways) console.log('moves  ' + v.text)
 for (const m of hint) console.log('look  ' + m)
 for (const m of bad) console.log('FAIL  ' + m)
-record('plan', !bad.length, { order: [...new Set(order.map((o) => o.p.name))], bad })
+record('plan', !bad.length, { signature: routeStamp(), hint, order: [...new Set(order.map((o) => o.p.name))], bad })
 console.log(bad.length ? `FAILED: ${bad.length}. Correct src/layout.ts or src/moves.ts.` : 'PASS')
 console.log('OPEN shots/plan.jpg and compare it with the main photograph: same things on the same side, same distances, fronts (red points) turned to where people stand?')
 process.exit(bad.length ? 1 : 0)

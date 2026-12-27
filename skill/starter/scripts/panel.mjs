@@ -1,6 +1,8 @@
 // npm run panel              A simple 3D model of the whole place, seen from four sides: refs/invented/sheet.jpg. The user approves THIS. Fast, no image server.
 // npm run panel -- --real    afterwards, if wanted: an image model gives these four views real materials: refs/invented/mood.jpg. Only a mood; it decides nothing.
 // Reads panel.json (what stands where, in metres) and rough.mjs (a simple, recognizable shape for each thing). All views come from one model, so they show ONE place.
+import { panelStamp, matched } from './gates.mjs'
+import { viewFaults } from './visibility.mjs'
 import { requirePhoto } from './evidence.mjs'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'vite'
@@ -9,7 +11,7 @@ import { findServer, run, upload } from './comfy.mjs'
 import { people, sense } from './sense.mjs'
 import { oddSizes } from './sizes.mjs'
 import { sideCams } from './cams.mjs'
-import { record, result } from './status.mjs'
+import { record } from './status.mjs'
 
 const form = `{
   "style": "small pharmacy in a side street of Lisbon, winter evening, cool white tube lamps, white wall tiles, grey stone floor, about 15 years old, clean",
@@ -105,7 +107,7 @@ const cam = await vite.ssrLoadModule('/src/match.ts').then((m) => m.MATCH),
 await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}/refs/invented/blank.html`)
 await page.waitForFunction(() => window.T)
 const made = await page.evaluate(
-  async ({ R, things, cam, src, folk, four }) => {
+  async ({ R, things, cam, src, folk, four, landmarks }) => {
     const T = window.T, { kit } = await import('/scripts/rough-kit.mjs'), rough = (await import('/rough.mjs?' + Date.now())).default, wrong = [], N = 1024, W = R.x[1] - R.x[0], D = R.z[1] - R.z[0], cx = (R.x[0] + R.x[1]) / 2, cz = (R.z[0] + R.z[1]) / 2,
       r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }), sc = new T.Scene(), edges = new T.Scene(), solid = [], hid = []
     sc.add(new T.HemisphereLight(0xffffff, 0xf0eeea, 2.5))
@@ -142,6 +144,7 @@ const made = await page.evaluate(
       if (b.min.x < -w / 2 - e || b.max.x > w / 2 + e || b.min.y < -e || b.max.y > h + e || b.min.z < -d / 2 - e || b.max.z > d / 2 + e) wrong.push(`${t.name}: its shapes reach x ${b.min.x.toFixed(2)}..${b.max.x.toFixed(2)}, y ${b.min.y.toFixed(2)}..${b.max.y.toFixed(2)}, z ${b.min.z.toFixed(2)}..${b.max.z.toFixed(2)}, but its size is ${t.size.join(' x ')}: x and z go from minus half to plus half, y starts at 0`)
       const s = b.getSize(new T.Vector3())
       if (s.x < w * 0.7 - e || s.y < h * 0.7 - e || s.z < d * 0.7 - e) wrong.push(`${t.name}: its shapes are only ${[s.x, s.y, s.z].map((v) => v.toFixed(2)).join(' x ')}, but its size is ${t.size.join(' x ')}. One of them is wrong`)
+      g.name = t.name
       g.position.set(...t.at)
       sc.add(g)
       solid.push([g])
@@ -201,6 +204,8 @@ const made = await page.evaluate(
     r.setSize(w, h)
     const o = Object.assign(document.createElement('canvas'), { width: 2 * w + 10, height: h }), q = o.getContext('2d')
     r.render(sc, c)
+    const { auditView } = await import('/scripts/visibility.mjs')
+    const audit = auditView(T, c, solid.map(([group]) => group), landmarks)
     q.drawImage(r.domElement, 0, 0)
     q.drawImage(m, w + 10, 0, w, h)
     // places that shine in the photograph and are black in the model: something is missing there, or something else stands in front
@@ -240,6 +245,8 @@ const made = await page.evaluate(
     }
     if (empty.length < 16) empty = []
     const own = tiles(0), real = tiles(w + 10), black = real.map((v, i) => (v[1] > 0.5 && v[0] > 70 && own[i][0] < 50 && own[i][1] < 0.5 ? i : -1)).filter((i) => i >= 0)
+    // Compare coarse luminance ordering before drawing any labels or outlines.
+    const mismatch = own.reduce((sum,t,i) => sum + Math.abs(t[1]-real[i][1]),0) / own.length
     r.setClearColor(0, 0)
     const r2 = new T.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true })
     r2.setSize(w, h)
@@ -263,9 +270,9 @@ const made = await page.evaluate(
     if (black.length >= 6) for (const i of black) for (const x of [0, w + 10]) q.strokeRect(x + (i % 16) * (w / 16) + 2, Math.floor(i / 16) * (h / 9) + 2, w / 16 - 4, h / 9 - 4)
     q.strokeStyle = '#ff40ff'
     for (const i of empty) for (const x of [0, w + 10]) q.strokeRect(x + (i % 16) * (w / 16) + 5, Math.floor(i / 16) * (h / 9) + 5, w / 16 - 10, h / 9 - 10)
-    return { empty: empty.length, black: black.length, blocks: out.toDataURL('image/png'), check: o.toDataURL('image/jpeg', 0.9), hid, use }
+    return { audit, mismatch, empty: empty.length, black: black.length, blocks: out.toDataURL('image/png'), check: o.toDataURL('image/jpeg', 0.9), hid, use }
   },
-  { R, things: T, cam, src: data(photo), folk: people(T, R), four: sideCams(R, T) },
+  { R, things: T, cam, landmarks: existsSync('match.json') ? JSON.parse(readFileSync('match.json','utf8')).points : [], src: data(photo), folk: people(T, R), four: sideCams(R, T) },
 )
 if (made.wrong) {
   await b.close()
@@ -278,12 +285,20 @@ if (made.use) {
   save('refs/invented/use.jpg', made.use)
   console.log('OPEN refs/invented/use.jpg too: the room through the eyes of the people who use it. Would YOU hang it so? Is something in the way, out of reach, not where the hand or the eye expects it?')
 }
-// after three tries it goes on, and the user is told
-const dark = made.black >= 6 || made.empty > 0, darkTries = dark ? (result('panel-dark')?.tries ?? 0) + 1 : 0
-record('panel-dark', !dark, { tries: darkTries, tiles: made.black, empty: made.empty })
-if (dark && darkTries <= 3) {
+const faults = viewFaults(made.audit, made.mismatch)
+if (!matched(main)) faults.push('Missing or stale official camera fit. Run npm run match. A diagnostic render or custom solver does not validate the camera.')
+const evidence = { hiddenInSideViews: made.hid, audit: made.audit, mismatch: made.mismatch, faults }
+writeFileSync('refs/invented/visibility.json', JSON.stringify(evidence,null,2))
+const dark = made.black >= 6 || made.empty > 0
+record('panel-dark', !dark, { tiles: made.black, empty: made.empty })
+if (dark || faults.length) {
+  record('panel', false, { ...evidence, dark })
   await b.close()
   await vite.close()
+  if (faults.length) {
+    console.error('FAIL: ' + faults.join('\n') + '\nOpen refs/invented/check.jpg and visibility.json. Repair occluding geometry at the measured viewpoint. Keep the camera and collisions intact.')
+    process.exit(1)
+  }
   if (made.empty) stop(`one area of ${Math.round((made.empty / 144) * 100)} % of the picture is full of things in refs/${main}.jpg and a bare surface in your model. OPEN refs/invented/check.jpg: the pink frames, the same places left and right.
   What stands or hangs there in the photograph? Count it. What people come to see (billboards, shelves, windows, pictures, a stand full of seats) is a thing of its own in panel.json, one for each large one, never "part of the wall".
   Or does the camera look wrong: is the road, the floor, the nearest thing on the left at the same place and as large as on the right? Then npm run match has wrong sizes: OPEN shots/match/points.jpg.`)
@@ -293,7 +308,6 @@ if (dark && darkTries <= 3) {
   - something of yours stands before it: too wide, too near or at the wrong side. Compare left and right what is in front of what
   The end of a street or hall is often what the picture is about: build it, however far away it is.`)
 }
-if (dark) console.log(`TELL THE USER: ${Math.round(((made.black + made.empty) / 144) * 100)} % of the picture is full of light or things in the photograph and still black or bare in the model (blue and pink frames in refs/invented/check.jpg).`)
 // the same places as lines for the construction plan
 writeFileSync(
   'refs/invented/layout.txt',
@@ -308,11 +322,11 @@ for (const [n, v] of made.hid) console.log(`HINT  ${n} covers most of the view "
 const end = async (ok, data) => {
   await b.close()
   await vite.close()
-  record('panel', ok, { views: ['main', 'ahead', 'right', 'behind', 'left'], ...data })
+  record('panel', ok, { ...evidence, signature: panelStamp(), views: ['main', 'ahead', 'right', 'behind', 'left'], ...data })
   process.exit(ok ? 0 : 1)
 }
 const sheet = await page.evaluate(
-  async ({ photo, check, views, main }) => {
+  async ({ photo, check, views, main, hidden }) => {
     const get = async (d) => createImageBitmap(await (await fetch(d)).blob()), a = await get(photo), k = await get(check), m = await get(views),
       S = 620, c = Object.assign(document.createElement('canvas'), { width: 3 * S, height: 2 * (S + 30) }), g = c.getContext('2d'), names = ['ahead', 'right', 'behind', 'left']
     g.fillStyle = '#222'
@@ -323,16 +337,17 @@ const sheet = await page.evaluate(
     g.drawImage(a, 0, 30, a.width * f, a.height * f)
     word(`real photograph ${main}`, 0, 0, '#fff')
     const q = Math.min((S - 6) / (k.width / 2 - 5), S / k.height)
-    g.drawImage(k, k.width / 2 + 5, 0, k.width / 2 - 5, k.height, 0, S + 60, (k.width / 2 - 5) * q, k.height * q)
-    word('the same with the outlines of the plan', 0, S + 30, '#fff')
+    g.drawImage(k, 0, 0, k.width / 2 - 5, k.height, 0, S + 60, (k.width / 2 - 5) * q, k.height * q)
+    word('actual model from the measured camera', 0, S + 30, '#fff')
     names.forEach((n, i) => {
       const x = (1 + (i % 2)) * S, y = (i >> 1) * (S + 30)
       g.drawImage(m, ((i % 2) * m.width) / 2, ((i >> 1) * m.height) / 2, m.width / 2, m.height / 2, x, y + 30, S - 6, S)
-      word(`${n}   simple model`, x, y, '#ffd28a')
+      const omitted = hidden.filter(([,side]) => side === n).length
+      word(`${n}   simple model${omitted ? ' (cutaway: ' + omitted + ' hidden)' : ''}`, x, y, '#ffd28a')
     })
     return c.toDataURL('image/jpeg', 0.9)
   },
-  { photo: data(photo), check: data('refs/invented/check.jpg'), views: data('refs/invented/views.png'), main },
+  { photo: data(photo), check: data('refs/invented/check.jpg'), views: data('refs/invented/views.png'), main, hidden: made.hid },
 )
 save('refs/invented/sheet.jpg', sheet)
 const guess = T.filter((t) => t.guess).map((t) => t.name)

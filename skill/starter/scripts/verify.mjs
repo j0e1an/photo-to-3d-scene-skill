@@ -4,9 +4,19 @@
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { checkedPanel, matched } from './gates.mjs'
 import { record } from './status.mjs'
 
 mkdirSync('status', { recursive: true })
+const reconstruction = existsSync('panel.json') || existsSync('match.json')
+if (reconstruction) {
+  const main = existsSync('CHOICE.md') && readFileSync('CHOICE.md','utf8').match(/^- Main photograph.*?: .*?(\d\d)/m)?.[1]
+  if (!matched(main) || !checkedPanel()) {
+    record('final', false, { done: false, known: { camera: ['Camera or panel missing, failed or stale'] } })
+    console.error('INCOMPLETE: run npm run next. Require a current official match and an unobstructed panel before final verification.')
+    process.exit(1)
+  }
+}
 const hash = createHash('sha256')
 for (const dir of ['src', 'scripts', 'refs', 'models'])
   if (existsSync(dir))
@@ -62,6 +72,7 @@ const first = s.ok.bake !== now
 if (first && !run('bake', ['bake'])) end(1)
 if (s.ok.build !== now && !run('build', ['build'])) end(1)
 for (const [name, args] of [
+  ...(reconstruction ? [['plan',['plan']], ['blockout',['match','--','scene']]] : []),
   ['light', ['lint:probes']],
   ['check', ['check']],
   ...(existsSync('panel.json') && existsSync('rough.mjs') && !existsSync('IMPROVE.md') ? [['judge', ['judge']]] : []),

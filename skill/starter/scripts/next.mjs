@@ -1,4 +1,5 @@
 // npm run next   Says what to do now, and only that. It reads the files and test results, so finished steps are recognised by themselves.
+import { matched as currentMatch, checkedPanel, checkedRoute } from './gates.mjs'
 import { decision } from './decision.mjs'
 import { role, usable } from './evidence.mjs'
 import { existsSync, readFileSync, readdirSync, copyFileSync, mkdirSync } from 'node:fs'
@@ -28,7 +29,7 @@ Only if a tool really has a bug on this computer: keep the repair, and write one
 // a finished scene that is improved (scripts/improve-project.sh of the skill): nothing is built again, every step works on what is there
 const better = existsSync('IMPROVE.md')
 // an improvement leaves alone what the user did not name: only "Made anew" is built again, and places stay unless the user wants them changed
-const wish = w => (better ? read('IMPROVE.md').split('\n').find(l => l.startsWith('- ' + w))?.replace(/^- [^:]*:(.*?\):)? */, '').replace(/^.*(?:none|words): */, '').trim() : undefined), anew = wish('Made anew'), firm = /^\W*no\b/i.test(wish('May places') ?? '')
+const wish = w => (better ? read('IMPROVE.md').split('\n').find(l => l.startsWith('- ' + w))?.replace(/^- [^:]*:(.*?\):)? */, '').replace(/^.*(?:none|words): */, '').trim() : undefined), anew = wish('Made anew')
 const stays = n => anew !== undefined && !anew.toLowerCase().includes(n.toLowerCase())
 
 // 1 ---------------------------------------------------------------- does the starter work here?
@@ -130,8 +131,8 @@ OPEN downloads/sheet.jpg after each. Take a thing only if it looks like the one 
 Special things (machines, shop fittings, local products, signs) are not there: build those yourself.
   npm run add -- model <id> <id>            npm run add -- texture <id>`)
 // the camera of the main photograph: without it, "similar" means nothing
-const match = result('match'), matched = match?.ok && match.photo === main && existsSync('match.json') && JSON.stringify(JSON.parse(read('match.json')).points) === match.points
-if (!matched && !firm) say('4 of 9, part B: measure the main photograph', `
+const match = result('match'), matched = currentMatch(main)
+if (!matched) say('4 of 9, part B: measure the main photograph', `
 Your room must be THIS place, not one of the same kind. So find out where the photographer stood and how large things are.
 For a measured rectangle on the ground, read the four-corner instructions in SKILL.md and run node scripts/plane.mjs first. If plane.json exists, reuse it and inspect shots/match/plane.png. Do not write a custom camera solver. Only use independently checked visible marks. Include separate high landmarks.
 1. npm run match -- grid     OPEN shots/match/grid.jpg: refs/${main}.jpg with a ruler in %.
@@ -141,12 +142,14 @@ For a measured rectangle on the ground, read the four-corner instructions in SKI
    The ground is height 0, a kerb 0.15. Never change a height only to make the numbers fit: change the distance.
 4. Write them into match.json and run  npm run match  . First it shows every point enlarged in shots/match/clicks.jpg: look at EACH one, move it exactly onto its thing and write what lies under the cross. This decides everything that follows: one point on the wrong net post turns the whole camera.
 5. Run it again: it finds the camera on which most points agree and names the others. Correct those (first the circle, then the size) and repeat until it says PASS, NEAR ENOUGH or ROUGH. Moving points about only to make it less strict makes the scene wrong.
+Use at least 60% of the image width and 45% of its height across all measured points. When improving a fixed layout, preserve its positions and measure against them. If the landmarks cluster on one plane, use independently supported features outside it. Do not write your own camera file, relax coverage or continue to approval without the official match. Report a blocker if the photograph lacks sufficient evidence.
 The photograph was chosen because it shows what the user wants. NEVER change to another one because this one is hard to measure.
 ${match && !match.ok ? 'The last run did not pass: ' + match.errors.filter(e => e[1] > 5).map(e => `${e[0]} (${e[1]}%)`).join(', ') : ''}`)
 if (blanks(plan)) say('4 of 9, part C: where, when, what, who, how', `
 Fill in the upper part of BRIEF.md (${blanks(plan)} blanks left). Write whole sentences: they become pictures in the next part, and every later decision is taken from them.`)
 const panel = result('panel')
-if (!panel?.ok || !panel.model) say('4 of 9, part D: see the whole scene before building it', `
+if (!checkedPanel()) say('4 of 9, part D: see the whole scene before building it', `
+${panel?.faults?.length ? 'BLOCKED: ' + panel.faults.join(' / ') : ''}
 Make a simple 3D model of the whole place and show it from four sides. All views come from this one model, so they cannot contradict each other. Never paint views one by one from words: each becomes a different place.
 ${changes}
 Put each required change in panel.json differs and BRIEF.md. Model it at full quality. Mark inferred placement guess: true.
@@ -157,13 +160,13 @@ Look at the finished example first: ${guide.replace(/references\/$/, '')}example
    A ROW OF EQUAL THINGS (seats, posts, lamps, taxis) is ONE line, as long as the row, not one line for each piece.
 2. "differs": go through the photograph again. Is every LARGE thing of it in your list, with its full length? Never replace or leave out a large thing (a bathtub, a counter, a stair) unless the user said so. In doubt ask now. SOMETHING WAS REPLACED? Then everything that served the old thing moves with the new one: mirror, lamp, shelf, tap, chair. What the photograph shows keeps its place; the NEW thing gets the place and the size that fit to it. Fitted furniture fills its niche from wall to wall or up to the next thing; it does not end with a gap in the middle of nowhere.
 3. rough.mjs: 3 to 20 simple shapes for each thing, so that everybody recognizes it at once. A curtain needs folds and a rail, a shower needs rail, head, hose and tap. Plain boxes are not accepted: nobody can judge them, and image models turn them into nonsense.
-4. npm run panel     (seconds) OPEN refs/invented/check.jpg: each red outline lies on its thing in the photograph? OPEN refs/invented/sheet.jpg: right walls, right sizes, everything recognizable, nothing twice? Then  npm run space  : it lists how much space is between each thing and its neighbours. Read every line: would you leave exactly this gap? A gap is closed, or somebody or something uses it. OPEN refs/invented/use.jpg: the same room through the eyes of those who use it. Would you hang it so at home? Repeat until all is right.
+4. npm run panel     (seconds) OPEN refs/invented/check.jpg. LEFT must show the subject from the measured camera. RIGHT is the original with outlines. Check visibility before comparing outlines. Inspect refs/invented/visibility.json. OPEN refs/invented/sheet.jpg: right walls, right sizes, everything recognizable, nothing twice? Then  npm run space  : it lists how much space is between each thing and its neighbours. Read every line: would you leave exactly this gap? A gap is closed, or somebody or something uses it. OPEN refs/invented/use.jpg: the same room through the eyes of those who use it. Would you hang it so at home? Repeat until all is right.
 5. npm run panel -- --real     (about 4 minutes, long timeout; only if there is an image server or tool) makes the same four views with real materials: refs/invented/mood.jpg. Something wrong there comes from a bad shape in rough.mjs: improve the shape, not the words.
 The real photographs stay the measure; an invented picture is never shown as the real place.`)
 const planDecision = decision('plan')
 if (planDecision.state === 'revise') say('4 of 9: revise the plan', `Requested changes: ${planDecision.words}. Fix panel.json or rough.mjs, rerun npm run panel and show the revised views. Do not proceed on a rejection.`)
 if (open_(7) || planDecision.state === 'pending') say('4 of 9, part D: show the panel to the user', `
-Show the user ${process.cwd()}/refs/invented/sheet.jpg (the plan), use.jpg beside it (what the people in the room see) and, if you made it, mood.jpg beside it (the same with real materials). Say what differs from the photograph and which places are guessed. Ask in one message:
+Show the user ${process.cwd()}/refs/invented/sheet.jpg (the plan), use.jpg beside it if available (what the people in the room see) and, if you made it, mood.jpg beside it (the same with real materials). Say what differs from the photograph and which places are guessed. Ask in one message:
   "This is how I imagine the whole place, seen from four sides. Is everything on the right wall? What is wrong or missing? What moves in it?" Name the things whose place you only guessed.
 ${ask}
 Write the answer into its line in CHOICE.md. Run npm run decide -- plan approved "exact answer" only for explicit approval. Use revise for requested changes or delegated with the explicit instruction to work independently. Never treat silence as consent.`)
@@ -229,7 +232,8 @@ Decide where every thing stands BEFORE building any of it. Write one line for ea
 Missing: ${homeless.map(r => r[0]).join(', ')}
 Start with refs/invented/layout.txt if it exists: the approved places of the panel, ready to copy (use the names of the table in BRIEF.md). The measured points in match.json say where the large things are. A thing that repeats gets one line for each place, all with the same name.
 First correct GRID and ENV in src/config.ts, because the plan uses them: the edges of the room in the metres of match.json and panel.json. Do not move the room to put 0 in its middle. Then run  npm run plan  and OPEN shots/plan.jpg.`)
-if (!result('plan')?.ok && !firm) say('5 of 9, part A: the construction plan', `
+if (!checkedRoute()) say('5 of 9, part A: the construction plan', `
+Mark each visitor destination walkTo: true. Keep the measured first VIEWS camera. If needed put a separate walkable entry first in VIEW_KEYS. Model real openings with separate solid sections. Never set through: true on solid obstacles.
 Run:  npm run plan     ${result('plan') ? 'The last run found: ' + result('plan').bad.slice(0, 6).join('; ') : ''}
 It finds things that overlap, float or cannot be carried. Correct src/layout.ts until it passes, and OPEN shots/plan.jpg: same sides and distances as in refs/${main}.jpg, fronts (red points) turned to the people?`)
 const motion = plan.split('\n').find(l => l.startsWith('- What moves'))?.replace(/^- What moves( \([^)]*\))?(, or the word nothing)?: */, '') ?? '', still = /^\W*(nothing|none|no)\b/i.test(motion)
@@ -259,11 +263,11 @@ Take the old calls out of buildStatic() and buildMoving() (also the solid.push t
 Keep the old functions in their files only if you want to improve them; then call them from src/objects.ts. Leave floor, walls, ceiling, openings, lamps with b.light, and  K.placeAll(b, solid)  at the end of buildStatic().
 Run:  npx tsc --noEmit     npm run try -- 01     npm run match -- scene     (it says what is still built twice)
 OPEN shots/01-*.png: an empty building with grey blocks, lit by its lamps.`)
-if (better && !firm && !/\.\.\.MATCH/.test(read('src/config.ts'))) say('5 of 9: take the measured camera', `
+if (better && !/\.\.\.MATCH/.test(read('src/config.ts'))) say('5 of 9: take the measured camera', `
 In src/config.ts the first entry of VIEWS becomes  { name: '...', ...MATCH }  : the measured camera of refs/${main}.jpg. If it lies outside GRID or the walkable floor, make those larger.
 Then npm run try -- 01  and open the picture beside the photograph.`)
-if (!firm && !/\.\.\.MATCH/.test(read('src/config.ts'))) say('5 of 9: the first view has lost its camera', `In src/config.ts the first entry of VIEWS must be  { name: '...', ...MATCH }  . It is the measured camera of refs/${main}.jpg; look at other things with other views.`)
-if (!result('blockout')?.ok && !firm) say('5 of 9: put the large things where they stand in the photograph', `
+if (!/\.\.\.MATCH/.test(read('src/config.ts'))) say('5 of 9: the first view has lost its camera', `In src/config.ts the first entry of VIEWS must be  { name: '...', ...MATCH }  . It is the measured camera of refs/${main}.jpg; look at other things with other views.`)
+if (!result('blockout')?.ok) say('5 of 9: put the large things where they stand in the photograph', `
 Run:  npm run match -- scene     (after npm run try -- 01)
 ${result('blockout') ? 'Not there yet: ' + result('blockout').bad.join(', ') : ''}
 ${better ? 'Move and resize the things that are there until it passes, and take away what the photograph does not have. A large thing that is missing altogether gets a line in src/layout.ts.' : 'Correct places and sizes in src/layout.ts until it passes.'} Then open shots/01-*.png beside refs/${main}.jpg.`)

@@ -3,6 +3,7 @@
 // npm run match -- grid --zoom=20,40      a quarter of the photograph round that place, larger, with finer lines
 // npm run match                           first shows every point enlarged (shots/match/clicks.jpg): is it on its thing? Then it reads match.json, finds the camera, writes src/match.ts, draws shots/match/points.jpg
 // npm run match -- scene                  after a build: is something standing at each point?
+import { cameraStamp, matched } from './gates.mjs'
 import { requirePhoto } from './evidence.mjs'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { launch } from './browser.mjs'
@@ -159,10 +160,19 @@ const wrong = (points ?? []).findIndex((p) => !p.name || ![p.x, p.y, ...(p.at ??
 if (!points || wrong >= 0) stop(`point ${wrong + 1} in match.json is not complete. Form:\n${form}`)
 
 if (mode === 'scene') {
+  if (!matched(main)) stop('Use npm run match on the current photograph and points first. A custom camera file cannot validate a scene.')
   // ---------------------------------------------------------------- does the built room have something at each point?
   const { open } = await import('./harness.mjs'),
     h = await open({ query: 'freeze&rest&clean&pr=1', width: 640, height: 360 })
   await h.frames(1)
+  const live = await h.page.evaluate(() => Object.values(window.app.views)[0])
+  const expected = result('match').view
+  if (!expected || Object.keys(expected).some(key => JSON.stringify(live[key]) !== JSON.stringify(expected[key])) || (live.shift ?? 0) !== (expected.shift ?? 0)) {
+    const reason = 'First VIEWS camera differs from the measured MATCH. Restore all camera fields including the lens shift.'
+    record('blockout', false, { bad: [reason], old: [] })
+    await h.page.context().browser().close()
+    stop(reason)
+  }
   const seen = await h.page.evaluate((points) => {
     const { scene, THREE, views } = window.app, eye = new THREE.Vector3(...Object.values(views)[0].pos), meshes = []
     window.app.pause()
@@ -257,9 +267,10 @@ Then  npm run match  again. Points you moved are shown once more.`)
   for (const [i, p] of r.points.entries()) console.log(`${p.error > 2.5 ? 'OFF ' : 'ok  '}  ${i + 1} ${p.name}: ${p.error.toFixed(1)}% beside its place`)
   const look = [c.pos[0] - Math.sin(c.yaw) * Math.cos(c.pitch) * 4, c.pos[1] + Math.sin(c.pitch) * 4, c.pos[2] - Math.cos(c.yaw) * Math.cos(c.pitch) * 4]
   console.log(`\nThe photographer stood at x ${n(c.pos[0])}, z ${n(c.pos[2])}, eye height ${c.pos[1].toFixed(2)} m, lens ${c.fov.toFixed(0)} degrees high.${c.shift ? ` The upright edges of the photograph show a camera tilted only ${((c.pitch * 180) / Math.PI).toFixed(0)} degrees: the rest is a shifted lens (${(c.shift * 50).toFixed(0)} % of the picture), as for photographs of buildings. The walls will stand as upright as there.` : ''}`)
+  const view = { pos: c.pos.map(n), look: look.map(n), fov: +c.fov.toFixed(1), ...(c.shift ? { shift: n(c.shift) } : {}), ref: main }
   if (ok)
-    writeFileSync('src/match.ts', `// Written by \`npm run match\`: the camera of refs/${main}.jpg. Do not edit by hand, use it for the first entry of VIEWS.\nimport type { View } from './config'\nexport const MATCH: Omit<View, 'name'> = ${JSON.stringify({ pos: c.pos.map(n), look: look.map(n), fov: +c.fov.toFixed(1), ...(c.shift ? { shift: n(c.shift) } : {}), ref: main })}\n`)
-  record('match', ok, { errors: r.points.map((p) => [p.name, +p.error.toFixed(1)]), camera: c, photo: main, points: now, tries, near })
+    writeFileSync('src/match.ts', `// Written by \`npm run match\`: the camera of refs/${main}.jpg. Do not edit by hand, use it for the first entry of VIEWS.\nimport type { View } from './config'\nexport const MATCH: Omit<View, 'name'> = ${JSON.stringify(view)}\n`)
+  record('match', ok, { view, signature: ok ? cameraStamp(main) : null, errors: r.points.map((p) => [p.name, +p.error.toFixed(1)]), camera: c, photo: main, points: now, tries, near })
   console.log(`${r.agree} of ${points.length} points agree on this camera (closer than 2.5 %).`)
   if (!good && share >= 0.55) console.log(`Most points agree, so these are probably the wrong ones: ${r.points.filter((p) => p.error > 2.5).map((p) => `"${p.name}" (should be at x ${p.seen?.[0].toFixed(1)}, y ${p.seen?.[1].toFixed(1)})`).join('; ')}. Look there in the photograph: is the thing there? Then correct x, y. If not, its place in "at" is wrong.`)
   if (c.pos[1] > 2.4) console.log(`The photograph was taken from ${c.pos[1].toFixed(1)} m above the ground: from a stand, a gallery, a window? Build what the photographer stands on.`)

@@ -10,6 +10,7 @@ if (camera?.near) console.log('APPROXIMATE camera fit. Inspect shots/match/point
 const unresolved = Object.keys(result('final')?.known ?? {})
 if (unresolved.length) console.log('INCOMPLETE: unresolved checks ' + unresolved.join(', '))
 const names = {
+  ...(existsSync('panel.json') ? { match: 'Camera fit', panel: 'Model visibility', plan: 'Visitor access', blockout: 'Built landmarks' } : {}),
   bake: 'Light baked',
   light: 'Light data',
   check: 'Walking and controls',

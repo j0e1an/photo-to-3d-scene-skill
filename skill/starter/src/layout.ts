@@ -9,6 +9,7 @@ export interface Place {
   ry?: number // turn: 0 = its front looks to +z, Math.PI / 2 = to +x, Math.PI = to -z, -Math.PI / 2 = to -x
   size: [number, number, number] // width, height, depth, seen from its front
   ready: boolean
+  walkTo?: boolean // visitor must be able to approach this destination from the entry
   through?: boolean // one can walk through or under it (hanging signs, lamps, mats)
   floats?: string // it hangs free on purpose: why (balloon, bird)
 }

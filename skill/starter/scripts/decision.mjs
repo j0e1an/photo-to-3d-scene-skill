@@ -4,7 +4,8 @@ import { pathToFileURL } from 'node:url'
 const read = f => existsSync(f) ? readFileSync(f) : Buffer.alloc(0)
 const file = stage => 'status/decision-' + stage + '.json'
 function fingerprint(stage) {
-  const files = stage === 'plan' ? ['panel.json', 'rough.mjs', 'refs/invented/sheet.jpg', 'refs/invented/use.jpg'] : ['status/compare.json']
+  const files = stage === 'plan' ? ['panel.json', 'rough.mjs', 'refs/invented/sheet.jpg'] : ['status/compare.json']
+  if (stage === 'plan' && existsSync('refs/invented/use.jpg')) files.push('refs/invented/use.jpg')
   const h = createHash('sha256')
   for (const f of files) {
     if (!existsSync(f)) return null
