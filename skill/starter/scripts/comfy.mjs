@@ -78,7 +78,7 @@ export async function findServer() {
 /** Runs a workflow and returns the first file it makes. */
 export async function run(url, graph) {
   const { prompt_id: id } = await json(url + '/prompt', { prompt: graph })
-  let told = false
+  let told = false, lost = 0
   for (let end = Date.now() + 900000, round = 0; Date.now() < end; await new Promise((r) => setTimeout(r, 1000)), round++) {
     // waiting behind the work of others is not a failure: the time counts only from its own turn
     if (round % 10 === 5) {
@@ -87,11 +87,16 @@ export async function run(url, graph) {
       if (waits) end = Date.now() + 900000
       if (waits && !told) (told = true), console.log(`The image server is busy with other work (${q.queue_running.length + q.queue_pending.length} jobs). Waiting for its turn; do not start it twice.`)
     }
-    const h = (await json(`${url}/history/${id}`))[id]
+    // a short break of the network does not stop the work on the server: keep asking for 5 minutes
+    const all = await json(`${url}/history/${id}`).catch((e) => ((lost ||= Date.now()), Date.now() - lost > 300000 ? Promise.reject(new Error(`no contact with the image server for 5 minutes (${e.message}). The work may still be finished there: ${id}`)) : null))
+    if (!all) continue
+    lost = 0
+    const h = all[id]
     if (!h) continue
     const f = Object.values(h.outputs ?? {}).flatMap((o) => Object.values(o)).flat().find((x) => x?.filename)
     if (!f) throw new Error(h.status?.messages?.find((m) => m[0] === 'execution_error')?.[1]?.exception_message ?? 'the server made nothing')
-    const r = await fetch(`${url}/view?${new URLSearchParams({ filename: f.filename, subfolder: f.subfolder ?? '', type: f.type })}`, { signal: AbortSignal.timeout(60000) })
+    const get = () => fetch(`${url}/view?${new URLSearchParams({ filename: f.filename, subfolder: f.subfolder ?? '', type: f.type })}`, { signal: AbortSignal.timeout(60000) }),
+      r = await get().catch(() => new Promise((ok) => setTimeout(ok, 5000)).then(get))
     if (!r.ok) throw new Error(`the server did not give the file: ${r.status}`)
     return Buffer.from(await r.arrayBuffer())
   }
