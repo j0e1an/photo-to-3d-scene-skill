@@ -1,13 +1,24 @@
-// npm run finish     Texture, light and polish. Cuts the same surface out of the photograph (LEFT) and out of your picture (RIGHT), puts them side by side in
+// npm run finish     TEXTURE, DETAIL and LIGHT, each of 100 points (npm run judge runs it too).    npm run finish -- --back   puts the best looking state back
+//                    Texture, light and polish. Cuts the same surface out of the photograph (LEFT) and out of your picture (RIGHT), puts them side by side in
 //                    shots/finish/sheet.jpg and measures what differs: size of the pattern, how lively the surface is, colour, brightness, burnt-out white, second mood.
 // Does LEFT show something else (another thing stands in front, or the camera is not quite the same)? Say where the surface is, in any photograph, in % of the picture:
 //   npm run finish -- "--photo=floor:13:20,60,30,25"      = refs/13.jpg, left 20, top 60, width 30, height 25; kept in finish.json
 // Needs: npm run try -- 01   and   npm run judge   (it knows which surface is where in the picture). Compare only what the main photograph really shows.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { createServer } from 'vite'
 import { launch } from './browser.mjs'
 import { record, result } from './status.mjs'
 
+const BEST = 'status/best-look', mine = () => readdirSync('src').filter((f) => f.endsWith('.ts') || f === 'skins.json')
+if (process.argv.includes('--back')) {
+  if (!existsSync(BEST)) (console.error('STOP: there is no best state yet.'), process.exit(1))
+  mkdirSync('status/before-back', { recursive: true })
+  for (const f of mine()) cpSync('src/' + f, 'status/before-back/' + f)
+  for (const f of readdirSync(BEST)) cpSync(`${BEST}/${f}`, 'src/' + f)
+  console.log(`src/ is again the best looking state (${result('finish')?.best} points). What it was before lies in status/before-back/. Next: npm run try -- 01`)
+  process.exit(0)
+}
 const vite = await createServer({ logLevel: 'error', server: { middlewareMode: true, ws: false, hmr: false, watch: null }, appType: 'custom' }),
   { SHOTS, VIEWS } = await vite.ssrLoadModule('/src/config.ts')
 await vite.close()
@@ -141,6 +152,46 @@ const out = await page.evaluate(
       g.drawImage(Q.c, x0, y0, sw, sh, cw + 20, y, sw * k, sh * k)
       g.fillStyle = '#111'; g.font = 'bold 17px sans-serif'; g.fillText(`${i + 1}  ${v.n}      LEFT: photograph      RIGHT: yours`, 10, y - 9)
     })
+    // ---- how much there is to see: share of the points on an edge, in tiles of 1/16 x 1/9 of the picture; and bare paint where the photograph has a grain
+    const edges = (p) => {
+      const kw = Math.round((W * 540) / H), c = new OffscreenCanvas(kw, 540), q = c.getContext('2d', { willReadFrequently: true })
+      q.imageSmoothingQuality = 'high'; q.drawImage(p.c, 0, 0, kw, 540)
+      const d = q.getImageData(0, 0, kw, 540).data, L = new Float32Array(kw * 540)
+      for (let i = 0; i < L.length; i++) L[i] = lab(d[i * 4], d[i * 4 + 1], d[i * 4 + 2])[0]
+      const n = new Float32Array(144), hit = new Float32Array(144), grain = new Float32Array(w * h), many = new Float32Array(w * h)
+      for (let y = 1; y < 539; y++) for (let x = 1; x < kw - 1; x++) {
+        const X = (x * W) / kw
+        if (X < P.x0 + 3 || X > P.x1 - 3 || X < Q.x0 + 3 || X > Q.x1 - 3) continue
+        const i = y * kw + x, g = Math.hypot(L[i + 1] - L[i - 1], L[i + kw] - L[i - kw]), t = Math.floor((y * 9) / 540) * 16 + Math.floor((x * 16) / kw), k = Math.floor((y * h) / 540) * w + Math.floor((x * w) / kw)
+        n[t]++; if (g > 9) hit[t]++
+        many[k]++; grain[k] += Math.min(g, 9)
+      }
+      return { n, hit, grain: grain.map((v, k) => (many[k] ? v / many[k] : 0)) }
+    }
+    const ea = edges(P), eb = edges(Q), tiles = [], thingAt = (t) => { const c = {}, tx = t % 16, ty = Math.floor(t / 16); for (let y = Math.floor((ty * h) / 9); y < Math.floor(((ty + 1) * h) / 9); y++) for (let x = Math.floor((tx * w) / 16); x < Math.floor(((tx + 1) * w) / 16); x++) { const v = who[y * w + x] || 'nothing (sky or a gap)'; if (v !== 'cut') c[v] = (c[v] ?? 0) + 1 } return Object.entries(c).sort((a, b) => b[1] - a[1]).slice(0, 2).map((v) => v[0]) }
+    // cameras never agree to the pixel: a tile is compared together with its neighbours, the middle counts most
+    const soft = (e, t) => { let s = 0, m = 0; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const x = (t % 16) + u, y = Math.floor(t / 16) + v; if (x < 0 || y < 0 || x > 15 || y > 8) continue; const g = u || v ? 0.35 : 1, k = y * 16 + x; if (e.n[k] > 100) (s += (g * e.hit[k]) / e.n[k]), (m += g) } return m ? s / m : 0 }
+    let need = 0, got = 0
+    for (let t = 0; t < 144; t++) if (ea.n[t] > 400) { const a = soft(ea, t), b = soft(eb, t); need += a; got += Math.min(a, b); tiles.push({ t, a, b, miss: a - Math.min(a, b), who: thingAt(t) }) }
+    tiles.sort((x, y) => y.miss - x.miss)
+    const bare = {}
+    let grainy = 0, plain = 0
+    for (let k = 0; k < who.length; k++) {
+      const n = who[k], x = (k % w) * s
+      if (!n || n === 'cut' || x < P.x0 || x > P.x1 || x < Q.x0 || x > Q.x1 || /window|glass|mirror|screen|lamp|light|sky/i.test(n)) continue
+      if (ea.grain[k] < 0.9) continue // smooth in the photograph too
+      grainy++
+      if (map.bare?.[k]) (plain++, (bare[n] = (bare[n] ?? 0) + 1))
+    }
+    const worst = tiles.slice(0, 5).filter((v) => v.miss > 0.02), tw = W / 16, th = H / 9, view = new OffscreenCanvas(1000, Math.max(1, worst.length) * 300), vg = view.getContext('2d')
+    vg.fillStyle = '#fff'; vg.fillRect(0, 0, 1000, view.height); vg.font = 'bold 17px sans-serif'
+    worst.forEach((v, i) => {
+      const vw = tw * 2.6, vh = th * 1.5, x = Math.max(0, Math.min(W - vw, ((v.t % 16) + 0.5) * tw - vw / 2)), y = Math.max(0, Math.min(H - vh, (Math.floor(v.t / 16) + 0.5) * th - vh / 2)), e = Math.min(490 / vw, 262 / vh)
+      vg.drawImage(P.c, x, y, vw, vh, 5, i * 300 + 30, vw * e, vh * e); vg.drawImage(Q.c, x, y, vw, vh, 505, i * 300 + 30, vw * e, vh * e)
+      vg.fillStyle = '#111'; vg.fillText(`${'ABCDE'[i]}  ${v.who.join(', ')}      LEFT: photograph      RIGHT: yours`, 6, i * 300 + 21)
+    })
+    const jpg = async (c) => { const b = new Uint8Array(await (await c.convertToBlob({ type: 'image/jpeg', quality: 0.92 })).arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768)); return btoa(s) }
+    const craft = { need, got, worst, grainy, plain, bare: Object.entries(bare).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([n, v]) => [n, v / who.length]), cells: who.length, sheet: await jpg(view) }
     const whole = (d, x0, x1) => { const l = []; let burnt = 0; for (let y = 0; y < H; y += 3) for (let x = Math.ceil(x0); x < x1; x += 3) { const o = (y * W + x) * 4; l.push(lab(d[o], d[o + 1], d[o + 2])[0]); if (Math.min(d[o], d[o + 1], d[o + 2]) > 249) burnt++ } l.sort((a, b) => a - b); const at = (q) => l[Math.floor(q * (l.length - 1))]; return { burnt: burnt / l.length, dark: at(0.05), low: at(0.25), mid: at(0.5), high: at(0.75), light: at(0.95) } }
     let same = null
     if (moods) {
@@ -151,7 +202,7 @@ const out = await page.evaluate(
     let str = ''
     for (let i = 0; i < buf.length; i += 32768) str += String.fromCharCode(...buf.subarray(i, i + 32768))
     for (const v of rows) delete v.own
-    return { rows, sheet: btoa(str), all: [whole(P.d, P.x0, P.x1), whole(Q.d, Q.x0, Q.x1)], same }
+    return { rows, sheet: btoa(str), all: [whole(P.d, P.x0, P.x1), whole(Q.d, Q.x0, Q.x1)], same, craft }
   },
   [url(ref), url(`shots/${shot}.png`), map, night && twin && existsSync(`shots/${night[0]}.png`) && existsSync(`shots/${twin[0]}.png`) ? [url(`shots/${night[0]}.png`), url(`shots/${twin[0]}.png`)] : null, Object.fromEntries(Object.entries(spots).map(([k, v]) => [k, { ...v, url: url(`refs/${v.photo}.jpg`) }]))],
 )
@@ -165,9 +216,9 @@ const faults = [], [real, own] = out.all, n = (v) => Math.round(v),
 for (const [i, { n: name, a, b, area, from }] of out.rows.entries()) {
   const t = `${i + 1} ${name}`, big = 1 + Math.min(1.5, area * 8), ratio = b.size && a.size ? b.size / a.size : 1,
     put = (how, kind, text) => faults.push({ how: how * big, thing: name, kind, text: `${t}: ${text}` })
-  if (a.life > 1.2 && b.life < a.life * 0.45) put(2.4, 'TOO PLAIN', `the photograph has a lively surface here (${a.life.toFixed(1)}), yours is nearly flat (${b.life.toFixed(1)}). What is it LEFT: grain, joints, weave, dirt, brush marks, prints? A scan of this material (npm run find -- texture "...", or npm run surface), its joints, or K.wear`)
+  if (a.life > 1.2 && b.life < a.life * 0.45) put(2.4, 'TOO PLAIN', `the photograph has a lively surface here (${a.life.toFixed(1)}), yours is nearly flat (${b.life.toFixed(1)}). What is it LEFT: grain, joints, weave, dirt, brush marks, prints? A scan of this material (npm run materials, or npm run surface), its joints, or K.wear`)
   else if (b.life > 1.2 && b.life > a.life * 2.2) put(2.2, 'TOO ROUGH', `it varies ${(b.life / Math.max(0.3, a.life)).toFixed(1)} times as much as in the photograph (${b.life.toFixed(1)}, real ${a.life.toFixed(1)}). A calmer scan of the same material, or less K.wear`)
-  if (!from && a.life > 1.2 && b.life > a.life * 0.45 && (ratio > 1.6 || ratio < 0.62)) put(2.3, 'PATTERN SIZE', `its pattern is about ${ratio > 1 ? ratio.toFixed(1) + ' times too large' : (1 / ratio).toFixed(1) + ' times too small'}. In K.scan multiply scale by ${(1 / ratio).toFixed(2)}. Still another pattern (cracks instead of grains)? Then it is the wrong scan: search with the name of the real material`)
+  if (!from && a.life > 1.2 && b.life > a.life * 0.45 && (ratio > 1.6 || ratio < 0.62)) put(2.3, 'PATTERN SIZE', `its pattern is about ${ratio > 1 ? ratio.toFixed(1) + ' times too large' : (1 / ratio).toFixed(1) + ' times too small'}. Multiply its scale by ${(1 / ratio).toFixed(2)} (npm run materials -- --scale <number>=..., or scale in K.scan). Still another pattern (cracks instead of grains)? Then it is the wrong scan: search with the name of the real material`)
   const c = Math.hypot(b.lab[1] - a.lab[1], b.lab[2] - a.lab[2])
   if (c > 13) put(1.6 + c / 40, 'COLOUR', `photograph rgb(${a.rgb.map(n)}), yours rgb(${b.rgb.map(n)}). Change tint of the scan (or color) towards the photograph; never the lamps for one surface`)
   const l = b.lab[0] - a.lab[0] - lift
@@ -178,11 +229,28 @@ const span = [real.high - real.low, own.high - own.low]
 if (span[1] < span[0] * 0.6) faults.push({ how: 6, thing: 'light', kind: 'FLAT LIGHT', text: `between lighter and darker places there are only ${n(span[1])} steps (photograph ${n(span[0])}). Fewer or weaker lamps that shine everywhere, stronger ones where the photograph has its light, dark corners stay dark` })
 if (span[1] > span[0] * 1.7 && span[1] > 25) faults.push({ how: 5.5, thing: 'light', kind: 'HARD LIGHT', text: `between lighter and darker places there are ${n(span[1])} steps (photograph ${n(span[0])}). Shadows are too deep: larger light areas, light from the sky or from bright walls` })
 if (out.same !== null && out.same < 6) faults.push({ how: 2.2, thing: 'light', kind: 'SECOND MOOD', text: `day and night look the same (${night[0]}). Which lamps go off, which signs glow, how dark is the sky? LEVELS has two values for each group: day, night` })
+// ---------------------------------------------------------------- the three marks
+const K = out.craft, LIGHTS = /^(BURNT OUT|FLAT LIGHT|HARD LIGHT|SECOND MOOD|TOO LIGHT|TOO DARK)$/, cost = (l) => l.reduce((t, f) => t + Math.min(4, f.how) * 3, 0),
+  bareShare = K.grainy > K.cells * 0.02 ? K.plain / K.grainy : 0,
+  texture = Math.max(0, Math.round(100 - bareShare * 60 - cost(faults.filter((f) => !LIGHTS.test(f.kind))))),
+  detail = K.need > 0.3 ? Math.round((100 * K.got) / K.need) : 100,
+  light = Math.max(0, Math.round(100 - 2 * cost(faults.filter((f) => LIGHTS.test(f.kind))))),
+  points = Math.round((texture + detail + light) / 3), old = result('finish')
+if (bareShare > 0.15) faults.push({ how: 3 + 3 * bareShare, thing: K.bare.map((b) => b[0]).slice(0, 4).join(', '), kind: 'BARE PAINT', text: `${Math.round(bareShare * 100)} % of what has a grain in the photograph is one plain colour in yours: ${K.bare.filter((b) => b[1] > 0.004).map((b) => `${b[0]} (${(b[1] * 100).toFixed(1)} % of the picture)`).join(', ')}. npm run materials: say what each is made of; it finds the scan and puts it on` })
+if (detail < 70 && K.worst.length) faults.push({ how: 2.5 + (70 - detail) / 20, thing: K.worst[0].who[0] ?? 'the scene', kind: 'TOO LITTLE DETAIL', text: `there is ${detail} % as much to see as in the photograph. Emptiest places, OPEN shots/finish/detail.jpg: ${K.worst.map((v, i) => `${'ABCDE'[i]} ${v.who[0] ?? 'nothing'} (${v.b < 0.004 ? 'yours is empty' : (v.a / v.b).toFixed(1) + ' times less'})`).join(', ')}. Say what you see LEFT that is missing RIGHT (ledges, frames, joints, cables, handles, signs, small things standing there), and build THAT: into the thing with npm run cad or sculta, prints with K.print, small things with npm run find -- model. Never random lines or clutter` })
 faults.sort((x, y) => y.how - x.how)
-const points = Math.max(0, Math.round(100 - faults.reduce((t, f) => t + Math.min(4, f.how) * 3, 0))), old = result('finish')
+writeFileSync('shots/finish/detail.jpg', Buffer.from(K.sheet, 'base64'))
+const src = createHash('sha256').update(mine().map((f) => readFileSync('src/' + f, 'utf8')).join('')).digest('hex'), better = points > (old?.best ?? -1)
+if (better) {
+  rmSync(BEST, { recursive: true, force: true })
+  mkdirSync(BEST, { recursive: true })
+  for (const f of mine()) cpSync('src/' + f, `${BEST}/${f}`)
+}
 console.log(`${out.rows.length} surfaces compared with ${ref}.   OPEN shots/finish/sheet.jpg: LEFT photograph, RIGHT yours, the same place, equally enlarged.\nDoes LEFT show that surface and nothing else? If not, do not repair: point at it first:  npm run finish -- "--photo=<surface>:<photograph>:left,top,width,height"  in % of the picture.\n`)
 for (const f of faults.slice(0, 8)) console.log(`FAIL  ${f.kind}  ${f.text}.`)
-console.log(`\n${faults.length ? 'FAILED' : 'PASS'}: finish ${points} of 100${old ? ` (last time ${old.points})` : ''}. ${faults.length ? 'Repair the first one only, npm run try -- 01, then npm run finish again. Fewer points than before? Take the change back.' : 'The measurements agree; that does not mean it looks real: OPEN the sheet.'}`)
+const was = (k) => (old?.[k] !== undefined ? ` (last ${old[k]})` : '')
+console.log(`\nTEXTURE ${texture}${was('texture')}     DETAIL ${detail}${was('detail')}     LIGHT ${light}${was('light')}     together ${points} of 100${old ? `, best ${Math.max(points, old.best ?? 0)}` : ''}`)
+console.log(faults.length ? `Repair the first one, npm run try -- 01, npm run judge. ${old && points < (old.best ?? 0) - 3 ? 'WORSE THAN YOUR BEST:  npm run finish -- --back   puts the best looking state back.' : ''}` : 'PASS: the measurements agree; that does not mean it looks real: OPEN the pictures.')
 if (!out.rows.length) console.log('No surface is large enough in the main view to compare.')
-record('finish', !faults.length, { points, best: Math.max(points, old?.best ?? 0), rounds: (old?.rounds ?? 0) + 1, faults: faults.slice(0, 8).map((f) => f.kind + ' ' + f.thing) })
+record('finish', !faults.length, { points, best: Math.max(points, old?.best ?? 0), texture, detail, light, src, stuck: better || !old ? 0 : (old.stuck ?? 0) + (src === old.src ? 0 : 1), rounds: (old?.rounds ?? 0) + (src === old?.src ? 0 : 1), faults: faults.slice(0, 8).map((f) => f.kind + ' ' + f.thing) })
 process.exit(faults.length ? 1 : 0)

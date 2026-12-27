@@ -476,13 +476,14 @@ Then write in REVIEW.md, under the heading "## Atmosphere", one line each:  - la
 Missing: ${flat.join(', ')}`)
 // texture and light are measured against the photograph, surface by surface; after five tries what is left goes into the report
 const polish = result('finish')
-if (existsSync('panel.json') && read('src/config.ts').includes('ref:') && (!polish || (!polish.ok && (polish.rounds ?? 0) < (calm ? 8 : 5)))) say(`8 of 9, part B: texture and light, surface by surface${polish ? ` (${polish.points} of 100, best ${polish.best})` : ''}`, `
-Run:  npm run try -- 01     npm run judge     npm run finish
+if (existsSync('panel.json') && read('src/config.ts').includes('ref:') && (!polish || !polish.fresh || (!polish.ok && Math.min(polish.texture ?? 0, polish.detail ?? 0, polish.light ?? 0) < 85 && (polish.rounds ?? 0) < (calm ? 24 : 14) && !((polish.rounds ?? 0) >= 5 && (polish.stuck ?? 0) >= 3)))) say(`8 of 9, part B: texture, detail and light, surface by surface${polish ? ` (TEXTURE ${polish.texture}, DETAIL ${polish.detail}, LIGHT ${polish.light} of 100)` : ''}`, `
+Run:  npm run try -- 01     npm run judge        The judge gives marks for shape, TEXTURE, DETAIL and LIGHT, measured against the photograph. The lowest mark is your next work.
 OPEN shots/finish/sheet.jpg. Each row is one surface: LEFT in the photograph, RIGHT yours, equally enlarged.
 - LEFT must show that surface and nothing else. If not, point at it in the photograph that shows it best, also a close one:  npm run finish -- "--photo=<surface>:<photograph>:left,top,width,height"  (in %)
 - Say for each row what it IS on the left (brushed clay, oiled oak, painted steel), then whether the right one is the same material. A pattern that looks alive but is another material is wrong: cracked mud is not a clay court.
 - Light first (BURNT OUT, FLAT, HARD), because it changes all colours. Then the largest surface.
-Repair ONE thing, then the three commands again. Fewer points? Take it back. ${polish?.faults?.length ? 'Open: ' + polish.faults.slice(0, 5).join('; ') : ''}`)
+- DETAIL: OPEN shots/finish/detail.jpg, the emptiest places beside the photograph. Name what is missing there and build it.
+Repair ONE thing, then the two commands again. Fewer points?  npm run finish -- --back  puts the best looking state back. This step ends when all marks reach 85, or when three repairs in a row bring nothing. ${polish?.faults?.length ? 'Open: ' + polish.faults.slice(0, 5).join('; ') : ''}`)
 const lazy = /no change|no geometry change|left for|check (it )?later|intended|acceptable|good enough|none needed|already (added|fixed|done|repaired)|fixed: *(-|n\/a)?\s*$/i
 const repairs = t => t.split('\n').filter(l => /^\s*[-*\d]/.test(l) && /(fixed|repaired):/i.test(l) && !lazy.test(l) && !l.includes('___') && l.length > 70)
 // the same repair told twice counts once: compare the words after "fixed:" of each line with those of all earlier rounds

@@ -21,7 +21,7 @@ export interface Fault { thing: string; kind: string; how: number; text: string;
 class Soup {
   pos: number[] = []
   who: string[] = []
-  look: { rough: number; metal: number; glass: boolean; glow: boolean; model: boolean; made: boolean }[] = []
+  look: { rough: number; metal: number; glass: boolean; glow: boolean; model: boolean; made: boolean; paint: boolean }[] = []
   pieces = new Map<string, number>()
   bvh?: MeshBVH
   add(b: Builder, m = new THREE.Matrix4(), owner?: string) {
@@ -38,7 +38,7 @@ class Soup {
           this.pos.push(v.x, v.y, v.z)
         }
         this.who.push(owner ?? k.own[o]?.[1] ?? '')
-        this.look.push({ rough: mapped ? k.surf.rough : k.uv[a * 2], metal: mapped ? k.surf.metal : k.uv[a * 2 + 1], glass: k.surf.kind === 'glass' || (k.surf.opacity ?? 1) < 0.6, glow: k.gain[a] > 0, model: !!k.surf.model && !k.surf.made, made: !!k.surf.made })
+        this.look.push({ paint: k.surf.kind === 'paint' && !(k.surf.model && !k.surf.made), rough: mapped ? k.surf.rough : k.uv[a * 2], metal: mapped ? k.surf.metal : k.uv[a * 2 + 1], glass: k.surf.kind === 'glass' || (k.surf.opacity ?? 1) < 0.6, glow: k.gain[a] > 0, model: !!k.surf.model && !k.surf.made, made: !!k.surf.made })
       }
     }
     for (const s of b.swarms)
@@ -308,6 +308,7 @@ function look(s: Soup, v: View, w: number, h: number) {
     who = new Array<string | null>(w * h).fill(null),
     dist = new Float32Array(w * h).fill(Infinity),
     end: (THREE.Vector3 | null)[] = new Array(w * h).fill(null),
+    bare = new Array<number>(w * h).fill(0),
     start: THREE.Vector3[] = [],
     dirs: THREE.Vector3[] = []
   cam.position.set(...v.pos)
@@ -329,10 +330,10 @@ function look(s: Soup, v: View, w: number, h: number) {
       else {
         const hit = s.hit(o.clone().addScaledVector(d, from), d),
           k = j * w + i
-        if (hit) (who[k] = s.who[hit.i]), (dist[k] = hit.t + from), (end[k] = o.clone().addScaledVector(d, dist[k]))
+        if (hit) (who[k] = s.who[hit.i]), (dist[k] = hit.t + from), (end[k] = o.clone().addScaledVector(d, dist[k])), (bare[k] = +(s.look[hit.i].paint && !s.look[hit.i].glow && !s.look[hit.i].glass && s.look[hit.i].metal < 0.5))
       }
     }
-  return { who, dist, end, start, dirs }
+  return { who, dist, end, start, dirs, bare }
 }
 
 export async function judge(panel: Panel, only: string[]) {
@@ -394,7 +395,7 @@ export async function judge(panel: Panel, only: string[]) {
     R = panel.room,
     main = Object.values(VIEWS)[0],
     views: [string, View][] = [['the main view', main]]
-  let map: { w: number; h: number; who: (string | null)[]; surface: string[] } | null = null
+  let map: { w: number; h: number; who: (string | null)[]; surface: string[]; bare: number[] } | null = null
   if (!only.length) {
     const lo = R ? [R.x[0], 0, R.z[0]] : ENV.lo.toArray(),
       hi = R ? [R.x[1], R.h, R.z[1]] : ENV.hi.toArray(),
@@ -444,7 +445,7 @@ export async function judge(panel: Panel, only: string[]) {
           if (b.who[k] && !b.who[k]!.startsWith('#') && b.dist[k] < t - 0.12) strange.set(b.who[k]!, [...(strange.get(b.who[k]!) ?? []), k])
         }
       }
-      if (v === main) map = { w: W, h: H, who: b.who.map((w, k) => (b.dist[k] === Infinity ? null : w === 'cut' ? w : nameOf(w))), surface: surface.map((q, k) => (b.who[k] === '' && b.dist[k] < Infinity ? q : '')) }
+      if (v === main) map = { w: W, h: H, who: b.who.map((w, k) => (b.dist[k] === Infinity ? null : w === 'cut' ? w : nameOf(w))), surface: surface.map((q, k) => (b.who[k] === '' && b.dist[k] < Infinity ? q : '')), bare: b.bare }
       const near = (p: THREE.Vector3) => {
           const q = pairs.map(({ t, i }) => ({ t, d: B.only('#' + i).box().distanceToPoint(p) })).sort((x, y) => x.d - y.d)[0]
           return q ? `next to: ${q.t.name}` : ''

@@ -1,6 +1,7 @@
 // npm run judge                The strict judge: measures the scene against what the user approved and against what real things are like, names every fault, the worst first.
 // npm run judge -- "mirror"    Only these things, without the room (10 s)
 // npm run judge -- --back      Puts src/ back to the best state it has seen
+// Then it runs npm run finish by itself: TEXTURE, DETAIL and LIGHT, each of 100, measured against the photograph.
 // It needs no eyes and no taste, so it cannot be talked round. PASS does not mean beautiful: look at the pictures too.
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
@@ -16,7 +17,7 @@ const args = process.argv.slice(2),
   BEST = 'status/best',
   STAIN = 2.6, // clean surfaces measure 1 to 2.2
 
-  mine = () => readdirSync('src').filter((f) => f.endsWith('.ts'))
+  mine = () => readdirSync('src').filter((f) => f.endsWith('.ts') || f === 'skins.json')
 if (args.includes('--back')) {
   if (!existsSync(BEST)) (console.error('STOP: there is no best state yet.'), process.exit(1))
   mkdirSync('status/before-back', { recursive: true })
@@ -284,4 +285,10 @@ if (small.length) console.log(`\nSmall in this room, costs no points, do not spe
 console.log(`\n${list.length ? 'FAILED' : 'PASS'}: ${points} of 100 points   (${out.ready} of ${things.length} things with details${before ? `; last time ${before.points}, best ${best}` : ''})${!saved && points < best - 5 ? `\nWORSE THAN BEFORE. If you cannot repair it at once:  npm run judge -- --back   puts the best state back.` : ''}`)
 if (list.length) console.log(`Repair number 1 first, then npm run try -- 01 and npm run judge again. OPEN shots/judge/faults.jpg: the numbers stand where the faults are.`)
 record('judge', !list.length, { points, best: saved ? points : best, bestReady: saved ? out.ready : before?.bestReady ?? 0, faults: list.slice(0, 20).map((f) => ({ thing: f.thing, kind: f.kind, text: f.text })), tries, src, still: points > best || !before ? 0 : src === before.src ? (before.still ?? 0) : (before.still ?? 0) + 1, approved: before?.approved ?? print })
+// shape and space are only the first half: is it also MADE OF something, is there as much to see as in the photograph, is the light right?
+if (existsSync('status/map.json')) {
+  const { spawnSync } = await import('node:child_process')
+  console.log(`\n---- SHAPE AND SPACE ${points} of 100. Now texture, detail and light, beside the photograph:`)
+  spawnSync(process.execPath, ['scripts/finish.mjs'], { stdio: 'inherit' })
+}
 process.exit(list.length ? 1 : 0)

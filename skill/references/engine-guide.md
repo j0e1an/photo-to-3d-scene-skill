@@ -364,6 +364,14 @@ The judge keeps the plan as it was when it first saw it. Changing `panel.json` a
 
 ## Texture and light, measured
 
+`npm run judge` ends with three marks of 100, measured against the main photograph:
+
+- **TEXTURE**: how much of what has a grain in the photograph is still one plain colour (BARE PAINT), and whether pattern, colour and liveliness of each large surface agree. Paint that is smooth in the photograph costs nothing.
+- **DETAIL**: how much there is to see, place by place. `shots/finish/detail.jpg` shows the five emptiest places beside the photograph.
+- **LIGHT**: burnt out, flat, hard, too dark or too light places, a second mood that looks like the first.
+
+Work on the lowest mark. `npm run finish -- --back` returns to the best looking state.
+
 `npm run finish` cuts each large surface out of the main photograph and out of your picture, at the same place, and writes both side by side into `shots/finish/sheet.jpg`. It needs `npm run try -- 01` and `npm run judge` first.
 
 | It says | What it means | Usual cause |
