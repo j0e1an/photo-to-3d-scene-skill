@@ -2,6 +2,8 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { record, result } from './status.mjs'
 import { changedTools } from './tools.mjs'
+import { needText } from './facts.mjs'
+import { cadId } from './cad-start.mjs'
 import { flat as thinThing, itemPicture, mainThings, missingSides, slug, thorough } from './items.mjs'
 
 const read = f => (existsSync(f) ? readFileSync(f, 'utf8') : ''), blanks = t => (t.match(/___/g) ?? []).length
@@ -103,7 +105,7 @@ const panel = result('panel')
 if (!panel?.ok || (!panel.model && open_(7))) say('4 of 9, part D: see the whole scene before building it', `
 Make a simple 3D model of the whole place and show it from four sides. All views come from this one model, so they cannot contradict each other. Never paint views one by one from words: each becomes a different place.
 Look at the finished example first: ${guide.replace(/references\/$/, '')}examples/bathroom/panel.json and rough.mjs
-1. panel.json (npm run panel without the file shows its form): the room and the 6 to 25 most important things with size and place in metres, the same metres as match.json. Each thing once. What refs/${main}.jpg shows is taken from it; the rest gets "guess": true.
+1. panel.json (npm run panel without the file shows its form): the room and the 6 to 25 most important things with size and place in metres, the same metres as match.json. Each thing once. SIZES ARE LOOKED UP, NEVER GUESSED:  npm run size -- "<maker and model>"  for everything that has a name (train, car, machine, building),  npm run size -- door chair counter  for everyday things; the rest is measured in the photograph beside them. What refs/${main}.jpg shows is taken from it; the rest gets "guess": true.
 2. "differs": go through the photograph again. Is every LARGE thing of it in your list, with its full length? Never replace or leave out a large thing (a bathtub, a counter, a stair) unless the user said so. In doubt ask now.
 3. rough.mjs: 3 to 20 simple shapes for each thing, so that everybody recognizes it at once. A curtain needs folds and a rail, a shower needs rail, head, hose and tap. Plain boxes are not accepted: nobody can judge them, and image models turn them into nonsense.
 4. npm run panel     (seconds) OPEN refs/invented/check.jpg: each red outline lies on its thing in the photograph? OPEN refs/invented/sheet.jpg: right walls, right sizes, everything recognizable, nothing twice? Repeat until all is right.
@@ -254,6 +256,37 @@ Tell the user in two sentences that they can already walk through it (the addres
   }
 }
 
+// the strict judge: numbers, no opinions. It guards every pass
+const thing = n => { try { return JSON.parse(read('panel.json')).things.find(t => t.name.toLowerCase() === n.toLowerCase()) } catch { return null } }
+const strict = !better && existsSync('panel.json') && existsSync('rough.mjs')
+const judged = title => {
+  if (!strict) return
+  const j = result('judge')
+  if (!j?.fresh) say(`${title}: let the judge look at it`, `
+Run:  npm run try -- 01     then     npm run judge
+It measures your room against the approved one and against what real things are like (hollows, mirrors, glass, round shapes, holes in walls, black places, wrong colours). It names each fault, the worst first.
+OPEN shots/judge/faults.jpg if there are faults. Then npm run next.`)
+  if (!j.ok && (j.still ?? 0) < 8) say(`${title}: repair what the judge found (${j.points} of 100 points)`, `
+${j.faults.slice(0, 4).map((f, i) => `${i + 1}. ${f.kind.toUpperCase()}: ${f.thing}\n   ${f.text}`).join('\n')}${j.faults.length > 4 ? `\n(${j.faults.length - 4} more: npm run judge shows them)` : ''}
+
+Repair number 1 now, then the others. Find the cause in the files, not in the test:
+  shape, hollow, mirror, glass, too square -> models/<name>.cad.mjs , npm run cad -- <name>     (npm run cad shows the words)
+  place -> src/layout.ts     hole in the wall, black hole, building -> src/scene.ts     colour -> the lamps and walls first
+Then:  npm run try -- 01     npm run judge
+Worse than before?  npm run judge -- --back   puts the best state back. Nothing helps for one thing after three tries: ready: false in src/layout.ts, the approved simple model is better than a wrong one.
+Only if a real photograph shows that the judge is wrong: write  ON PURPOSE: <photograph and why>  into the last column of the row of this thing in BRIEF.md. The user reads that in the report.`)
+}
+/** asked once at each of these points; the final test asks again */
+const gate = (key, title) => { if (!strict || result(key)) return; judged(title); record(key, true) }
+if (!calm && strict) {
+  if (!result('cad-start')) say('6 of 9: exact shapes for everything, by one command', `
+Run:  npm run cad -- --start     (10 to 60 seconds; the first time it fetches the CAD kernel, 50 MB)
+It turns ALL approved simple models into exact ones: same size and place, but with round-overs, real hollows, mirrors and glass. It writes models/<name>.cad.mjs, enters them in src/objects.ts and sets them to ready.
+Do NOT write these shapes by hand with b.box: this is quicker and better. What it names under LEFT AS THEY ARE keeps its simple model for now.
+Then:  npx tsc --noEmit     npm run try -- 01     and OPEN the picture.`)
+  gate('gate-start', '6 of 9')
+}
+
 // 6 ---------------------------------------------------------------- one object at a time
 const made = result('studio')?.objects ?? {}, has = n => Object.keys(made).find(k => k.toLowerCase() === n.toLowerCase())
 const written = rows.filter(r => isMain(r) && has(r[0]) && r[5] && !r[5].includes('___')), known = result('judged')?.names
@@ -276,6 +309,8 @@ Show the user ${process.cwd()}/${made[has(written[0][0])].file} (left: the real 
 ${ask}
 Write the answer into its line in CHOICE.md, and repair what they named before you go on.`)
 const face = r => (r[1].match(/\d+(\.\d+)?/g) ?? []).slice(0, 3).map(Number).sort((a, b) => b - a).slice(0, 2).reduce((a, b) => a * b, 1)
+/** made by npm run cad -- --start, or by hand in the same way */
+const drawn = n => existsSync(`models/${cadId(n)}.cad.mjs`)
 /** finished in the studio, but the simple model still stands in the room */
 const waitingNow = () => [...new Set(places.filter(p => !p.ready).map(p => p.name))].filter(n => { const r = rows.find(r => r[0] === n); return r && has(n) && (!isMain(r) || (r[5] && !r[5].includes('___'))) })
 const intoRoom = () => { const now = waitingNow(); if (now.length) say(`6 of 9: into the room: ${now.join(', ')}`, `
@@ -285,7 +320,7 @@ if (!calm) {
   const wrong = rows.find(r => has(r[0]) && made[has(r[0])].off?.length && !/ON PURPOSE:/.test(r[5]))
   if (wrong) say(`6 of 9: not the approved thing: ${wrong[0]}`, `
 ${made[has(wrong[0])].off.join('\n')}
-The user approved the simple model. Begin again from  K.simple(b, '${wrong[0]}')  in src/objects.ts and add details to it, then  npm run studio -- "${wrong[0]}"  .
+The user approved the simple model. Begin again from ${drawn(wrong[0]) ? `the exact model: delete models/${cadId(wrong[0])}.cad.mjs, run  npm run cad -- --start "${wrong[0]}"` : `K.simple(b, '${wrong[0]}')  in src/objects.ts`}  and add details to it, then  npm run studio -- "${wrong[0]}"  .
 Only if the approved model itself is wrong, shown by a photograph: write  ON PURPOSE: <why>  into the last column of its row in BRIEF.md.`)
   intoRoom()
   rows.sort((a, b) => face(b) - face(a)) // what fills the view comes first
@@ -296,22 +331,26 @@ Only if the approved model itself is wrong, shown by a photograph: write  ON PUR
 const index = rows.findIndex(r => isMain(r) && (r[5].includes('___') || !r[5] || !has(r[0])))
 if (index >= 0) {
   const r = rows[index], name = r[0], done = has(name), nth = `${rows.filter((q, i) => i <= index && isMain(q)).length} of ${rows.filter(isMain).length}`
-  const how = `   - goods, packets, bottles, books -> K.goods / K.stock with the pictures of npm run paint ("Goods" in ${guide}engine-guide.md)
+  const how = `   - made things with a clear shape (furniture, fittings, taps, vessels, lamps, machines) -> npm run cad: write models/<name>.cad.mjs, exact shapes in plain JavaScript; npm run cad shows the words
+   - goods, packets, bottles, books -> K.goods / K.stock with the pictures of npm run paint ("Goods" in ${guide}engine-guide.md)
    - general things (chairs, plants, crates, clocks, food) -> npm run find -- model "..." , npm run add , K.model
    - irregular solid things (fried food, pastry, figures) -> npm run sculpt makes a model from a picture
    - machines, taps, handles, lamps, furniture with round-overs or bends -> Sculta: write models/<name>.sculta , npm run sculta -- <name> , K.model ("Models built with Sculta" in ${guide}engine-guide.md)
    - the same things, if you write three.js better than Sculta -> a THREE.Group and K.three ("From a picture to three.js code" in ${guide}realism.md)
    - shelves, frames, boxes, signs -> built from parts in code; read "How to build an object" in ${guide}realism.md the first time`
   if (!done) say(`6 of 9${calm ? '' : ', pass 1'}: ${better && inScene(name) ? 'improve' : 'make'} ONE object (${nth}): ${name}`, `
-Forget the room. Only this thing counts now.${calm || better ? '' : `\nSTART FROM THE APPROVED SIMPLE MODEL and only add to it:   '${name}': (b) => { K.simple(b, '${name}', { '#colour of a piece': better material }); /* details */ }
-It already has the right shape, size, place and direction (x to the right, z towards the photographer). Never replace a good round shape by boxes. A piece is too simple? Leave it out with  '#its colour': null  and build that piece better. A downloaded or Sculta model instead: only if it is clearly nearer to the photograph.`}
+Forget the room. Only this thing counts now.${calm || better ? '' : drawn(name) ? `\nIt exists already as exact shapes: models/${cadId(name)}.cad.mjs. OPEN that file. Everything in it has the right size, place and direction (x right, y up, z towards the photographer). You only ADD to it and change single lines.\n${thing(name) ? needText(thing(name)) : ''}` : `\nSTART FROM THE APPROVED SIMPLE MODEL and only add to it:   '${name}': (b) => { K.simple(b, '${name}', { '#colour of a piece': better material }); /* details */ }\n${thing(name) ? needText(thing(name)) : ''}`}
 1. OPEN ${missingSides(name).length < 4 ? `refs/items/${slug(name)}/sheet.jpg (all its sides)` : itemPicture(name)}. Size ${r[1]} m. Parts: ${r[4]}
-2. Choose how to make it:
+${!calm && !better && drawn(name) ? `2. Compare the picture with the file and add the FIVE clearest things that are missing, each as a c.part with a name: joints and gaps (3 mm), edges and profiles, handles, hinges, screws, seals, feet, buttons, seams. Measure in the picture: a part that is a tenth of the height there is a tenth of the height here.
+   c.sweep = everything bent, c.turn = everything round, c.bowl + .cut = every hollow, c.formula = everything one can calculate, .round = no edge stays sharp.   The words: npm run cad
+   Wood, stone, fabric with a pattern, prints, labels: in src/objects.ts on top of it (b.panel, K.scan).
+3. npm run cad -- ${cadId(name)}` : `2. Choose how to make it:
 ${how}
-3. ${better && inScene(name) ? `It exists: grep -rn "b.object('${name}'" src . Improve its function there, or make it new in src/objects.ts under the same name; then take the old call out of the scene and give it a line in src/layout.ts. Keep what is right.` : `Write it in src/objects.ts (large ones in a file of their own, src/<name>.ts):  '${name}': (b) => { ... }   at the origin, foot at y = 0, front to +z.`}
+3. `}${!calm && !better && drawn(name) ? '' : better && inScene(name) ? `It exists: grep -rn "b.object('${name}'" src . Improve its function there, or make it new in src/objects.ts under the same name; then take the old call out of the scene and give it a line in src/layout.ts. Keep what is right.` : `Write it in src/objects.ts (large ones in a file of their own, src/<name>.ts):  '${name}': (b) => { ... }   at the origin, foot at y = 0, front to +z.`}
    An object may use smaller ones that are finished: call their functions inside b.at(x, y, z, ry, () => ...).
 4. npm run studio -- "${name}"     (half a minute, no room and no light needed)
-   OPEN the picture it names: left the model, right yours.`)
+   OPEN the picture it names: left the model, right yours.${strict ? `
+5. npm run judge -- "${name}"     It must say PASS.` : ''}`)
   say(`6 of 9: judge this object (${nth}): ${name}`, `
 OPEN ${made[has(name)].file}. Left is how it should look, right is yours.${better ? ' What the user named in IMPROVE.md comes first.' : ''}
 Name the three clearest differences: outline and proportions, how full, surface, print, small parts. Repair them, run  npm run studio -- "${name}"  and look again. Go on until it could be taken for the real thing.
@@ -325,11 +364,11 @@ const quick = rows.filter(r => !isMain(r) && !has(r[0])).slice(0, 6)
 if (quick.length) say(`6 of 9, pass 2: the small things together (${rows.filter(r => !isMain(r) && !has(r[0])).length} left)`, `
 The large things are done; these are small in the view. Build all of these now, in one go, in src/objects.ts:  '<name>': (b) => { ... }   at the origin, foot at y = 0.
 ${quick.map(r => `  - ${r[0]}: ${r[1]} m; ${r[4]}${itemPicture(r[0]) ? '; picture ' + itemPicture(r[0]) : ''}`).join('\n')}
-Start each with  K.simple(b, '<name>', { '#colour of a piece': better material })  : the approved model, already in the right size, place and direction. Then add what the picture shows: rounded edges, the right material, one joint or screw where the real one has it. Things that a collection has: npm run find -- model "..." and K.model. Goods and bottles: K.goods. How to: "How to build an object" in ${guide}realism.md.
+${quick.some(r => drawn(r[0])) ? 'These exist already as exact shapes in models/<name>.cad.mjs: change those files (npm run cad -- <name>), and only where the picture shows more.' : "Start each with  K.simple(b, '<name>', { '#colour of a piece': better material })  : the approved model, already in the right size, place and direction."} Then add what the picture shows: rounded edges, the right material, one joint or screw where the real one has it. Things that a collection has: npm run find -- model "..." and K.model. Goods and bottles: K.goods. How to: "How to build an object" in ${guide}realism.md.
 Then photograph them all with ONE command:  npm run studio -- ${quick.map(r => `"${r[0]}"`).join(' ')}
 OPEN the pictures. Is each one better than its simple model at the bottom of the picture? If not, take the added parts away again. Repair only what one would notice from two steps away, then go on. No written judgement is needed for these.`)
 }
-if (!calm) quickStep()
+if (!calm) { if (!rows.some(r => isMain(r) && !has(r[0]))) gate('gate-large', '6 of 9, after the large things'); quickStep(); gate('gate-small', '6 of 9, after the small things') }
 const waiting = [...new Set(places.filter(p => !p.ready).map(p => p.name))], placed = [...new Set(places.filter(p => p.ready).map(p => p.name))], before = result('placed')?.names, drafted = result('draft')
 if (calm && before) {
   const fresh = placed.filter(n => !before.includes(n))
@@ -435,7 +474,7 @@ Then write one line into REVIEW.md:  MAIN VIEW: <the user's words, or NOT ASKED 
 }
 
 // 9 ---------------------------------------------------------------- final
-const last = ['bake', 'light', 'check', 'walkaround', 'objects', 'flicker', 'around', 'capture', 'compare', 'webgpu'], open = last.filter(k => { const r = result(k); return !r || !r.fresh || (k === 'compare' ? false : !r.ok) || (k === 'bake' && !r.full) })
+const last = ['bake', 'light', 'check', ...(strict ? ['judge'] : []), 'walkaround', 'objects', 'flicker', 'around', 'capture', 'compare', 'webgpu'], open = last.filter(k => { const r = result(k); return !r || !r.fresh || (k === 'compare' ? false : !r.ok) || (k === 'bake' && !r.full) })
 if (open.length) say('9 of 9: final test at full quality', `
 Not yet valid: ${open.join(', ')}
 Run:  npm run verify     (several minutes: use a timeout of 20 minutes or run it in the background; started again, it skips what already passed)

@@ -19,6 +19,7 @@ export interface Surf {
   floor?: boolean // kind 'scan': a walked-on floor with reflections
   cut?: boolean // the picture has holes (leaves)
   model?: boolean // part of a downloaded model
+  made?: boolean // part of a model made with npm run cad
   sky?: boolean
   stain?: boolean // kind 'glass': coloured glass that also colours the light behind it
   joint?: { w: number; h: number; gap: number; shift?: number; color: number } // kind 'scan': joints cut into a surface without joints
@@ -54,6 +55,9 @@ export interface Bucket {
   col: number[]
   gain: number[]
   idx: number[]
+  /** owner of each geo() call, from this index on: read by npm run judge */
+  own: [number, string][]
+  calls: Map<string, number>
 }
 /** The same small thing at many places. */
 export interface Swarm {
@@ -62,6 +66,7 @@ export interface Swarm {
   at: THREE.Matrix4[]
   far: number
   room: string
+  own: string
 }
 export interface AreaLight {
   c: THREE.Vector3
@@ -91,6 +96,8 @@ export class Builder {
   parts: { c: THREE.Vector3; r: number; color: number; print: number }[] = []
   swarms: Swarm[] = []
   private inRoom = ''
+  /** what is being built now: '#3' = line 3 of LAYOUT, else the name of an object */
+  owner = ''
   /** Everything built inside fn belongs to this room and is not drawn while nobody can see into it: see ROOMS in config.ts. */
   room(name: string, fn: () => void) {
     const was = this.inRoom
@@ -116,7 +123,7 @@ export class Builder {
     const box = new THREE.Box3()
     for (const k of b.buckets.values()) for (let i = 0; i < k.pos.length; i += 3) box.expandByPoint(_v.set(k.pos[i], k.pos[i + 1], k.pos[i + 2]))
     const size = box.getSize(new THREE.Vector3()).length()
-    this.swarms.push({ name, b, at, far: far ?? Math.max(6, size * 400), room: this.inRoom })
+    this.swarms.push({ name, b, at, far: far ?? Math.max(6, size * 400), room: this.inRoom, own: this.owner })
     const c = new THREE.Vector3()
     for (const m of at) {
       for (const p of b.parts) this.parts.push({ ...p, c: p.c.clone().applyMatrix4(m) })
@@ -172,8 +179,11 @@ export class Builder {
     const outer = this.openBox,
       start = this.parts.length,
       box = (this.openBox = new THREE.Box3()),
-      before = this.placed
+      before = this.placed,
+      was = this.owner
+    this.owner ||= name
     this.at(x, y, z, ry, fn)
+    this.owner = was
     const mine = this.parts.slice(start),
       front = new THREE.Vector3(Math.sin(ry), 0, Math.cos(ry)).transformDirection(this.top)
     this.objects.push({
@@ -209,7 +219,9 @@ export class Builder {
       this.inRoom ? 'room:' + this.inRoom : '',
     ].join('|')
     let b = this.buckets.get(key)
-    if (!b) this.buckets.set(key, (b = { key, surf: s, room: this.inRoom, pos: [], nor: [], uv: [], col: [], gain: [], idx: [] }))
+    if (!b) this.buckets.set(key, (b = { key, surf: s, room: this.inRoom, pos: [], nor: [], uv: [], col: [], gain: [], idx: [], own: [], calls: new Map() }))
+    if (b.own.at(-1)?.[1] !== this.owner) b.own.push([b.idx.length, this.owner])
+    b.calls.set(this.owner, (b.calls.get(this.owner) ?? 0) + (s.model ? Math.min(24, Math.max(1, Math.round((g.index ? g.index.count : g.attributes.position.count) / 900))) : 1))
     g = splitLong(g)
     const w = m ? _m.multiplyMatrices(this.top, m) : _m.copy(this.top)
     _n.getNormalMatrix(w)

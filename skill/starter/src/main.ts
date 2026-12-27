@@ -141,7 +141,14 @@ async function start() {
     sunSeen = sunAt
   light.day(sunAt)
   light.mood(night)
-  light.capture(night, hide)
+  // the room may be cut open for a camera behind the wall; mirrors must still see the whole room
+  const capture = () => {
+    const cut = all.enabled
+    all.enabled = false
+    light.capture(night, hide)
+    all.enabled = cut
+  }
+  capture()
   setMoodLabel(night > 0.5)
   showWater(cam)
   const torch = LIGHT.torch ? new Torch(scene, cam, room) : null
@@ -226,7 +233,7 @@ async function start() {
     }
     if (night === target && captured !== target) {
       captured = target
-      light.capture(night, hide)
+      capture()
     }
     if (FRAMES > 1 && !frozen) {
       // there and back: the path ends where it began only if you wrote it that way
@@ -236,7 +243,7 @@ async function start() {
       light.day(sunAt)
       if (Math.abs(sunAt - sunSeen) > 0.15) {
         sunSeen = sunAt
-        light.capture(night, hide)
+        capture()
       }
     }
     torch?.update()
@@ -297,7 +304,7 @@ async function start() {
       },
       sun(at: number) {
         light.day((sunAt = sunSeen = at))
-        light.capture(night, hide)
+        capture()
         optics.reset()
       },
       set(view: string | View, nightNow: boolean) {
@@ -308,7 +315,7 @@ async function start() {
         if (!alone) animate(t, 0, parts, cam.position, frozen)
         rest()
         for (const o of [...room.children, ...crowd.children]) o.visible = true
-        light.capture(night, hide)
+        capture()
         setMoodLabel(nightNow)
         optics.reset()
         rendered = 0

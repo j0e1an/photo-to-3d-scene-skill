@@ -6,6 +6,7 @@ const names = {
   bake: 'Light baked',
   light: 'Light data',
   check: 'Walking and controls',
+  ...(existsSync('panel.json') && !existsSync('IMPROVE.md') ? { judge: 'The strict judge' } : {}),
   walkaround: 'No holes, enough detail',
   objects: 'Objects photographed',
   flicker: 'Nothing shimmers',
@@ -20,6 +21,9 @@ for (const [k, label] of Object.entries(names)) {
     `${label.padEnd(26)} ${!r ? 'NOT RUN' : (r.ok ? 'passed' : 'FAILED') + (r.fresh ? '' : ', but the scene was changed afterwards: NOT VALID ANY MORE') + (k === 'bake' && !r.full ? ' (draft quality only)' : '')}`,
   )
 }
+const J = existsSync('panel.json') && result('judge')
+if (J) console.log(`Judge: ${J.points} of 100 points.${J.faults?.length ? ' Still wrong: ' + J.faults.slice(0, 6).map((f) => `${f.thing} (${f.kind})`).join('; ') : ''}`)
+if (existsSync('BRIEF.md')) for (const l of readFileSync('BRIEF.md', 'utf8').split('\n').filter((l) => l.startsWith('|') && l.includes('ON PURPOSE:'))) console.log(`Judge overruled: ${l.split('|')[1].trim()}: ${l.split('ON PURPOSE:')[1].replace(/\|\s*$/, '').trim()}`)
 const choice = existsSync('CHOICE.md') ? readFileSync('CHOICE.md', 'utf8').split('\n').filter((l) => l.startsWith('- ')) : []
 if (choice.some((l) => l.includes('___'))) console.log('Asked the user             NOT YET about: ' + choice.filter((l) => l.includes('___')).map((l) => l.slice(2).split(/[:.,(]/)[0].trim()).join('; '))
 else console.log(choice.some((l) => l.includes('NOT ASKED')) || !choice.length ? 'Reference photographs       CHOSEN WITHOUT THE USER. Say this first, and ask whether the look is right.' : 'Reference photographs       confirmed by the user, as written in CHOICE.md')

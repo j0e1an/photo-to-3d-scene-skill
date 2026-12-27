@@ -210,6 +210,37 @@ If you have an image tool of your own (for example a ComfyUI MCP server with `te
 
 Gemini (Nano Banana), ChatGPT images or any other generator work the same way: `npm run paint` prints prompt, size and file name when no server answers. The same goes for `surface`, `panel` and `item`. Which source for which thing: "Where each thing comes from" in SKILL.md.
 
+## Exact shapes: npm run cad
+
+A real CAD kernel (OpenCASCADE through replicad, as in FreeCAD) that you drive with plain JavaScript. `npm run cad` alone prints all its words. It is fetched once (50 MB) and only runs while you build; the finished scene contains only the shapes.
+
+**Begin with `npm run cad -- --start`.** It writes `models/<name>.cad.mjs` for every approved simple model, with the right size, place and direction. Then open such a file and add to it:
+
+```js
+export default (c) => {
+  // was there: body with a cut-out for the basin
+  c.part('body', c.block(0.88, 0.71, 0.48, { edge: 0.004 }).at(0, 0.05, 0).cut(room), '#f6f5f1', { rough: 0.35 })
+  // added: two doors with a gap of 3 mm, a handle bent from one bar, a seal
+  for (const s of [-1, 1]) c.part(`door ${s}`, c.block(0.4365, 0.66, 0.018, { edge: 0.002 }).at(s * 0.2197, 0.07, 0.249), '#f7f6f3', { rough: 0.3 })
+  c.part('handle', c.sweep([[-0.06, 0.66, 0.258], [-0.06, 0.66, 0.285], [0.06, 0.66, 0.285], [0.06, 0.66, 0.258]], 0.005, { bend: 0.01 }).at(-0.2, 0, 0), '#c8ccd0', c.chrome)
+}
+```
+
+How to see a shape: **what is the outline from the front, from the side, from above, and which one stays the same all the way along?** The same from front to back: `c.plate`. The same all round: `c.turn`. A line with a thickness: `c.sweep`. Changing on the way up: `c.loft`. A curve with a name (oval, wave, gear): `c.formula`. Then `.cut` what is hollow and `.round` what a hand would touch.
+
+- `.round` before `.cut` when a round-over fails; no two faces exactly on each other: move one by 0.0005.
+- The zero point of the file stays: `K.model(b, '<name>', 0, 0, 0)`. Parts that move alone: `{ part: '<name>' }`.
+- `{ glow: 1.5 }` is bright but lights nothing: add `b.light`. Patterns, prints and labels go on top in `src/objects.ts` (`K.scan`, `b.panel`).
+- Not for leaves, cloth in folds, food, animals: download or `sculpt`.
+
+## The strict judge: npm run judge
+
+It sends rays through your room and through the approved one (`panel.json`, `rough.mjs`) and compares: missing, moved, hidden, sticking out, another shape, holes in walls, black places, black behind doors. Then it measures each finished thing against `scripts/facts.mjs`, where real things are described in numbers. Then colours and stains in the photograph 01.
+
+- A thing that is not in that table, or really is otherwise: `"need": { "bowl": 0.1, "round": 0.3, "pieces": 8 }` or `"need": {}` in its line in `panel.json`.
+- `ON PURPOSE: <photograph and why>` in its row in BRIEF.md waves a fault through. The user reads it in the report.
+- It keeps the best state it has seen: `npm run judge -- --back`.
+
 ## Models built with Sculta
 
 [Sculta](https://github.com/wrong-nebula/sculta) is a small free modelling program (GPL-3.0) that `npx` fetches at the first use; no graphics card, no account. You write what the thing consists of, it cuts, rounds and joins it exactly. Use it for made things whose shape matters: machines, taps, handles, lamps, tools, door closers, seats, railings with bends. For a plain box or shelf `b.box` is quicker, and three.js code does the same work if you know it better ([how](realism.md#from-a-picture-to-threejs-code)); for soft or grown things use a download or `sculpt`.

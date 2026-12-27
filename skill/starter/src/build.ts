@@ -56,7 +56,8 @@ export function grey(b: Builder, x0: number, x1: number, y0: number, y1: number,
 /** Puts everything from src/layout.ts into the scene: the real object when it is ready, a grey block until then. */
 export function placeAll(b: Builder, solid?: Obstacle[]) {
   plan.placing = true
-  for (const p of LAYOUT) {
+  for (const [i, p] of LAYOUT.entries()) {
+    b.owner = ''
     if (moves(p.name)) {
       if (solid && !p.through) blocks(p, solid)
       continue // built by movers()
@@ -65,11 +66,13 @@ export function placeAll(b: Builder, solid?: Obstacle[]) {
       ry = p.ry ?? 0,
       make = OBJECTS[p.name]
     if (p.ready && !make) throw new Error(`src/layout.ts says "${p.name}" is ready, but src/objects.ts has no object of this name`)
+    b.owner = '#' + i
     if (p.ready) b.object(p.name, p.x, y, p.z, ry, () => make(b))
     else b.at(p.x, y, p.z, hasRough(p.name) ? 0 : ry, () => rough(b, p.name, p.size))
     if (!solid || p.through || y > 1.9) continue
     solid.push(footprint(p))
   }
+  b.owner = ''
   plan.placing = false
 }
 

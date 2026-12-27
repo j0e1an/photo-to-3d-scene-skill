@@ -22,6 +22,7 @@ for (const [name, args] of [
   ['light', ['lint:probes']],
   ['build', ['build']],
   ['check', ['check']],
+  ...(existsSync('panel.json') && existsSync('rough.mjs') && !existsSync('IMPROVE.md') ? [['judge', ['judge']]] : []),
   ['walkaround', ['walkaround']],
   ['objects', ['objects']],
   ['flicker', ['flicker']],

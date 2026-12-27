@@ -43,7 +43,11 @@ The nine steps:
 8. **Atmosphere** and comparing with the photograph, then turning round.
 9. Final test.
 
-**Simple does not mean ugly.** The simple model has the right outline, size, place and colour; only small parts are missing. Details are added ON it (`K.simple`), the biggest thing first, and each is finished and in the room before the next begins. A detailed thing that looks worse than its simple model does not go into the room.
+**Simple does not mean ugly.** The simple model has the right outline, size, place and colour; only small parts are missing. `npm run cad -- --start` turns all of them into exact shapes at once. Details are added ON those, the biggest thing first, and each is finished before the next begins.
+
+**You are not the judge.** `npm run judge` is. It measures the room against the approved one and against what real things are like: does the basin hold water, does the mirror reflect, is there glass in the window, is there a hole beside it, is it black behind the door, did the walls turn yellow. It names every fault, the worst first, and marks them in `shots/judge/faults.jpg`. Repair what it names. PASS is the least, not the goal: it cannot see beauty.
+
+**You do not know sizes. Nobody remembers them.** `npm run size -- "Tokyo Metro 2000 series"` looks them up, `npm run size -- door chair` gives the usual ones; the rest is measured in the photograph.
 
 After step 5 the scene is complete at any moment and only gets better: if time runs out, stop between two things.
 
@@ -62,8 +66,8 @@ Go down the list and take the first that gives a thing that looks like the photo
 | You need | First | Then | Then |
 | --- | --- | --- | --- |
 | **Surface** (floor, wall, wood, metal) | `npm run find -- texture` (Poly Haven, ambientCG) | `npm run surface` with an image generator | drawn in code |
-| **General object** (chair, plant, crate, food) | `npm run find -- model` (Poly Haven, Amazon Berkeley Objects, Google Scanned Objects) | Sculta, or `sculpt` | code |
-| **Made object with exact shape** (machine, tap, handle, lamp, furniture with round-overs) | **Sculta:** write `models/<name>.sculta`, then `npm run sculta -- <name>` | **three.js code** built after the picture: `b.box`, `b.geo`, or a whole `THREE.Group` with `K.three` ([how](references/realism.md#from-a-picture-to-threejs-code)) | |
+| **General object** (chair, plant, crate, food) | `npm run find -- model` (Poly Haven, Amazon Berkeley Objects, Google Scanned Objects) | `npm run cad`, or `sculpt` | code |
+| **Made object with exact shape** (machine, tap, handle, lamp, furniture with round-overs) | **`npm run cad`:** exact shapes from formulas, in plain JavaScript ([how](references/engine-guide.md#exact-shapes-npm-run-cad)); `-- --start` makes them from the approved simple models | Sculta (`npm run sculta`, a language of its own) | three.js code with `K.three` ([how](references/realism.md#from-a-picture-to-threejs-code)) |
 | **Irregular solid object** (fried food, figure, soft toy) | `npm run find -- model` | `npm run sculpt` (picture to model, ComfyUI) | leave it out; a lump is worse |
 | **Picture** (label, packet, poster, menu, view of the scene, picture of one thing) | an image generator, see below | a crop of the photograph, only as a model to build after | drawn in code |
 | **Sky, view outside** | `npm run find -- sky` | an image generator | |
@@ -103,7 +107,7 @@ Each time **stop and wait** for the answer. An error or a notice from the questi
 7. **Units are metres**, y = 0 is the floor, the long axis runs along z.
 8. **Light comes only from lamps** with `b.light(...)`, and from the sun and sky with `LIGHT.sun`. No ambient or point lights.
 9. **Nothing that people buy, open or operate is a plain coloured block.** It has a label, a joint, a handle, an inside.
-10. **Download the general, build the special.** Chairs, plants, crates, clocks, food, wood, plaster: search with `npm run find` first (step 4) and take what looks like the photograph. Machines, fittings and furniture you build, with Sculta (`npm run sculta`) or in three.js code; signs you draw; packets, labels and posters get their picture from `npm run paint`; irregular solid things that no collection has (fried food, figures) come from `npm run sculpt`. Only free licences, always credited.
+10. **Download the general, build the special.** Chairs, plants, crates, clocks, food, wood, plaster: search with `npm run find` first (step 4) and take what looks like the photograph. Machines, fittings and furniture you build with `npm run cad`, never from bare boxes; signs you draw; packets, labels and posters get their picture from `npm run paint`; irregular solid things that no collection has (fried food, figures) come from `npm run sculpt`. Only free licences, always credited.
 11. **No pure colours** (`0xffffff`, `0x000000`, `0xff0000`), and no rainbow: take the colours from the photographs.
 12. **Do not edit `src/engine/`** unless a reference tells you to.
 13. **Do not cut output with `tail`, `head` or `grep`.** The commands here print little, and a pipe hides the exit code. Use `npm run -s <command>`.
@@ -118,6 +122,9 @@ Each time **stop and wait** for the answer. An error or a notice from the questi
 | `npm run try -- 01 03` | Draft light, build, photographs 01 and 03. After every change in the room | 10 s to 2 min |
 | `npm run studio -- "name" "name"` | Things alone in even light from four sides, beside their pictures | 25 s |
 | `npm run panel` | The simple model of the whole place, from `panel.json` and `rough.mjs` (example: `examples/bathroom`); `-- --real` shows it with real materials | 3 s; 2 to 4 min |
+| `npm run cad -- --start`, `npm run cad -- <name>` | All approved simple models as exact shapes; one model built again after a change. Without a name: the words | 10 to 60 s; 2 s |
+| `npm run judge`, `-- "name"`, `-- --back` | Measures and names every fault; one thing only; back to the best state | 5 s |
+| `npm run size -- "maker and model"` | Real dimensions, looked up | 2 s |
 | `npm run plan` | Drawing from above; finds what overlaps, floats or is in the way | 3 s |
 | `npm run find -- model "stool"`, `npm run add -- model <id>` | Free models, textures, skies | 10 s |
 | `npm run item`, `npm run views` | The picture of one thing, and its missing sides | 5 s; 2 min |

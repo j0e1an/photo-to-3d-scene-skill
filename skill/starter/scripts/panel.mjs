@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'vite'
 import { launch } from './browser.mjs'
 import { findServer, run, upload } from './comfy.mjs'
+import { oddSizes } from './sizes.mjs'
 import { record } from './status.mjs'
 
 const form = `{
@@ -80,6 +81,7 @@ for (const [i, a] of T.entries())
       const over = (k, ka) => (a.size[k] + b.size[k]) / 2 - Math.abs(a.at[ka] - b.at[ka]), up = Math.min(a.at[1] + a.size[1], b.at[1] + b.size[1]) - Math.max(a.at[1], b.at[1])
       if (Math.min(over(0, 0), over(2, 2), up) > 0.05) bad.push(`${a.name} and ${b.name} stand in each other`)
     }
+for (const o of oddSizes(T)) bad.push(`${o}. Is it really so? Then say where the size comes from: "sizeFrom": "..."`)
 if (bad.length) stop('correct these in panel.json:\n  ' + bad.join('\n  '))
 
 mkdirSync('refs/invented/mine', { recursive: true })

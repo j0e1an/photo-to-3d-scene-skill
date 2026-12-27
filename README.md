@@ -88,7 +88,9 @@ Run `npm run build` before `check` or `capture`, and `npm run bake` after moving
 
 1. **Plan.** Real photographs, chosen with you. From them a simple 3D model of the whole place that you approve from four sides ([example](skill/examples/bathroom)).
 2. **Version 1.** The whole room, walkable: real surfaces, its real light, and the simple model of every thing in its place. From here on the scene is complete at any moment and only gets better.
-3. **Details, the largest things first.** Each of the few things that fill the view stands alone in a small studio beside its picture until it is right, then replaces its simple model. Then the small things, in groups. They are downloaded from free collections, modelled with [Sculta](https://github.com/wrong-nebula/sculta), written in three.js, or made from a picture.
+3. **Details, the largest things first.** Each of the few things that fill the view stands alone in a small studio beside its picture until it is right, then replaces its simple model. Then the small things, in groups. One command turns all approved simple models into exact shapes with a real CAD kernel ([replicad](https://github.com/sgenoud/replicad) on OpenCASCADE): round-overs, hollows, mirrors, glass. The AI only adds details. General things are downloaded from free collections or made from a picture.
+
+The AI does not judge its own work: `npm run judge` measures the room against the approved plan and against what real things are like (a basin holds water, a mirror reflects, nothing is black behind a door), and names every fault. `npm run size` looks up real dimensions, so that nothing is guessed.
 4. **Movement, atmosphere,** and comparing with the photographs.
 
 You are asked three times: for photographs, which one comes closest, and whether the plan is right. If you say "thorough", every single thing gets this care and you check more steps. An existing scene can be improved without building it again.
@@ -98,7 +100,7 @@ Where things come from, freely mixed:
 | | |
 | --- | --- |
 | Textures, skies, general models | Poly Haven, ambientCG, Amazon Berkeley Objects, Google Scanned Objects (searched together, licence and credit handled) |
-| Exact objects: machines, fittings, furniture | Sculta scripts, or three.js code built after a picture; any `THREE.Group` can be used |
+| Exact objects: machines, fittings, furniture | `npm run cad`: a real CAD kernel (OpenCASCADE via replicad) driven by short JavaScript files; Sculta or three.js code also work |
 | Labels, posters, views, item pictures | A [ComfyUI](https://github.com/comfyanonymous/ComfyUI) server of your own (`COMFYUI_URL`), Gemini (Nano Banana), ChatGPT, or any other image tool: without a server the commands print the prompts |
 | Irregular solid things: food, figures | From a picture to a model, with ComfyUI and Hunyuan3D |
 

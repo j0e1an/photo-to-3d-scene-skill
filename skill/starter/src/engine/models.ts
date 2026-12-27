@@ -70,8 +70,11 @@ async function loadModel(id: string) {
       rough *= r
       metal *= k
     }
-    rough = Math.min(1, Math.max(0.1, Math.round(rough * 10) / 10)) // few steps, so that parts can be drawn together
-    metal = metal > 0.5 ? 0.9 : 0
+    if (info.own) metal = metal > 0.5 ? 1 : 0 // made with exact values: a mirror stays a mirror
+    else {
+      rough = Math.min(1, Math.max(0.1, Math.round(rough * 10) / 10)) // few steps, so that parts can be drawn together
+      metal = metal > 0.5 ? 0.9 : 0
+    }
     const colour = m.color.getHex()
     let surf: Surf
     if (m.transmission > 0 || (m.transparent && !m.map)) surf = S(colour, 0.05, 0, { kind: 'glass', opacity: 0.12 })
@@ -114,8 +117,8 @@ async function loadModel(id: string) {
       for (let i = 0; i < uv.count; i++)
         uv.setXY(i, Math.min(1, Math.max(0, (uv.getX(i) - ou) / nu)), 1 - Math.min(1, Math.max(0, (uv.getY(i) - ov) / nv)))
       surf = { ...print(c, rough), color: colour, metal, cut }
-    } else surf = S(colour, rough, metal)
-    out.push({ part: top.name || mesh.name, geo, surf: { ...surf, model: true } })
+    } else surf = S(colour, rough, metal, info.own && m.emissive && Math.max(m.emissive.r, m.emissive.g, m.emissive.b) > 0 ? { gain: m.emissiveIntensity, fixture: 'main' } : {})
+    out.push({ part: top.name || mesh.name, geo, surf: { ...surf, model: true, made: info.own } })
   }
   models.set(id, out)
 }
@@ -177,7 +180,9 @@ export function model(b: Builder, id: string, x: number, y: number, z: number, r
   const size = box.getSize(new THREE.Vector3()),
     mid = box.getCenter(new THREE.Vector3()),
     k = o.height ? o.height / size.y : o.width ? o.width / size.x : 1
-  const m = new THREE.Matrix4().makeScale(k, k, k).multiply(new THREE.Matrix4().makeTranslation(-mid.x, -box.min.y, -mid.z))
+  // a model of npm run cad was drawn round its own zero point, which stays: a basin hangs below it
+  const m = new THREE.Matrix4().makeScale(k, k, k)
+  if (!MODELS[id].own) m.multiply(new THREE.Matrix4().makeTranslation(-mid.x, -box.min.y, -mid.z))
   b.at(x, y, z, ry, () => {
     for (const p of list) b.geo(o.tint === undefined ? p.surf : { ...p.surf, color: o.tint }, p.geo, m)
     if (o.solid) {

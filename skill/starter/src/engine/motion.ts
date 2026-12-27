@@ -19,6 +19,7 @@ export function movers(): Moving[] {
     const b = new Builder()
     if (p.ready && !OBJECTS[p.name]) throw new Error(`src/layout.ts says "${p.name}" is ready, but src/objects.ts has no object of this name`)
     plan.placing = true
+    b.owner = '#' + LAYOUT.indexOf(p)
     if (p.ready) b.object(p.name, p.x, p.y ?? 0, p.z, p.ry ?? 0, () => OBJECTS[p.name](b))
     else b.at(p.x, p.y ?? 0, p.z, hasRough(p.name) ? 0 : (p.ry ?? 0), () => rough(b, p.name, p.size))
     plan.placing = false
