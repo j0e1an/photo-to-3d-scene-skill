@@ -1,6 +1,7 @@
 // npm run panel              A simple 3D model of the whole place, seen from four sides: refs/invented/sheet.jpg. The user approves THIS. Fast, no image server.
 // npm run panel -- --real    afterwards, if wanted: an image model gives these four views real materials: refs/invented/mood.jpg. Only a mood; it decides nothing.
 // Reads panel.json (what stands where, in metres) and rough.mjs (a simple, recognizable shape for each thing). All views come from one model, so they show ONE place.
+import { requirePhoto } from './evidence.mjs'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'vite'
 import { launch } from './browser.mjs'
@@ -58,6 +59,7 @@ if ((p.style ?? '').length < 60) stop('"style" is too short: place, time, light,
 const main = String(p.main ?? ''),
   photo = `refs/${main}.jpg`
 if (!/^\d\d$/.test(main) || !existsSync(photo)) stop('"main" must be the number of the main photograph in refs/, like "07"')
+requirePhoto(main, true)
 if (!(p.differs ?? '').trim()) stop('"differs" is missing: compare your list with the main photograph. Which large things of it are left out or replaced, and who decided it? "nothing" if all are there')
 if (!existsSync('rough.mjs')) stop('write rough.mjs too: a recognizable shape for each thing. Plain boxes are not enough; nobody can judge them')
 const num = (a, n) => Array.isArray(a) && a.length === n && a.every(Number.isFinite),

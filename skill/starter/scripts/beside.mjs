@@ -1,5 +1,6 @@
 // Runs before every build: public/beside/ = the reference pictures with their cameras, for the mini map in the corner of the page (key M).
 // The main photograph (camera of npm run match) and the four views of npm run panel (with real materials if they were made, else the simple model).
+import { usable } from './evidence.mjs'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { sideCams } from './cams.mjs'
 const spots = [], out = 'public/beside/',
@@ -21,13 +22,9 @@ const shape = (f) => {
 const cam = existsSync('src/match.ts') ? JSON.parse(readFileSync('src/match.ts', 'utf8').match(/= (\{.*\})/)?.[1].replace(/(\w+):/g, '"$1":').replace(/""/g, '"').replace(/'/g, '"') ?? 'null') : null,
   ref = cam?.ref ?? (existsSync('CHOICE.md') ? readFileSync('CHOICE.md', 'utf8').match(/^- Main photograph.*?: .*?(\d\d)/m)?.[1] : null),
   photo = cam && ref && `refs/${ref}.jpg`
-if (photo && existsSync(photo)) {
-  // a main picture that was painted from a photograph is not a photograph: say so, and show the real one too
-  const line = existsSync('CHOICE.md') ? (readFileSync('CHOICE.md', 'utf8').match(/^- Main photograph.*$/m)?.[0] ?? '') : '',
-    made = /GENERATED/i.test(line), from = line.match(/GENERATED[^0-9]*(\d\d)\b/i)?.[1],
-    at = { pos: cam.pos, look: cam.look, fov: cam.fov, shift: cam.shift }
-  spots.push({ name: made ? 'main picture' : 'main photo', kind: made ? 'generated' : 'photo', file: put(photo, 'main.jpg'), aspect: shape(photo), ...at })
-  if (made && from && from !== ref && existsSync(`refs/${from}.jpg`)) spots.push({ name: 'real original', kind: 'source', file: put(`refs/${from}.jpg`, 'real.jpg'), aspect: shape(`refs/${from}.jpg`), ...at })
+if (photo && usable(ref, true)) {
+  const at = { pos: cam.pos, look: cam.look, fov: cam.fov, shift: cam.shift }
+  spots.push({ name: 'main photo', kind: 'photo', file: put(photo, 'main.jpg'), aspect: shape(photo), ...at })
 }
 let plan = null
 try { plan = JSON.parse(readFileSync('panel.json', 'utf8')) } catch {}

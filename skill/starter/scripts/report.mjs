@@ -1,5 +1,6 @@
 // npm run report   Prints what was really measured. Copy it into your final message; do not write numbers from memory.
-import { existsSync, readFileSync } from 'node:fs'
+import { role } from './evidence.mjs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { result } from './status.mjs'
 import { changedTools } from './tools.mjs'
 // the final test repeats only what failed: what passed in it stays valid
@@ -34,6 +35,15 @@ if (existsSync('BRIEF.md')) for (const l of readFileSync('BRIEF.md', 'utf8').spl
 const choice = existsSync('CHOICE.md') ? readFileSync('CHOICE.md', 'utf8').split('\n').filter((l) => l.startsWith('- ')) : []
 if (choice.some((l) => l.includes('___'))) console.log('Asked the user             NOT YET about: ' + choice.filter((l) => l.includes('___')).map((l) => l.slice(2).split(/[:.,(]/)[0].trim()).join('; '))
 else console.log(choice.some((l) => l.includes('NOT ASKED')) || !choice.length ? 'Reference photographs       CHOSEN WITHOUT THE USER. Say this first, and ask whether the look is right.' : 'Reference photographs       confirmed by the user, as written in CHOICE.md')
+if (existsSync('refs')) {
+  const ids = readdirSync('refs').filter(f => /^\d\d\.jpg$/.test(f)).map(f => f.slice(0, 2))
+  console.log('Source review (classification only): ' + ids.map(id => id + '=' + role(id)).join(', '))
+  const main = choice.find(l => l.startsWith('- Main photograph'))?.split(': ').pop()?.match(/\d\d/)?.[0]
+  if (role(main) !== 'scene') console.log('FAILED: main photograph missing or unreviewed. Repeat source review and comparison.')
+  if (existsSync('refs/concepts')) console.log('Generated design studies in refs/concepts/ are excluded from measurement.')
+}
+const issues = existsSync('REVIEW.md') && readFileSync('REVIEW.md', 'utf8').split('\n').filter(l => /\b(UNTESTED|FAILED)\b/.test(l))
+if (issues?.length) console.log(issues.join('\n'))
 const m = existsSync('REVIEW.md') && readFileSync('REVIEW.md', 'utf8').match(/^MAIN VIEW:.*$/m)
 if (m) console.log('THE MAIN VIEW STILL DIFFERS CLEARLY FROM THE PHOTOGRAPH. ' + m[0])
 const changed = changedTools()

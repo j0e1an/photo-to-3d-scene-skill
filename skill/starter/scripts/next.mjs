@@ -1,4 +1,5 @@
 // npm run next   Says what to do now, and only that. It reads the files and test results, so finished steps are recognised by themselves.
+import { role, usable } from './evidence.mjs'
 import { existsSync, readFileSync, readdirSync, copyFileSync, mkdirSync } from 'node:fs'
 import { record, result } from './status.mjs'
 import { changedTools } from './tools.mjs'
@@ -8,7 +9,9 @@ import { bySculta, flat as thinThing, itemPicture, mainThings, missingSides, slu
 
 const read = f => (existsSync(f) ? readFileSync(f, 'utf8').replace(/\r\n/g, '\n') : ''), blanks = t => (t.match(/___/g) ?? []).length
 const say = (title, text) => { console.log(`\nSTEP ${title}\n\n${text.trim()}\n\nWhen this is done, run "npm run next" again. Do not start with a later step. This command is your only list: keep none of your own, also after your memory was summarized.`); process.exit(0) }
-const photos = existsSync('refs') ? readdirSync('refs').filter(f => /^\d+\.jpg$/.test(f)) : []
+const candidates = existsSync('refs') ? readdirSync('refs').filter(f => /^\d+\.jpg$/.test(f)) : []
+const photos = candidates.filter(f => usable(f.slice(0, -4)))
+const scenes = photos.filter(f => usable(f.slice(0, -4), true)).map(f => f.slice(0, -4))
 const guide = 'the skill folder, references/'
 const calm = thorough()   // the slow way, only when the user wants it
 
@@ -61,26 +64,34 @@ Ask the user, in their language, all in one message:
    I will ask you two more times: which photograph, and whether my plan is right. Then I build it to the end. If you want to check every step instead, say: thorough."
 ${ask}
 Write the answer into CHOICE.md (and  thorough  behind Pace, only if they asked for it;  sculta  behind Shapes, if they want Sculta). Save attached pictures into refs/mine/, then run  npm run refs`)
-if (photos.length < (existsSync('refs/mine') && readdirSync('refs/mine').length ? 1 : 6) || !existsSync('refs/sheet.jpg')) say('2 of 9, part B: find photographs of the real place', `
-There are ${photos.length} photographs in refs/. ${photos.length >= 3 ? 'The photographs of the user lead; add others only for what they do not show.' : 'You do not know what the place looks like until you have looked. Memory gives a cliche.'}
-EVERYTHING THE USER NAMED must be in the photographs, not only the place. A photograph of the right place without it is the wrong photograph: you would copy its things instead of theirs.
-First find the TRADE NAME of each wish. How does somebody call it who sells it? Write down three names, search each of them, take the one that finds it. ("benches that come out of the wall" = retractable bleachers, telescopic seating)
-Run 2 to 4 searches of 2 or 3 simple English words, never a sentence:  npm run refs -- "<place> <trade name>" "<place> interior" "<trade name>" --must=<word of the trade name>
-Read what it prints: words that were given up are NOT in these photographs.
-OPEN refs/sheet.jpg. Delete useless pictures from refs/ (wrong place, drawings), search again until 6 or more are good.
-Then open the 3 best ones singly.
-If the search fails or you have no internet, tell the user so and ask for photographs. Do not continue without any.`)
+const pending = candidates.filter(f => role(f.slice(0, -4)) === 'unreviewed')
+if (pending.length) say('2 of 9: check the sources before choosing', `
+OPEN refs/sources.txt and inspect these originals individually: ${pending.join(', ')}.
+Run npm run evidence -- 01=scene 02=detail 03=concept   (replace examples with your IDs).
+scene = original photograph of a place. detail = photograph useful only for an object or material.
+concept = generated, edited, rendered, drawn or uncertain. Inspect the source page if in doubt. User uploads also need classification.
+Never reclassify a concept as evidence. Keep it for design intent. Run npm run refs to refresh the sheet.
+For an old project with a generated main view, choose the original, refit its camera and rebuild affected crops and comparisons.`)
+const personal = existsSync('refs/mine') && readdirSync('refs/mine').some(f => !f.startsWith('.') && !f.startsWith('edit-'))
+if (!scenes.length || photos.length < (personal ? 1 : 6) || !existsSync('refs/sheet.jpg')) say('2 of 9, part B: collect original photographs', `
+${photos.length} reviewed photos. For uploads run npm run refs first. A user original leads.
+For words, find at least six useful photographs including a wide scene. Search separately for missing details by trade name:
+npm run refs -- "<place> interior" "<object> <place>" --must=<object>
+No original available? Ask for one or permission to research a real analogue. Preserve a supplied concept as the design brief.
+Keep different buildings separate. An example of a fitting cannot establish where it stood in this room.`)
 const wishes = choice.split('\n').find(l => l.startsWith('- Wishes'))?.replace(/^.*?\): /, '').trim()
-const kept = wishes?.split(';').map(w => w.trim()).filter(Boolean) ?? [], shown = w => (w.match(/\b\d\d\b/g) ?? []).filter(n => photos.includes(n + '.jpg'))
-if (wishes !== undefined && (wishes.includes('___') || !kept.length || kept.some(w => !w.includes('=') || !shown(w).length))) say('2 of 9, part B: is everything the user asked for in the photographs?', `
-${kept.length && !wishes.includes('___') ? 'Not shown by any photograph yet: ' + kept.filter(w => !w.includes('=') || !shown(w).length).join('; ') + '\n' : ''}Read the message of the user again, word by word. Every thing and every property in it is a wish, also "on both sides", "old", "at night".
+const kept = wishes?.split(';').map(w => w.trim()).filter(Boolean) ?? []
+const shown = w => [...w.matchAll(/\(([\d,\s]+)\)/g)].flatMap(m => m[1].split(',').map(id => id.trim()))
+const unsupported = kept.filter(w => !w.includes('=') || (!shown(w).length && !w.endsWith('[DESIGN]')) || shown(w).some(id => !photos.includes(id + '.jpg')))
+if (wishes !== undefined && (wishes.includes('___') || !kept.length || unsupported.length)) say('2 of 9, part B: is everything the user asked for in the photographs?', `
+${kept.length && !wishes.includes('___') ? 'Not shown by any photograph yet: ' + unsupported.join('; ') + '\n' : ''}Read the message of the user again, word by word. Every thing and every property in it is a wish, also "on both sides", "old", "at night".
 Open the photographs singly and fill in the line "Wishes" in CHOICE.md, one wish after the other, separated by ;   like this:
    chairs on both sides = retractable bleachers (04, 11); indoor court = school gymnasium (04, 07)
-Only numbers where you SEE it. No photograph shows it? In this order:
-1. search again with its other trade names:  npm run refs -- "<name>" "<place> <name>" --must=<name>
-2. put it into the best photograph of the place:  npm run refs -- --to=<number> "--add=<trade name, where, how many rows, colour>" --like=<number of a photograph that shows only this thing>
-Wide pictures of the whole empty room are worth more than people, details, or pictures from outside.`)
+Only cite reviewed photographs where you SEE the feature. Search separately for missing details.
+For an unobserved requirement use e.g. retractable seating = both long walls [DESIGN]. It remains mandatory.
+Never edit a photo to satisfy this check. Optional generated concepts stay in refs/concepts/.`)
 if (open_(1) || open_(2) || open_(3) || open_(4)) say('2 of 9, part C: let the user choose', `
+Scene candidates: ${scenes.join(", ")}. Only these can be the main photo. Identify details separately.
 Show the user the picture ${process.cwd()}/refs/sheet.jpg (attach it or give this path), and ask in one message:
   "Are these the look you want? Tell me the numbers that are right, the ONE that comes closest, and what you would like different."
 Add in two sentences what you understood: brightness, mood, how full, how new or worn.
@@ -88,19 +99,17 @@ ${ask}
 If they say these are wrong, delete them, search again with their words, and ask again.
 Then fill in the rest of CHOICE.md with their words, and delete the photographs they rejected. If the user was not asked, choose the numbers yourself and write "my own choice" behind them.`)
 const main = answer(3).match(/\d\d/)?.[0]
-if (!main || !photos.includes(main + '.jpg')) say('2 of 9, part C: let the user choose', 'The line "Main photograph" in CHOICE.md must name one file that exists in refs/, with two digits, like 07.')
-
-const without = kept.filter(w => !shown(w).includes(main))
-if (without.length && !/ON PURPOSE/.test(answer(3))) say('2 of 9, part C: the main photograph does not show what the user asked for', `
-Photograph ${main} does not show: ${without.join('; ')}
-The whole scene is built after this ONE photograph, so what is missing in it gets lost. Take one that shows everything, or make it:
-   npm run refs -- --to=${main} "--add=${without.map(w => w.split('=').pop().replace(/\(.*/, '').trim()).join(' and ')}, <where, how many, colour>" --like=<number of a photograph that shows it>
-OPEN the new picture. Write its number behind the wishes and as the main photograph in CHOICE.md; tell the user that it is generated.
-Only if it is something that no photograph can show (a movement, a sound), or the user chose this photograph themselves: write  ON PURPOSE: <why>  behind the number of the main photograph.`)
+if (!scenes.includes(main)) say('2 of 9: choose an original', `Main photograph must be a reviewed scene: ${scenes.join(', ')}. Keep any generated target as design intent only.`)
+const without = kept.filter(w => w.endsWith('[DESIGN]') || !shown(w).includes(main))
+const changes = without.length ? 'Required changes beyond the main photo: ' + without.join('; ') : ''
 
 // 3 ---------------------------------------------------------------- what is in them
-const reference = read('REFERENCE.md'), cited = new Set([...reference.matchAll(/\b(\d\d)\b(?=[^\n(]*\))/g)].map(m => m[1]).filter(n => photos.includes(n + '.jpg')))
+const reference = read('REFERENCE.md'), observations = reference.split('\n').filter(line => !line.startsWith('Fill in every')).join('\n'), cited = new Set([...observations.matchAll(/\b(\d\d)\b(?=[^\n(]*\))/g)].map(m => m[1]).filter(n => photos.includes(n + '.jpg')))
+const rejected = [...observations.matchAll(/\((\d\d(?:,\s*\d\d)*)\)/g)].flatMap(m => m[1].split(/,\s*/)).filter(id => !usable(id))
+if (rejected.length) say('3 of 9: correct citations', `Remove unsupported citations: ${rejected.join(', ')}. Mark unobserved facts UNKNOWN or DESIGN. Cite only reviewed originals.`)
 if (blanks(reference)) say('3 of 9: write down what you see', `
+${changes}
+Record DESIGN separately from observations. Mark hidden areas UNKNOWN and describe how to check them.
 Fill in REFERENCE.md (${blanks(reference)} blanks left). Keep the photographs open while you write.
 Name the photograph numbers behind each answer. The starter room is NOT a model for your scene: the photographs are, first of all refs/${main}.jpg, and the wishes in CHOICE.md.`)
 if (cited.size < Math.min(3, photos.length)) say('3 of 9: write down what you see', `
@@ -137,6 +146,8 @@ Fill in the upper part of BRIEF.md (${blanks(plan)} blanks left). Write whole se
 const panel = result('panel')
 if (!panel?.ok || (!panel.model && open_(7))) say('4 of 9, part D: see the whole scene before building it', `
 Make a simple 3D model of the whole place and show it from four sides. All views come from this one model, so they cannot contradict each other. Never paint views one by one from words: each becomes a different place.
+${changes}
+Put each required change in panel.json differs and BRIEF.md. Model it at full quality. Mark inferred placement guess: true.
 Look at the finished example first: ${guide.replace(/references\/$/, '')}examples/bathroom/panel.json and rough.mjs
 1. panel.json (npm run panel without the file shows its form): the room and the 6 to 25 most important things with size and place in metres, the same metres as match.json. Each thing once. SIZES ARE LOOKED UP, NEVER GUESSED:  npm run size -- "<maker and model>"  for everything that has a name (train, car, machine, building),  npm run size -- door chair counter  for everyday things; the rest is measured in the photograph beside them. Have you a web search tool (web_search, read_page)? Use it for official dimensions and rules: sports fields, vehicles, platforms, stairs, furniture of a brand. What refs/${main}.jpg shows is taken from it; the rest gets "guess": true.
    LINES AND FIELDS ON THE FLOOR are things too (a court, parking bays, a crossing): one line in panel.json, 0.01 high, size looked up, and what stands on them is placed after them (a hoop over the middle of its painted area, not beside it).
@@ -157,13 +168,14 @@ const thin = rows.filter(r => r.slice(0, 5).some(c => !c || c.includes('___')) |
 if (rows.length < (calm ? 12 : 6) || thin.length) say('4 of 9, part E: list every thing in the scene', `
 Go through refs/${main}.jpg and refs/invented/sheet.jpg from left to right, near to far, floor to ceiling, and fill the table in BRIEF.md: one row for each kind of thing, also the small ones and those that move. It has ${rows.length} rows (${calm ? 12 : 6} or more are needed).
 refs/invented/objects.txt has these rows ready from your panel: copy them, correct them, add what is missing.
+Label hidden parts INFERRED and requested changes DESIGN. Do not invent observations to meet a parts count.
 Small things come first, then what carries them (goods before the shelf, cups before the counter).
 ${thin.length ? `These rows are not complete, or name too few parts (${calm ? '8' : '8 for the largest things'}, separated by commas): ${thin.map(r => r[0]).slice(0, 8).join(', ')}` : ''}
 The sizes in match.json are measured: use them. Other sizes: ${guide}realism.md. Leave the LAST column as ___ for now.`)
 const pictures = (part, list) => {
 const faceless = list.filter(r => !itemPicture(r[0]))
 if (faceless.length) say(`${part}: one picture for each ${calm ? 'thing' : 'large thing'}`, `
-You build each thing after ONE clear picture of it. Missing: ${faceless.map(r => r[0]).join(', ')}
+Start with a clear original. Generated crops and sides suggest designs only. Never infer dimensions, hidden hardware or materials from them. Missing: ${faceless.map(r => r[0]).join(', ')}
 Best is a piece of a real photograph:   npm run item -- "${faceless[0][0]}" --crop=${main}:left,top,right,bottom     (in %, the ruler is in shots/match/grid.jpg)
 Not in a photograph, or there in another colour or shape than the user approved: cut it out of the approved panel, refs/invented/mood.png (2 x 2 pictures in one, so 0 to 50 % is the left half):   npm run item -- "${faceless[0][0]}" --crop=mood:left,top,right,bottom
 What neither shows clearly:       npm run item -- "${faceless[0][0]}"      paints it from its row in BRIEF.md. All that are left:  npm run item -- --all
@@ -171,10 +183,10 @@ OPEN each one: is it the right kind, age and shape?`)
 const sided = result('views')?.names ?? {}, sideless = list.filter(r => (calm || !thinThing(r)) && !sided[r[0]]?.startsWith('skip') && missingSides(r[0]).length)
 if (sideless.length) say(`${part}: the sides of the ${calm ? 'things' : 'large things'} (${sideless.length} left)`, `
 One picture shows one side. Whoever builds after it guesses the rest, and guessed things look cheap. So ${calm ? 'each thing' : 'each thing that fills the view'} gets four pictures: front, side, back, top. The next one: ${sideless[0][0]}   (missing: ${missingSides(sideless[0][0]).join(', ')})
-1. OPEN ${itemPicture(sideless[0][0])} and count what is real already. Look through ALL photographs in refs/ for its other sides, those of the user first.
+1. OPEN ${itemPicture(sideless[0][0])} and count what is real already. Look through reviewed originals in refs/ for its other sides, those of the user first.
    Another photograph shows a side:   npm run views -- "${sideless[0][0]}" --side=07:left,top,right,bottom     (also --front= --back= --top=)
    Its picture is exactly the front:  npm run views -- "${sideless[0][0]}" --front=item
-2. The same command makes what is still missing, from its real picture (about 2 minutes each; use a long timeout). Without an image server it prints the prompt for Gemini or ChatGPT.
+2. The same command proposes unseen sides as GENERATED designs, from the available picture (about 2 minutes each; use a long timeout). Without an image server it prints the prompt for Gemini or ChatGPT.
 3. OPEN refs/items/${slug(sideless[0][0])}/sheet.jpg. The same object in all: same colours as in the approved panel, same number of parts, nothing invented on the back? If not:  npm run views -- "${sideless[0][0]}" --only=<side>
 Only for things without other sides (signs, posters, lamps in the ceiling), for goods made with K.goods, and for things you download:  npm run views -- "${sideless[0][0]}" --skip="<why>"
 Still to do: ${sideless.map(r => r[0]).join(', ')}`)
@@ -480,14 +492,20 @@ Run:  npm run build     then     npm run check
 ${check && !check.ok ? 'The last run FAILED. Do not change a test only to make it pass: first find out who is right, the test or the scene.' : ''}`)
 
 // 8 ---------------------------------------------------------------- atmosphere, then rounds of comparing whole views
-const air = review.split('## Atmosphere')[1]?.split(/^## /m)[0] ?? '', flat = ['lamps', 'brightness', 'reflections', 'second mood', 'sound'].filter(s => !air.split('\n').some(l => l.toLowerCase().startsWith('- ' + s + ':') && l.length > 45 && !l.includes('___')))
+const air = review.split('## Atmosphere')[1]?.split(/^## /m)[0] ?? '', flat = ['lamps', 'brightness', 'reflections', 'second mood', 'sound', 'bounce', 'motion', 'walk', 'requirements'].filter(s => !air.split('\n').some(l => l.toLowerCase().startsWith('- ' + s + ':') && l.length > 45 && !l.includes('___')))
 if (flat.length) say('8 of 9, part A: atmosphere', `
+Read ${guide}walkthrough.md. Inspect the actual running scene. Record the view IDs, observed behavior and fixes for each check. Explicitly report anything you could not test.
 Until now the light was only good enough to work in. Now make it the light of refs/${main}.jpg.
 - lamps: number, rows, colour and strength as in the photograph; light in cases, signs and screens; shadows under things (LIGHT.fine where many small things stand)
 - brightness: how bright are the ceiling, the floor and the darkest corner beside those in the photograph?
 - reflections: which surfaces mirror the lamps (REFLECTORS, roughness, glass, water)?
 - second mood: what stays on, what goes off? A shop that is open at night is as bright as by day
 - sound: what does one hear here (src/engine/audio.ts, ECHO)?
+- bounce: trace a direct patch to its opening or fixture. Inspect adjacent shade for indirect light, occlusion and leaks. Fix geometry and rebake.
+- motion: inspect two separated views and a close grazing angle. Check parallax, reflected objects, roughness, wet versus dry response where applicable. No painted highlights.
+- walk: traverse the route both ways. Inspect backs, collisions, stairs, contacts, shadow stability, audio transitions and frame pacing on the target device.
+- requirements: ${changes || 'Check all CHOICE.md wishes.'} Cite the shot or interaction that demonstrates each. Keep approved changes even where comparison differs.
+Use real scene geometry and physical materials. Do not replace a requested effect with a decal, static backdrop, ambient fill or a lower quality fallback. If blocked, report it and seek a decision.
 Change ONE thing at a time, npm run try -- 01, npm run compare, OPEN it. See ${guide}light-and-water.md.
 Then write in REVIEW.md, under the heading "## Atmosphere", one line each:  - lamps: <what differed, what you changed>
 Missing: ${flat.join(', ')}`)

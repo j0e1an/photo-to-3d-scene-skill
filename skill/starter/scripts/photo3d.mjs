@@ -3,10 +3,11 @@
 // Several at once:  npm run photo3d -- "palm" "vase" "lamp" --photo=refs/07.jpg     then  npm run photo3d -- --all  (every one that has no PASS yet).
 // Each object has its own folder photo3d/<name>/, so several agents can also work at the same time, one object each.
 // Shapes and pictures: Prisma (github.com/Mdx2025/prisma-render, Apache-2.0). Also works alone, without a scene around it.
+import { cropSource, requirePhoto } from './evidence.mjs'
 import { execFileSync, spawn } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
-import { resolve } from 'node:path'
+import { relative, resolve } from 'node:path'
 import { launch } from './browser.mjs'
 import { readGlb, writeGlb } from './glb.mjs'
 import { slug } from './items.mjs'
@@ -43,6 +44,10 @@ const given = opt('photo') ?? json(F, {}).photo ?? [`refs/items/${slug(name)}.jp
 if (!given || !existsSync(given)) stop(`Which photograph? ${given ? given + ' does not exist. ' : ''}${again} --photo=refs/07.jpg
 A good one shows the WHOLE object, from the side at its own height (not from above), nothing in front of it, and a quiet background.
 None like that? Ask the user for one, or:  npm run refs -- "<object> white background"`)
+const location = relative(process.cwd(), given).replaceAll('\\', '/')
+const numbered = location.match(/^refs\/(\d\d)\.jpg$/)
+if (numbered) requirePhoto(numbered[1])
+else if (location.startsWith('refs/') && !cropSource(given)) stop('Use a reviewed original or a fresh npm run item crop from one. Generated or unverified images cannot supply measurements.')
 const missing = setup()
 if (missing) stop('STOP: ' + missing)
 const url = (f) => `data:image/${/png$/i.test(f) ? 'png' : 'jpeg'};base64,${readFileSync(f).toString('base64')}`, bytes = (d) => Buffer.from(d.split(',')[1], 'base64')
@@ -215,7 +220,7 @@ const cut = await page.evaluate(async ([src, box, parts, N]) => {
 writeFileSync(DIR + 'cut.jpg', bytes(cut.check))
 const { w, h } = cut, M = Uint8Array.from(cut.mask, (c) => +c), RGB = Buffer.from(cut.rgb, 'base64')
 if (!(cut.share > 0.04) || cut.share > 0.985) await end(`FAIL  the object could not be cut out of its background. OPEN ${DIR}cut.jpg (pink = background).
-Another photograph with a quiet background helps most. Or let an image tool make "the same object, unchanged, on a plain white background" from this one and use that: ${again} --photo=<new picture>`)
+Another photograph with a quiet background helps most. Find a reviewed detail photograph or model the approved design with CAD.`)
 
 // 4. measure and build. Metres per pixel come from the height of the outline
 // a pot with a plant: where trunk or leaves hide its rim the outline jumps to them; the wall simply goes on

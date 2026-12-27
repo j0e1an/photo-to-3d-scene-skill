@@ -5,7 +5,11 @@ description: Turn any picture of a place, or only a wish in words, into a walkab
 
 # Any picture into a walkable 3D room
 
-**Two ways in, one way on.** The user gives a picture: it goes into `refs/mine/`, and it is the main photograph; nothing is searched for the look. The user gives words: photographs are searched (`npm run refs`) until EVERYTHING they named is in them; what no photograph shows is put into the best one with the image generator (`npm run refs -- --to=07 --add=... --like=03`). From there on both are the same: one main photograph, rebuilt.
+**Keep observations and design separate.** Put uploads in `refs/mine/`. For words, search for original photographs with `npm run refs`. Open each candidate and its source. Use `npm run evidence` as directed by `next`. A generated image, render, painting or uncertain source is a concept even after user approval. Approval establishes intent, never photographic evidence.
+
+- **Scene photograph** sets camera, proportions and visible layout. Other places can illustrate a design but cannot prove facts about this one.
+- **Detail photograph** supports only what is visible on that object or surface. Check real dimensions separately.
+- **Design** includes generated concepts, approved additions and inferred hidden sides. Keep every requested feature in CHOICE.md and the plan. Build and test it to the same quality as visible features. Never measure a generated view or feed it back as proof. If only a concept exists, preserve its composition as the design goal and obtain real analogues for physical reference.
 
 You do not write a renderer; it is in the starter. Your work is to **look at photographs of the real place and rebuild what you see, one small thing at a time**. Nobody gets a whole room right in one go, so you work in passes: first the **whole room with simple things**, walkable and in its real light, then details, the largest things first. `SKILL` below means the folder this file is in.
 
@@ -59,7 +63,7 @@ After step 5 the scene is complete at any moment and only gets better: if time r
 
 For each **large** thing: one clear picture of it (from the photograph, or cut out of the approved panel). Has it depth, and can one walk round it? `npm run views` makes the sides that no photograph shows, marked GENERATED. Flat things (doors, mirrors, curtains, signs) need no sides. Then build and compare in the studio. Small things are built from their simple shape and one look at the photograph.
 
-A real photograph is always right; a generated side is only the most likely answer.
+Resolve conflicts using original views, measured dimensions and the user’s explicit changes. A generated side is one possible design.
 
 ## Where each thing comes from
 
@@ -71,8 +75,8 @@ Go down the list and take the first that gives a thing that looks like the photo
 | **General object** (chair, plant, crate, food) | `npm run find -- model` (Poly Haven, Amazon Berkeley Objects, Google Scanned Objects) | `npm run cad`, or `sculpt` | code |
 | **Plant, pot, vase, bottle, bowl, lamp, kettle, figure** that a photograph shows whole | **`npm run photo3d -- "<name>" --photo=...`**: you point, it measures, builds, compares, gives marks ([how](references/engine-guide.md#objects-out-of-a-photograph-npm-run-photo3d)); several at once | `npm run find -- model` | `sculpt` |
 | **Made object with exact shape** (machine, tap, handle, lamp, furniture with round-overs) | **`npm run cad`:** exact shapes from formulas, in plain JavaScript ([how](references/engine-guide.md#exact-shapes-npm-run-cad)); `-- --start` makes them from the approved simple models | Sculta (`npm run sculta`, a language of its own); the main way when the user asks for it: `Shapes: sculta` in CHOICE.md | three.js code with `K.three` ([how](references/realism.md#from-a-picture-to-threejs-code)) |
-| **People** (visitors, staff, thousands on seats) | `npm run people -- sit 8 stand 2 clap 1`, then `K.crowd` or `K.model` (free, MIT) | `--as=sports`, `police`, `medical`, `chef` ... | leave them out; people made of boxes make a real place look like a toy |
-| **Irregular solid object** (fried food, soft toy) | `npm run find -- model` | `npm run sculpt` (picture to model, ComfyUI) | leave it out; a lump is worse |
+| **People** (visitors, staff, thousands on seats) | `npm run people -- sit 8 stand 2 clap 1`, then `K.crowd` or `K.model` (free, MIT) | `--as=sports`, `police`, `medical`, `chef` ... | source suitable licensed human models or report a missing requirement |
+| **Irregular solid object** (fried food, soft toy) | `npm run find -- model` | `npm run sculpt` (picture to model, ComfyUI) | model the full shape or report a missing requirement |
 | **Picture** (label, packet, poster, menu, view of the scene, picture of one thing) | an image generator, see below | a crop of the photograph, only as a model to build after | drawn in code |
 | **Sky, view outside** | `npm run find -- sky` | an image generator | |
 
@@ -84,9 +88,17 @@ Go down the list and take the first that gives a thing that looks like the photo
 
 These two are services on the internet that may cost money: ask the user before you use them for the first time, and never send them the user's own photographs without a yes. Every generated picture is called generated.
 
+## Full quality in motion
+
+Use [the walkthrough checks](references/walkthrough.md) during planning, lighting and final review. A procedural approximation is acceptable only when it preserves the requested effect from every reachable view. Never silently drop an effect, downgrade quality for speed, or count a proxy as finished. Preserve the working scene and report the specific blocker when full quality is unavailable.
+
 ## The goal
 
-**Rebuild the main photograph, not a place of the same kind.** Same camera, same layout, same heights, same light, same sorts of things, equally full. A room that is "a shop with shelves" but does not line up with the photograph has failed, however clean it is. The work ends only when the main view agrees with it, or when the user accepts the difference.
+**Rebuild the main photograph with every requested change.** Same camera, same layout, same heights, same light, same sorts of things, equally full. A room that is "a shop with shelves" but does not line up with the photograph has failed, however clean it is. Compare unchanged regions against the original. Test additions against the approved plan in motion and from multiple angles. The work ends only when the main view agrees with it, or when the user accepts the difference.
+
+### Source review and upgrades
+
+After inspecting originals and source pages, run e.g. `npm run evidence -- 01=scene 02=detail 03=concept`, then `npm run refs` to refresh the sheet. These labels are review decisions, not authentication. If a source is uncertain, keep it as a concept. Changing the bytes requires fresh review. On upgrade, replace any generated main with its original, recheck each camera point, rerun match and panel, and recrop legacy object views before comparison. A design study stays in `refs/concepts/`. Never copy it into the original set.
 
 ## The user chooses the look
 
@@ -126,7 +138,7 @@ Each time **stop and wait** for the answer. An error or a notice from the questi
 | --- | --- | --- |
 | `npm run try -- 01 03` | Draft light, build, photographs 01 and 03. After every change in the room | 10 s to 2 min |
 | `npm run studio -- "name" "name"` | Things alone in even light from four sides, beside their pictures | 25 s |
-| `npm run refs -- "gymnasium bleachers" --must=bleachers` | Photographs from Wikimedia Commons, Openverse and, with `SEARXNG_URL`, the whole web; `-- --to=07 --add="..." --like=03` puts a wish into a photograph | 10 s; 2 min |
+| `npm run refs -- "gymnasium bleachers" --must=bleachers` | Photographs from Wikimedia Commons, Openverse and, with `SEARXNG_URL`, the whole web; `-- --to=07 --add="..." --like=03` makes a labeled design study outside the photo set | 10 s; 2 min |
 | `scripts/searxng-mcp.mjs` in the folder of the skill | An MCP server: web_search, image_search, read_page over your own SearXNG. The entry for your agent stands in its first lines | - |
 | `npm run panel` | The simple model of the whole place, from `panel.json` and `rough.mjs` (example: `examples/bathroom`); `-- --real` shows it with real materials | 3 s; 2 to 4 min |
 | `npm run cad -- --start`, `npm run cad -- <name>` | All approved simple models as exact shapes; one model built again after a change. Without a name: the words | 10 to 60 s; 2 s |

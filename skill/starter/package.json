@@ -4,6 +4,7 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
+    "evidence": "node scripts/evidence.mjs",
     "assets": "node scripts/fetch-assets.mjs",
     "dev": "vite --host 127.0.0.1 --port 5190",
     "build": "node scripts/beside.mjs && tsc --noEmit && vite build",

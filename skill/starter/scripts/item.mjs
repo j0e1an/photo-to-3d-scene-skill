@@ -4,6 +4,7 @@
 // npm run item -- "wall clock" --crop=mood:20,5,30,14   cuts it out of the approved realistic panel (refs/invented/mood.png): right colours and shape for things no photograph shows
 // npm run item -- --all                                  paints everything that has no picture yet
 // These pictures are only to look at. They are never put into the scene.
+import { requirePhoto, trackCrop } from './evidence.mjs'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { launch } from './browser.mjs'
 import { findServer, picture } from './comfy.mjs'
@@ -44,6 +45,7 @@ const b = await launch(),
       [`data:image/${type};base64,${bytes.toString('base64')}`, box, mark],
     )
     writeFileSync(`refs/items/${slug(name)}.jpg`, Buffer.from(d.split(',')[1], 'base64'))
+    rmSync(`refs/items/${slug(name)}.jpg.source.json`, { force: true })
     if (mark) writeFileSync(`refs/items/${slug(name)}.invented`, 'no photograph of the place shows it like this\n')
     else rmSync(`refs/items/${slug(name)}.invented`, { force: true })
     console.log(`refs/items/${slug(name)}.jpg   ${mark ? 'invented' : 'from the photograph'}`)
@@ -54,8 +56,10 @@ if (crop) {
     v = (box ?? '').split(',').map(Number),
     mood = ref === 'mood',
     from = mood ? 'refs/invented/mood.png' : `refs/${ref}.jpg`
+  if (!mood) requirePhoto(ref)
   if (names.length !== 1 || !existsSync(from) || v.length !== 4 || v.some((n) => !(n >= 0 && n <= 100)) || v[2] - v[0] < 2 || v[3] - v[1] < 2) stop('--crop=07:left,top,right,bottom   with a photograph in refs/, in % from the left and the top. npm run match -- grid shows the main photograph with a ruler')
   await save(names[0], readFileSync(from), mood ? 'png' : 'jpeg', v, mood)
+  if (!mood) trackCrop(itemPicture(names[0]), ref)
 } else {
   const style = existsSync('panel.json') ? (JSON.parse(readFileSync('panel.json', 'utf8')).style ?? '') : '',
     server = await findServer()

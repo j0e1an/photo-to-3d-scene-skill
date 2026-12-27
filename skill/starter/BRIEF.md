@@ -22,7 +22,7 @@
 
 ## Objects
 
-One row per object. Small things FIRST, then the things that carry them (goods before the shelf, the shelf before the row of shelves). Everything that the panel of views shows has a row, also what moves. 6 rows or more. "Parts I see" must come from the photograph: 8 different parts for the largest things. Leave the last column as ___ until you have built the object and opened its picture.
+One row per object. Small things FIRST, then the things that carry them (goods before the shelf, the shelf before the row of shelves). Everything that the panel of views shows has a row, also what moves. 6 rows or more. Cite reviewed photo numbers for visible parts. Use DESIGN for requested additions and INFERRED for hidden construction. Include 8 parts for large objects, labeling each inferred part. Leave the last column as ___ until you have built the object and opened its picture.
 
 | Object | Size x, y, z in m | Stands on / hangs from | Photograph | Parts I see in the photograph | After looking at my picture: what differs, what I fixed |
 | --- | --- | --- | --- | --- | --- |

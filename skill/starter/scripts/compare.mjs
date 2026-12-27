@@ -1,5 +1,6 @@
 // npm run compare   Puts each photograph next to the real one named by `ref` in config VIEWS: shots/compare/<shot>.jpg
 // and measures the differences. LEFT = real, RIGHT = yours.
+import { requirePhoto } from './evidence.mjs'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'vite'
 import { launch } from './browser.mjs'
@@ -16,6 +17,7 @@ const pairs = [],
   missing = []
 for (const [shot, view] of SHOTS) {
   const ref = VIEWS[view]?.ref
+  if (ref && existsSync(`refs/${ref}.jpg`)) requirePhoto(ref, true)
   if (!ref || !existsSync(`refs/${ref}.jpg`)) missing.push(view)
   else if (existsSync(`shots/${shot}.png`)) pairs.push([shot, ref, !!VIEWS[view].fov])
 }

@@ -1,4 +1,5 @@
 // The picture of a single thing, and the rows of the table in BRIEF.md. Used by studio, item, plan and next.
+import { cropSource } from './evidence.mjs'
 import { existsSync, readFileSync } from 'node:fs'
 export const slug = (name) => name.toLowerCase().normalize('NFKD').replace(/[^\p{L}\d]+/gu, '-').replace(/^-|-$/g, '')
 export const itemPicture = (name) => [`refs/items/${slug(name)}.jpg`].find(existsSync) ?? null
@@ -12,7 +13,7 @@ export const lookOf = (name) => {
 }
 export const SIDES = ['front', 'side', 'back', 'top']
 /** The picture of one side: a real photograph of it, else the generated one, else null */
-export const sidePicture = (name, side) => [`refs/items/${slug(name)}/${side}-real.jpg`, `refs/items/${slug(name)}/${side}.jpg`].find(existsSync) ?? null
+export const sidePicture = (name, side) => [`refs/items/${slug(name)}/${side}-real.jpg`, `refs/items/${slug(name)}/${side}.jpg`].find(f => existsSync(f) && (!f.endsWith('-real.jpg') || cropSource(f))) ?? null
 /** "- Shapes: sculta" in CHOICE.md: the user wants the objects made with Sculta instead of npm run cad. */
 export const bySculta = () => existsSync('CHOICE.md') && /^- Shapes[^\n]*: *sculta/im.test(readFileSync('CHOICE.md', 'utf8'))
 /** Fast is the normal pace. "- Pace: thorough" in CHOICE.md: every thing gets sides, a judgement of its own, and the user is asked more often. */

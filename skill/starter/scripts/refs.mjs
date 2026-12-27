@@ -5,6 +5,7 @@
 // Photographs from the USER come first: put them (jpg, png, webp) into refs/mine/ and run "npm run refs" without a search.
 // With a SearXNG server (SEARXNG_URL) the whole web is searched as well: much better for unusual wishes.
 // They are for STUDY. Do not use them inside the scene (licences differ; see refs/sources.txt).
+import { role, requirePhoto } from './evidence.mjs'
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { extname } from 'node:path'
@@ -135,6 +136,8 @@ if (add) {
   const base = process.argv.find((a) => a.startsWith('--to='))?.slice(5, 7)
   const like = process.argv.find((a) => a.startsWith('--like='))?.slice(7, 9)
   if (!existsSync(`refs/${base}.jpg`) || (like && !existsSync(`refs/${like}.jpg`))) (console.error('Say into which photograph:  npm run refs -- --to=07 "--add=<what, where, how many, colour>"'), process.exit(1))
+  requirePhoto(base, true)
+  if (like) requirePhoto(like)
   const text = `Edit <Picture 1>, a real photograph. Keep the camera, the room, its walls, floor, ceiling and light exactly as they are. Add: ${add}.${like ? ' <Picture 2> shows how these things look and are built: take only them from it, not its room, its light or its age.' : ''} Where it stands, it replaces what was there. Real photograph, right perspective, right size, right shadows.`,
     mine = ['png', 'jpg'].map((e) => `refs/mine/edit-${base}.${e}`).find((f) => existsSync(f)),
     b = await launch(),
@@ -152,11 +155,26 @@ if (add) {
     console.log(`No image server that can change a picture. With your own image tool (Gemini Nano Banana, ChatGPT images): attach ${process.cwd()}/refs/${base}.jpg ${like ? `and as the second one refs/${like}.jpg ` : ''}, use this prompt, save the result as refs/mine/edit-${base}.png and run this again:\n   ${text.replace('<Picture 1>', 'the attached picture').replace('<Picture 2>', 'The second picture')}`)
     process.exit(1)
   }
-  const name = String(++count).padStart(2, '0') + '.jpg'
-  writeFileSync('refs/' + name, Buffer.from((await turn(made, 1600, 'image/jpeg'))[0], 'base64'))
-  log += `${name} | GENERATED from ${base}: ${add.replace(/[|\n]/g, ' ')} | not a real photograph\n`
+  const dir = 'refs/concepts'
+  mkdirSync(dir, { recursive: true })
+  const path = `${dir}/GENERATED-from-${base}-${Date.now()}`
+  const jpeg = await p.evaluate(async data => {
+    const img = await createImageBitmap(await (await fetch('data:image/jpeg;base64,' + data)).blob())
+    const c = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height + 42 })
+    const g = c.getContext('2d')
+    g.fillStyle = '#891c12'
+    g.fillRect(0, 0, c.width, 42)
+    g.fillStyle = 'white'
+    g.font = 'bold 22px sans-serif'
+    g.fillText('GENERATED CONCEPT / DESIGN ONLY', 6, 29, c.width - 12)
+    g.drawImage(img, 0, 42)
+    return c.toDataURL('image/jpeg', 0.93).split(',')[1]
+  }, (await turn(made, 1600, 'image/jpeg'))[0])
+  writeFileSync(path + '.jpg', Buffer.from(jpeg, 'base64'))
+  writeFileSync(path + '.json', JSON.stringify({ role: 'concept', base, like, add, prompt: text }, null, 2))
   await b.close()
-  console.log(`refs/${name}  = photograph ${base} with ${add}. GENERATED, say so. OPEN it: is the room the same, and does the new thing look real? If not, run it again with clearer words.`)
+  console.log(path + '.jpg GENERATED. Design only. Keep the original camera and measurements. Record the requested change in CHOICE.md.')
+  process.exit(0)
 }
 // the user's own pictures: any format the browser can read, turned the right way up, numbered like the others
 const added = given.filter((f) => !log.includes(`| user: ${f} |`))
@@ -186,7 +204,7 @@ if (added.length) {
 writeFileSync('refs/sources.txt', log)
 
 const files = readdirSync('refs')
-  .filter((f) => /^\d+\.jpg$/.test(f))
+  .filter((f) => /^\d\d\.jpg$/.test(f) && role(f.slice(0, 2)) !== 'concept')
   .sort()
 if (!files.length) {
   console.error('Nothing found. Use simpler English words, or the name of a real place or shop.')
@@ -204,7 +222,7 @@ const sheet = await page.evaluate(
         height: Math.ceil(list.length / across) * h,
       }),
       g = canvas.getContext('2d')
-    for (const [i, [name, data]] of list.entries()) {
+    for (const [i, [name, data, kind]] of list.entries()) {
       const bitmap = await createImageBitmap(await (await fetch('data:image/jpeg;base64,' + data)).blob())
       const x = (i % across) * w,
         y = Math.floor(i / across) * h,
@@ -215,14 +233,19 @@ const sheet = await page.evaluate(
       g.fillStyle = '#fff'
       g.font = 'bold 30px sans-serif'
       g.fillText(name.slice(0, 2), x + 14, y + 34)
-    if (mine.includes(name)) { g.fillStyle = '#1d6b45'; g.fillRect(x + 66, y + 3, 168, 40); g.fillStyle = '#fff'; g.font = 'bold 22px sans-serif'; g.fillText('YOUR PHOTO', x + 74, y + 31) }
+      g.fillStyle = '#252730'
+      g.fillRect(x + 240, y + 3, 200, 40)
+      g.fillStyle = '#fff'
+      g.font = 'bold 22px sans-serif'
+      g.fillText(kind.toUpperCase(), x + 250, y + 31)
+      if (mine.includes(name)) { g.fillStyle = '#1d6b45'; g.fillRect(x + 66, y + 3, 168, 40); g.fillStyle = '#fff'; g.font = 'bold 22px sans-serif'; g.fillText('USER INPUT', x + 74, y + 31) }
     }
     return canvas.toDataURL('image/jpeg', 0.85)
   },
-  [files.map((f) => [f, readFileSync('refs/' + f).toString('base64')]), [...log.matchAll(/^(\d+\.jpg) \| user:/gm)].map((m) => m[1])],
+  [files.map((f) => [f, readFileSync('refs/' + f).toString('base64'), role(f.slice(0, 2))]), [...log.matchAll(/^(\d+\.jpg) \| user:/gm)].map((m) => m[1])],
 )
 await browser.close()
 writeFileSync('refs/sheet.jpg', Buffer.from(sheet.split(',')[1], 'base64'))
 console.log(
-  `${files.length} photographs. NOW OPEN refs/sheet.jpg AND LOOK AT IT. Delete the files that show something else, run "npm run refs" again to renew the sheet, then show it to the user.`,
+  `${files.length} candidates. Check sources and inspect for renders or edits before classifying. NOW OPEN refs/sheet.jpg AND LOOK AT IT. Delete the files that show something else, run "npm run refs" again to renew the sheet, then show it to the user.`,
 )

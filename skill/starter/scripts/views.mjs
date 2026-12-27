@@ -5,6 +5,7 @@
 // npm run views -- "wall clock" --only=back                 makes this one again
 // npm run views -- "wall clock" --skip="hangs flat on the wall, only the front is ever seen"
 // A real photograph of a side always wins. Made sides are marked GENERATED: they are a likely answer, not a fact. They never go into the scene.
+import { requirePhoto, cropSource, trackCrop } from './evidence.mjs'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { launch } from './browser.mjs'
 import { findServer, run, upload } from './comfy.mjs'
@@ -64,10 +65,13 @@ for (const side of SIDES) {
   const [ref, box] = at.split(':'),
     from = ref === 'item' ? main : `refs/${ref}.jpg`,
     v = (box ?? '0,0,100,100').split(',').map(Number)
+  if (ref !== 'item') requirePhoto(ref)
   if (!existsSync(from) || v.length !== 4 || v.some((n) => !(n >= 0 && n <= 100)) || v[2] - v[0] < 2 || v[3] - v[1] < 2) stop(`--${side}=07:left,top,right,bottom   a photograph in refs/, in % from the left and the top. --${side}=item if the picture of the thing already shows exactly this side`)
-  const invented = ref === 'item' && existsSync(`refs/items/${id}.invented`) // a painted picture is never called real
+  const source = ref === 'item' ? cropSource(main) : ref
+  const invented = !source // a painted picture is never called real
   if (invented) rmSync(`refs/items/${id}/${side}-real.jpg`, { force: true })
   writeFileSync(`refs/items/${id}/${side}${invented ? '' : '-real'}.jpg`, await cut(readFileSync(from), v, invented))
+  if (source) trackCrop(`refs/items/${id}/${side}-real.jpg`, source)
   console.log(`${side}: from ${from}${invented ? ' (invented)' : ''}`)
 }
 const HOW = {
@@ -78,7 +82,7 @@ const HOW = {
   },
   only = arg('only')?.split(','),
   mine = (k) => ['png', 'jpg', 'jpeg', 'webp'].map((e) => `refs/items/mine/${id}-${k}.${e}`).find(existsSync),
-  todo = SIDES.filter((s) => !existsSync(`refs/items/${id}/${s}-real.jpg`) && (only ? only.includes(s) : !sidePicture(name, s))),
+  todo = SIDES.filter((s) => !sidePicture(name, s)?.endsWith('-real.jpg') && (only ? only.includes(s) : !sidePicture(name, s))),
   look = lookOf(name),
   same = `It is this: ${name}. Parts: ${row[4]}. Real size ${row[1]} m (width x height x depth). ${look ? `Its approved look: ${look}. Where the picture has other colours or another number of parts, the approved look is right. ` : ''}Keep the same object: same shape, proportions, number of parts, materials and colours in all four pictures. The number of parts seen from above is the same as from the front. Leave out everything that does not belong to it. Plain light grey background, soft even light, almost no perspective, the whole object visible, no words added.`,
   sheetAsk = `Turnaround sheet of the object in this picture: a grid of four equal pictures, two by two, all in the same scale. Top left ${HOW.front}. Top right ${HOW.side}. Bottom left ${HOW.back}. Bottom right ${HOW.top}. ${same}`,
@@ -115,7 +119,7 @@ Make them with your own image tool (Gemini Nano Banana, ChatGPT images), or let 
 One side alone (ask for all four and cut it out, single sides often come out wrong): save it as refs/items/mine/${id}-<front|side|back|top>.png. Does the user have a photograph of that side? Better: put it into refs/mine/, run  npm run refs  and use --back=<number>.`)
 // ---------------------------------------------------------------- one sheet for this thing, one for all
 const load = (f) => 'data:image/jpeg;base64,' + readFileSync(f).toString('base64'),
-  line = (n) => [[`${n}`, itemPicture(n)], ...SIDES.map((s) => [`${s}${sidePicture(n, s)?.endsWith('-real.jpg') ? ': real' : ''}`, sidePicture(n, s)])],
+  line = (n) => [[`${n} ${itemPicture(n) && cropSource(itemPicture(n)) ? "(photo)" : "(design)"}`, itemPicture(n)], ...SIDES.map((s) => [`${s}${sidePicture(n, s)?.endsWith('-real.jpg') ? ': photo' : sidePicture(n, s) ? ': GENERATED' : ''}`, sidePicture(n, s)])],
   names = { ...known, [name]: SIDES.filter((s) => sidePicture(name, s)).map((s) => s + (sidePicture(name, s).endsWith('-real.jpg') ? ' real' : ' generated')).join(', ') },
   draw = async (list, file, W) => {
     const jpg = await page.evaluate(

@@ -3,6 +3,7 @@
 // npm run match -- grid --zoom=20,40      a quarter of the photograph round that place, larger, with finer lines
 // npm run match                           first shows every point enlarged (shots/match/clicks.jpg): is it on its thing? Then it reads match.json, finds the camera, writes src/match.ts, draws shots/match/points.jpg
 // npm run match -- scene                  after a build: is something standing at each point?
+import { requirePhoto } from './evidence.mjs'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { launch } from './browser.mjs'
 import { agree, leaning, project } from './fit.mjs'
@@ -17,6 +18,7 @@ const stop = (m) => {
   choice = existsSync('CHOICE.md') ? readFileSync('CHOICE.md', 'utf8') : '',
   main = choice.split('\n').find((l) => l.startsWith('- Main photograph'))?.replace(/^.*?: /, '').match(/\d\d/)?.[0]
 if (!main || !existsSync(`refs/${main}.jpg`)) stop('CHOICE.md does not name a main photograph that exists in refs/.')
+requirePhoto(main, true)
 mkdirSync('shots/match', { recursive: true })
 
 /** How strongly the upright edges of the photograph lean together: tells a tilted camera from a shifted lens. */

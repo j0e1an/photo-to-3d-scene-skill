@@ -2,6 +2,7 @@
 // Say in lineup.json which one is yours, how real it looks (1 to 10) and the three things that give it away, each with its place.
 // The same command checks the answers and keeps the fault book: a fault is closed only when its place has CHANGED in a new picture.
 // The list of faults follows the "hard eye" list of github.com/Serion89/gamedev (MIT License, (c) 2026 Sahil Bhatt).
+import { usable } from './evidence.mjs'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { createServer } from 'vite'
 import { launch } from './browser.mjs'
@@ -41,7 +42,7 @@ const choice = existsSync('CHOICE.md') ? readFileSync('CHOICE.md', 'utf8') : '',
   only = process.argv.find((a) => a.startsWith('--with='))?.slice(7).split(',').filter((r) => existsSync(`refs/${r}.jpg`)),
   named = [...new Set([origin, ...Object.values(VIEWS).map((v) => v.ref), ...(choice.match(/\b\d\d\b/g) ?? [])])],
   rest = existsSync('refs') ? readdirSync('refs').filter((f) => /^\d\d\.jpg$/.test(f)).map((f) => f.slice(0, 2)) : [],
-  real = (only?.length ? only : [...new Set([...named, ...rest])]).filter((r) => r && r !== painted && existsSync(`refs/${r}.jpg`))
+  real = (only?.length ? only : [...new Set([...named, ...rest])]).filter((r) => usable(r, true) && r !== painted && existsSync(`refs/${r}.jpg`))
 if (!real.length) {
   console.log('FAIL  no real photograph in refs/. Run: npm run refs -- "<the place>"')
   process.exit(1)

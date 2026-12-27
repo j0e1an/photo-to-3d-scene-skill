@@ -4,6 +4,7 @@
 // Does LEFT show something else (another thing stands in front, or the camera is not quite the same)? Say where the surface is, in any photograph, in % of the picture:
 //   npm run finish -- "--photo=floor:13:20,60,30,25"      = refs/13.jpg, left 20, top 60, width 30, height 25; kept in finish.json
 // Needs: npm run try -- 01   and   npm run judge   (it knows which surface is where in the picture). Compare only what the main photograph really shows.
+import { requirePhoto } from './evidence.mjs'
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { createServer } from 'vite'
@@ -32,13 +33,16 @@ if (need.length) {
   console.error('STOP: first  ' + need.map((n) => n[1]).join('   and   '))
   process.exit(1)
 }
+requirePhoto(VIEWS[key].ref, true)
 const spots = existsSync('finish.json') ? JSON.parse(readFileSync('finish.json', 'utf8')) : {}
+for (const spot of Object.values(spots)) requirePhoto(spot.photo)
 for (const a of process.argv.filter((v) => v.startsWith('--photo='))) {
   const m = a.slice(8).match(/^(.+):([\w-]+):([\d.]+),([\d.]+),([\d.]+),([\d.]+)$/)
   if (!m || !existsSync(`refs/${m[2]}.jpg`) || +m[3] + +m[5] > 100 || +m[4] + +m[6] > 100 || !(+m[5] > 1 && +m[6] > 1)) {
     console.error('STOP: write it like  "--photo=floor:13:20,60,30,25"  (name of the surface : photograph in refs/ : left,top,width,height in %)')
     process.exit(1)
   }
+  requirePhoto(m[2])
   spots[m[1]] = { photo: m[2], box: m.slice(3).map(Number) }
   writeFileSync('finish.json', JSON.stringify(spots, null, 1))
 }

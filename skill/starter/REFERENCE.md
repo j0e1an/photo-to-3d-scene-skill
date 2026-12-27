@@ -1,6 +1,6 @@
 # What the real place looks like
 
-Fill in every `___` while the photographs in `refs/` are open. Behind each answer write the numbers of the photographs in which you SEE it, like (02, 07). Write what is in the picture, not what you remember. If no photograph shows it, search again.
+Fill in every `___` while the photographs in `refs/` are open. Behind each answer write the numbers of the photographs in which you SEE it, like (02, 07). Write what is in the picture, not what you remember. Search for missing views. Mark anything still hidden UNKNOWN. Label requested changes DESIGN and inferred solutions INFERRED. Cite only reviewed originals.
 
 - Ceiling: material, colour, flat or with beams, height compared with a 2.1 m door: ___
 - Lamps: shape, how many rows, distance between them, colour of the light: ___
