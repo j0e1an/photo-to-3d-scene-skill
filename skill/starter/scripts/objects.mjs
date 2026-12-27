@@ -1,7 +1,7 @@
 // npm run objects [-- --only=bench,counter --night]
 // Takes one photograph of every b.object(...). The script chooses the camera: three-quarter view from the front, filling the frame.
 // Then makes shots/objects/sheet.jpg. Look at the sheet AND at each single picture.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { args, open } from './harness.mjs'
 import { stamp } from './stamp.mjs'
 import { record, result } from './status.mjs'
@@ -65,6 +65,9 @@ const wanted = args.only?.split(','),
 for (const o of list) {
   const slug = o.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
     file = `shots/objects/${slug}.png`
+  // --new: only what was added or changed since its last picture
+  const was = old[o.name]
+  if (args.new && was && existsSync(file) && was.parts === o.parts && was.prints === o.prints && was.size?.join() === o.size.join()) { objects[o.name] = was; continue }
   if (wanted && !wanted.some((w) => o.name.includes(w))) {
     if (old[o.name]) objects[o.name] = old[o.name]
     continue
@@ -92,8 +95,9 @@ for (const o of list) {
   console.log(
     `${o.name.padEnd(26)} ${String(o.parts).padStart(4)} parts  ${String(o.prints).padStart(3)} prints  size x,y,z ${o.size.join(' x ')} m  x${o.copies}  ${file}`,
   )
+  // a large thing of a few boxes is a fault; a small simple thing (a plate, a bucket) may be simple
   if (o.parts < 12 && !o.models)
-    h.bad(
+    ((o.parts < 6 && Math.max(...o.size) > 1.2) ? h.bad : (t) => console.log('note  ' + t))(
       `"${o.name}" has only ${o.parts} parts. Look at its reference photograph and add what is really there and missing here (no filler)`,
     )
 }

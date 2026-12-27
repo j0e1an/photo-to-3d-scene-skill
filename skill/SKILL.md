@@ -140,7 +140,7 @@ Each time **stop and wait** for the answer. An error or a notice from the questi
 | `npm run paint`, `surface`, `sculpt`, `sculta` | Printed things, materials, irregular solid things, exact made things | 15 s; 30 s; 1.5 min; 3 s |
 | `npm run compare` | Real photograph left, yours right, with measurements | 10 s |
 | `npm run debug -- --view=hero "--pixel=800,400"` | Says which surface is at that point | 20 s |
-| `npm run verify` | Everything in final quality; skips what already passed | 5 to 20 min |
+| `npm run verify` | The final test; after a repair it repeats only what failed, small faults are set down as known after two rounds | 5 to 20 min once |
 | `npm run report` | What was tested, and whether it is still valid | 1 s |
 
 ## Read when needed

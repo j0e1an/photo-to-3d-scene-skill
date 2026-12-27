@@ -564,12 +564,12 @@ Then write one line into REVIEW.md:  MAIN VIEW: <the user's words, or NOT ASKED 
 }
 
 // 9 ---------------------------------------------------------------- final
-const last = ['bake', 'light', 'check', ...(strict ? ['judge'] : []), 'walkaround', 'stands', 'objects', 'flicker', 'around', 'capture', 'compare', 'webgpu'], open = last.filter(k => { const r = result(k); return !r || !r.fresh || (k === 'compare' ? false : !r.ok) || (k === 'bake' && !r.full) })
-if (open.length) say('9 of 9: final test at full quality', `
-Not yet valid: ${open.join(', ')}
-Run:  npm run verify     (several minutes: use a timeout of 20 minutes or run it in the background; started again, it skips what already passed)
-It stops before the long photographs when a short test fails: repair that, then start it again.
-Then open EVERY picture in shots/ and shots/around/, at full size. If compare is the only one that fails, repair what it says if you can; what remains goes into your final message. If you change anything in src/ afterwards, this step starts again.`)
+const final = result('final')
+if (!final?.done || !final.fresh) say('9 of 9: final test at full quality', `
+${final ? `Not finished: round ${final.rounds} ended with faults.` : 'Not done yet.'}
+Run:  npm run verify     (use a timeout of 30 minutes or run it in the background)
+Something fails: repair ONLY that, everything in one go, and start it again; it repeats only what failed. Small faults that are still there after two rounds are set down as KNOWN: then stop repairing them.
+No improvements now, no other changes: each one starts new tests. When it says PASS, open the pictures in shots/ and shots/around/ once.`)
 console.log(`
 ALL STEPS DONE. Run "npm run report" and tell the user (also: the picture in the corner of the page is the reference, key M makes it large, a click on it stands there), copying these results and not writing them from memory:
 how to start it, the controls, what was tested, what still differs from the photographs (from your last round), what was not tested.

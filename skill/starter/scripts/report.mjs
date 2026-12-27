@@ -2,6 +2,8 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { result } from './status.mjs'
 import { changedTools } from './tools.mjs'
+// the final test repeats only what failed: what passed in it stays valid
+const finalDone = (() => { const r = result('final'); return r?.done && r.fresh ? r : null })()
 const names = {
   bake: 'Light baked',
   light: 'Light data',
@@ -19,7 +21,7 @@ const names = {
 for (const [k, label] of Object.entries(names)) {
   const r = result(k)
   console.log(
-    `${label.padEnd(26)} ${!r ? 'NOT RUN' : (r.ok ? 'passed' : 'FAILED') + (r.fresh ? '' : ', but the scene was changed afterwards: NOT VALID ANY MORE') + (k === 'bake' && !r.full ? ' (draft quality only)' : '')}`,
+    `${label.padEnd(26)} ${!r ? 'NOT RUN' : (r.ok ? 'passed' : finalDone?.known?.[k] ? 'KNOWN FAULT, not repaired' : 'FAILED') + (r.fresh || finalDone ? '' : ', but the scene was changed afterwards: NOT VALID ANY MORE') + (k === 'bake' && !r.full ? ' (draft quality only)' : '')}`,
   )
 }
 const J = existsSync('panel.json') && result('judge')

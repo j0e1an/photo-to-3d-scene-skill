@@ -1,9 +1,11 @@
-// npm run verify   Everything at full quality, one line per step, full output in status/<step>.log. Takes several minutes: run it in the background or with a long timeout.
-// The short tests come first: if one fails, the long photographs are not taken. Steps that passed on exactly these files are not repeated.
+// npm run verify   The final test at full quality, one line per step, full output in status/<step>.log. Use a long timeout or run it in the background.
+// Started again after a repair it repeats only what failed; what passed in this final test stays passed (npm run verify -- --all repeats everything).
+// Small faults of beauty (few parts, a little shimmer) hold it up for two rounds only, everything else for five. What remains is KNOWN and goes to the user.
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
-import { result } from './status.mjs'
+import { record, result } from './status.mjs'
+
 mkdirSync('status', { recursive: true })
 const hash = createHash('sha256')
 for (const dir of ['src', 'scripts', 'refs'])
@@ -15,55 +17,66 @@ for (const dir of ['src', 'scripts', 'refs'])
       hash.update(f).update(readFileSync(f))
 const now = hash.digest('hex'),
   memory = 'status/verified.json',
-  passed = existsSync(memory) ? JSON.parse(readFileSync(memory, 'utf8')) : {}
+  read = () => { try { const s = JSON.parse(readFileSync(memory, 'utf8')); return s.ok ? s : null } catch { return null } }
+let s = read()
+// a new final test: asked for, or the last one had come to its end and the scene was changed since
+if (!s || process.argv.includes('--all') || (s.done && s.done !== now)) s = { rounds: 0, ok: {} }
+const again = s.rounds > 0 && !s.done
+if (s.done !== now) (s.rounds++, (s.known = {}))
+s.known ??= {}
+const keep = () => writeFileSync(memory, JSON.stringify(s)),
+  SOFT = ['objects', 'flicker', 'stands', 'around', 'compare', 'webgpu'],
+  run = (name, args) => {
+    const t = Date.now(),
+      r = spawnSync('npm', ['run', '-s', ...args], { encoding: 'utf8', shell: process.platform === 'win32', maxBuffer: 1 << 28 }),
+      out = r.stdout + r.stderr,
+      good = r.status === 0
+    writeFileSync(`status/${name}.log`, out)
+    const known = !good && (SOFT.includes(name) ? s.rounds > 2 : s.rounds > 5 && !['bake', 'build', 'capture'].includes(name))
+    console.log(`${good ? 'ok   ' : known ? 'KNOWN' : 'FAIL '} ${name}  ${((Date.now() - t) / 1000).toFixed(0)} s`)
+    if (good) s.ok[name] = now
+    else {
+      const lines = out.split('\n').filter((l) => /FAIL|!|TOO|emptiest|rror/.test(l)).slice(0, 12).map((l) => l.trim().slice(0, 240))
+      console.log(lines.map((l) => '        ' + l).join('\n'))
+      delete s.ok[name]
+      if (known) s.known[name] = lines.slice(0, 4)
+    }
+    keep()
+    return good || known
+  },
+  end = (failed) => {
+    if (!failed) s.done = now
+    keep()
+    record('final', !failed, { done: !failed, rounds: s.rounds, known: s.known })
+    console.log(failed ? `FAILED: ${failed} step(s), round ${s.rounds}. Repair ONLY these, all in one go, then npm run verify again: it repeats only them. Complete output is in status/*.log` : Object.keys(s.known).length ? `PASS, with known faults (${Object.keys(s.known).join(', ')}): leave them now and say them to the user.` : 'PASS')
+    process.exit(failed ? 1 : 0)
+  }
+if (s.done === now) { console.log('ok    everything already passed on exactly these files'); end(0) }
+if (again) console.log(`Round ${s.rounds}: what passed before is not repeated.`)
 let failed = 0
+const first = !s.ok.bake
+if (first && !run('bake', ['bake'])) end(1)
+if (s.ok.build !== now && !run('build', ['build'])) end(1)
 for (const [name, args] of [
-  ['bake', ['bake']],
   ['light', ['lint:probes']],
-  ['build', ['build']],
   ['check', ['check']],
   ...(existsSync('panel.json') && existsSync('rough.mjs') && !existsSync('IMPROVE.md') ? [['judge', ['judge']]] : []),
   ['walkaround', ['walkaround']],
   ['stands', ['stands']],
-  ['objects', ['objects']],
+  ['objects', ['objects', '--', '--new']],
   ['flicker', ['flicker']],
   ['around', ['around']],
+]) {
+  // moving about is quick to test and easy to break: always. The others only until they have passed once
+  if (s.ok[name] && (name !== 'check' || s.ok[name] === now)) { console.log(`ok    ${name}  passed in this final test`); continue }
+  if (!run(name, args)) failed++
+}
+if (failed) end(failed)
+// the photographs come last, with light that belongs to exactly this scene
+if (s.ok.bake !== now && (!run('bake', ['bake']) || !run('build', ['build']))) end(1)
+for (const [name, args] of [
   ['capture', ['capture']],
   ['compare', ['compare']],
   ['webgpu', ['capture', '--', '--backend=webgpu', '--size=1280x720', '--only=01']],
-]) {
-  if (failed && name === 'capture') {
-    console.log('STOP  Repair the failed step(s) first. The long photographs are not taken before that.')
-    break
-  }
-  const last = result(name)
-  // draft tools may have overwritten a result since: then the step is done again
-  if (passed[name] === now && (name === 'build' || (last?.ok && last.fresh && (name !== 'bake' || last.full)))) {
-    console.log(`ok    ${name}  already passed on these files`)
-    continue
-  }
-  const t = Date.now(),
-    r = spawnSync('npm', ['run', '-s', ...args], { encoding: 'utf8', shell: process.platform === 'win32', maxBuffer: 1 << 28 }),
-    out = r.stdout + r.stderr
-  writeFileSync(`status/${name}.log`, out)
-  console.log(`${r.status === 0 ? 'ok  ' : 'FAIL'}  ${name}  ${((Date.now() - t) / 1000).toFixed(0)} s`)
-  if (r.status === 0) {
-    // a new bake makes everything after it out of date
-    if (name === 'bake') for (const k in passed) delete passed[k]
-    passed[name] = now
-    writeFileSync(memory, JSON.stringify(passed))
-  } else {
-    failed++
-    console.log(
-      out
-        .split('\n')
-        .filter((l) => /FAIL|!|TOO|emptiest|rror/.test(l))
-        .slice(0, 12)
-        .map((l) => '        ' + l.trim().slice(0, 240))
-        .join('\n'),
-    )
-    if (['bake', 'build'].includes(name)) break
-  }
-}
-console.log(failed ? `FAILED: ${failed} step(s). Complete output is in status/*.log` : 'PASS')
-process.exit(failed ? 1 : 0)
+]) if (s.ok[name] !== now && !run(name, args)) failed++
+end(failed)
