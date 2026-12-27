@@ -96,12 +96,9 @@ if (left.length) {
       const png = await cut(readFileSync(main), [0, 0, 100, 100], false),
         image = await upload(server.url, png, `sides_${id}.png`)
       const seed = Math.floor(Math.random() * 1e9)
-      if (left.length === 1) await keep(left[0], await run(server.url, server.turner.graph(image, `Show the object in <Picture 1> ${HOW[left[0]]}. Only this one view. ${same}`, seed)))
-      else {
-        // all in one picture: quicker, and the sides agree with each other
-        const all = await run(server.url, server.turner.graph(image, sheetAsk.replace('this picture', '<Picture 1>'), seed))
-        for (const s of left) await keep(s, all, QUARTER[s])
-      }
+      // always all four in one picture, even when one is needed: asked for the back alone, the model tends to show the front again
+      const all = await run(server.url, server.turner.graph(image, sheetAsk.replace('this picture', '<Picture 1>'), seed))
+      for (const s of left) await keep(s, all, QUARTER[s])
       left = []
     } catch (e) {
       failed = e.message.slice(0, 300)
@@ -112,7 +109,7 @@ if (left.length)
   console.log(`${failed ? 'FAIL  ' + failed : 'No image server that can turn a thing answered.'}
 Make them with your own image tool (Gemini Nano Banana, ChatGPT images), or let the user do it there. ATTACH the picture ${process.cwd()}/${main} and use this prompt, then save the square result as refs/items/mine/${id}-sides.png and run this again:
    ${sheetAsk}
-One side alone: save it as refs/items/mine/${id}-<front|side|back|top>.png. Does the user have a photograph of that side? Better: put it into refs/mine/, run  npm run refs  and use --back=<number>.`)
+One side alone (ask for all four and cut it out, single sides often come out wrong): save it as refs/items/mine/${id}-<front|side|back|top>.png. Does the user have a photograph of that side? Better: put it into refs/mine/, run  npm run refs  and use --back=<number>.`)
 // ---------------------------------------------------------------- one sheet for this thing, one for all
 const load = (f) => 'data:image/jpeg;base64,' + readFileSync(f).toString('base64'),
   line = (n) => [[`${n}`, itemPicture(n)], ...SIDES.map((s) => [`${s}${sidePicture(n, s)?.endsWith('-real.jpg') ? ': real' : ''}`, sidePicture(n, s)])],
