@@ -189,9 +189,12 @@ Read ${guide}engine-guide.md. Then:
 a) src/config.ts: sizes, GRID, ENV, REFLECTORS, KEY.cut, VIEWS (with ref: '07' = the photograph to compare with) and SHOTS.
    The first view must stay  { name: '...', ...MATCH }  : that is the measured camera of refs/${main}.jpg. If the photographer stood behind a wall or in a doorway, leave it so: the picture is cut open there by itself, and visitors start inside.
 b) src/scene.ts: remove everything between SAMPLE START and SAMPLE END, and both lines, but keep K.placeAll(b, solid). Build ONLY floor, walls, ceiling, openings and what lies behind them, ${calm ? 'in plain colours' : 'with the materials you found'}, and simple rows of lamps. In buildMoving() leave  return movers()  .
+   Walls, floor and ceiling fill most of every picture: get them right first. Colours of "room" in panel.json, joints and panels as in the photograph, a surface without dark smudges.
+   A hole in a wall has exactly the edges of its window or door in src/layout.ts (from, to, sill, h). Behind it stands something real and lit, never a black void; behind a door that opens, a plain lit wall 1 m away is enough. Do not enlarge ENV for it.
    K.placeAll puts the simple model from rough.mjs at every place of your plan by itself (a grey block if there is none). ${calm ? 'Textures come in step 7, the' : 'The'} final light comes in step 8.
    What you wrote under "Special light and matter" is switched on now, because it decides the light: ${guide}light-and-water.md.
 c) npm run try -- 01     and open the picture.
+   Can you see the whole room? Is there a gap round a window, a black hole, a door in front of the camera? Repair that before anything else.
 d) npm run match -- scene     Something must stand at every measured point. Correct src/layout.ts until it passes.
 e) ${holes}`)
 // an improved scene: what the plan names is now a grey block; its old builder must go, or people bump into things that are not there

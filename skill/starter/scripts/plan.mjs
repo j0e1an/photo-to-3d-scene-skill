@@ -1,6 +1,6 @@
 // npm run plan     The construction plan: shots/plan.jpg, the scene from above and from the front, true to scale, and the order of building.
 // Reads src/layout.ts (what stands where) and src/moves.ts (what moves). Finds things that overlap, float, cannot be reached, or are hit by something that moves.
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'vite'
 import { launch } from './browser.mjs'
 import { rows } from './items.mjs'
@@ -48,6 +48,17 @@ for (const b of B) {
 }
 const missing = rows().map((r) => r[0]).filter((n) => !LAYOUT.some((p) => p.name === n))
 if (missing.length) bad.push(`in BRIEF.md, but without a line in src/layout.ts: ${missing.join(', ')}`)
+
+// the room must be the approved one: a hall added behind the photographer hides the whole main picture
+const room = existsSync('panel.json') && JSON.parse(readFileSync('panel.json', 'utf8')).room
+if (room?.x && room?.z) {
+  const cam = Object.values(VIEWS)[0].pos,
+    beyond = (x0, x1, z0, z1) => cam[0] < x0 || cam[0] > x1 || cam[2] < z0 || cam[2] > z1,
+    off = [['ENV.lo.x', R.x0, room.x[0]], ['ENV.hi.x', R.x1, room.x[1]], ['ENV.lo.z', R.z0, room.z[0]], ['ENV.hi.z', R.z1, room.z[1]]].filter(([, a, b]) => Math.abs(a - b) > 0.25),
+    text = off.map(([n, a, b]) => `${n} is ${a}, the approved room ends at ${b}`).join('; ')
+  if (off.length && beyond(...room.x, ...room.z) && !beyond(R.x0, R.x1, R.z0, R.z1)) bad.push(`the main camera stands behind the wall of the approved room, but ENV reaches around it, so the wall is not cut open and hides the picture: ${text}. Take the approved edges`)
+  else if (off.length) hint.push(`the room is not the approved one of panel.json: ${text}`)
+}
 
 // ---------------------------------------------------------------- what moves
 const ways = []
