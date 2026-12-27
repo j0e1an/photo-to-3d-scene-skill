@@ -247,5 +247,5 @@ const sheet = await page.evaluate(
 await browser.close()
 writeFileSync('refs/sheet.jpg', Buffer.from(sheet.split(',')[1], 'base64'))
 console.log(
-  `${files.length} candidates. Check sources and inspect for renders or edits before classifying. NOW OPEN refs/sheet.jpg AND LOOK AT IT. Delete the files that show something else, run "npm run refs" again to renew the sheet, then show it to the user.`,
+  `${files.length} candidates. Check sources and inspect for renders or edits before classifying. NOW OPEN refs/sheet.jpg AND LOOK AT IT. Preserve originals. Review with npm run evidence, refresh with npm run refs and follow npm run next.`,
 )

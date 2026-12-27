@@ -1,26 +1,28 @@
 // npm run verify   The final test at full quality, one line per step, full output in status/<step>.log. Use a long timeout or run it in the background.
-// Started again after a repair it repeats only what failed; what passed in this final test stays passed (npm run verify -- --all repeats everything).
+// With identical inputs it repeats only failed checks. Changed inputs require fresh passes (npm run verify -- --all repeats everything).
 // Small faults of beauty (few parts, a little shimmer) hold it up for two rounds only, everything else for five. What remains is KNOWN and goes to the user.
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
-import { record, result } from './status.mjs'
+import { record } from './status.mjs'
 
 mkdirSync('status', { recursive: true })
 const hash = createHash('sha256')
-for (const dir of ['src', 'scripts', 'refs'])
+for (const dir of ['src', 'scripts', 'refs', 'models'])
   if (existsSync(dir))
     for (const f of readdirSync(dir, { recursive: true, withFileTypes: true })
       .filter((f) => f.isFile())
       .map((f) => `${f.parentPath}/${f.name}`)
       .sort())
       hash.update(f).update(readFileSync(f))
+for (const file of ['panel.json', 'rough.mjs', 'match.json', 'materials.json', 'finish.json', 'CHOICE.md', 'BRIEF.md', 'package-lock.json'])
+  if (existsSync(file)) hash.update(file).update(readFileSync(file))
 const now = hash.digest('hex'),
   memory = 'status/verified.json',
   read = () => { try { const s = JSON.parse(readFileSync(memory, 'utf8')); return s.ok ? s : null } catch { return null } }
 let s = read()
 // a new final test: asked for, or the last one had come to its end and the scene was changed since
-if (!s || process.argv.includes('--all') || (s.done && s.done !== now)) s = { rounds: 0, ok: {} }
+if (!s || process.argv.includes('--all') || (s.done && (s.done !== now || Object.keys(s.known ?? {}).length))) s = { rounds: 0, ok: {} }
 const again = s.rounds > 0 && !s.done
 if (s.done !== now) (s.rounds++, (s.known = {}))
 s.known ??= {}
@@ -45,16 +47,18 @@ const keep = () => writeFileSync(memory, JSON.stringify(s)),
     return good || known
   },
   end = (failed) => {
-    if (!failed) s.done = now
+    const unresolved = Object.keys(s.known)
+    const passed = !failed && !unresolved.length
+    if (passed) s.done = now
     keep()
-    record('final', !failed, { done: !failed, rounds: s.rounds, known: s.known })
-    console.log(failed ? `FAILED: ${failed} step(s), round ${s.rounds}. Repair ONLY these, all in one go, then npm run verify again: it repeats only them. Complete output is in status/*.log` : Object.keys(s.known).length ? `PASS, with known faults (${Object.keys(s.known).join(', ')}): leave them now and say them to the user.` : 'PASS')
-    process.exit(failed ? 1 : 0)
+    record('final', passed, { done: passed, rounds: s.rounds, known: s.known })
+    console.log(failed ? `FAILED: ${failed} step(s), round ${s.rounds}. Repair ONLY these, all in one go, then npm run verify again: it repeats only them. Complete output is in status/*.log` : unresolved.length ? `INCOMPLETE: unresolved checks (${unresolved.join(', ')}). Inspect status/*.log and report the blocker.` : 'PASS')
+    process.exit(passed ? 0 : 1)
   }
 if (s.done === now) { console.log('ok    everything already passed on exactly these files'); end(0) }
 if (again) console.log(`Round ${s.rounds}: what passed before is not repeated.`)
 let failed = 0
-const first = !s.ok.bake
+const first = s.ok.bake !== now
 if (first && !run('bake', ['bake'])) end(1)
 if (s.ok.build !== now && !run('build', ['build'])) end(1)
 for (const [name, args] of [
@@ -67,8 +71,8 @@ for (const [name, args] of [
   ['flicker', ['flicker']],
   ['around', ['around']],
 ]) {
-  // moving about is quick to test and easy to break: always. The others only until they have passed once
-  if (s.ok[name] && (name !== 'check' || s.ok[name] === now)) { console.log(`ok    ${name}  passed in this final test`); continue }
+  // Only reuse a successful check on the identical input set.
+  if (s.ok[name] === now) { console.log(`ok    ${name}  passed in this final test`); continue }
   if (!run(name, args)) failed++
 }
 if (failed) end(failed)

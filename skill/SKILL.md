@@ -16,7 +16,7 @@ You do not write a renderer; it is in the starter. Your work is to **look at pho
 ## Do exactly this
 
 ```sh
-sh SKILL/scripts/new-project.sh /absolute/path/to/new-project
+node "SKILL/scripts/new-project.mjs" "/absolute/path/to/new-project"
 cd /absolute/path/to/new-project
 npm run next
 ```
@@ -109,6 +109,8 @@ Step 2 has two questions for the user, and they matter more than anything you bu
 
 One more follows while changes are still cheap: the simple 3D model of the whole place (step 4; painted views are always called invented). After that you show progress, but you do not wait.
 
+Record plan and final-view decisions using the command printed by next. A request for changes always means revise. A changed plan needs fresh review.
+
 Each time **stop and wait** for the answer. An error or a notice from the question tool is not an answer from the user: then ask in a normal message and end your turn. Do not guess it, do not write an approval they did not give, and do not build in the meantime. Only when the user has said that they are away, continue with your own choice, and say so at the top of your final message. If searching does not work, asking the user is the way out, not memory.
 
 ## Rules
@@ -152,7 +154,7 @@ Each time **stop and wait** for the answer. An error or a notice from the questi
 | `npm run paint`, `surface`, `sculpt`, `sculta` | Printed things, materials, irregular solid things, exact made things | 15 s; 30 s; 1.5 min; 3 s |
 | `npm run compare` | Real photograph left, yours right, with measurements | 10 s |
 | `npm run debug -- --view=hero "--pixel=800,400"` | Says which surface is at that point | 20 s |
-| `npm run verify` | The final test; after a repair it repeats only what failed, small faults are set down as known after two rounds | 5 to 20 min once |
+| `npm run verify` | The final test; only identical inputs reuse passing checks. Persistent faults remain incomplete | 5 to 20 min once |
 | `npm run report` | What was tested, and whether it is still valid | 1 s |
 
 ## Read when needed

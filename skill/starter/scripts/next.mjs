@@ -1,4 +1,5 @@
 // npm run next   Says what to do now, and only that. It reads the files and test results, so finished steps are recognised by themselves.
+import { decision } from './decision.mjs'
 import { role, usable } from './evidence.mjs'
 import { existsSync, readFileSync, readdirSync, copyFileSync, mkdirSync } from 'node:fs'
 import { record, result } from './status.mjs'
@@ -36,7 +37,7 @@ This scene exists already. You IMPROVE it: do not start from zero, do not empty 
 Run:  npx tsc --noEmit     Lines about your own files are small changes for the new engine: repair them.
 Then: npm run try -- <all shot numbers>     (SHOTS in src/config.ts, timeout of 10 minutes)
 OPEN every picture in shots/. It must look as before or better. Black or missing things: ${guide}debugging.md.`)
-if (!result('draft') && !result('capture')) say('1 of 9: see that the tools work', `
+if (!result('draft')?.ok && !result('capture')?.ok) say('1 of 9: see that the tools work', `
 Run:  npm run try -- 01
 Open shots/01-hero-day.png. It must show a plain bright room with a cabinet, a hanging sign and a door on the right.
 If it does not, read ${guide}debugging.md before anything else.`)
@@ -96,8 +97,8 @@ Show the user the picture ${process.cwd()}/refs/sheet.jpg (attach it or give thi
   "Are these the look you want? Tell me the numbers that are right, the ONE that comes closest, and what you would like different."
 Add in two sentences what you understood: brightness, mood, how full, how new or worn.
 ${ask}
-If they say these are wrong, delete them, search again with their words, and ask again.
-Then fill in the rest of CHOICE.md with their words, and delete the photographs they rejected. If the user was not asked, choose the numbers yourself and write "my own choice" behind them.`)
+If they say these are wrong, exclude the rejected numbers from the confirmed set, search again with their words and ask again.
+Then fill in the rest of CHOICE.md with their words, and keep rejected photographs out of the plan. If the user was not asked, choose the numbers yourself and write "my own choice" behind them.`)
 const main = answer(3).match(/\d\d/)?.[0]
 if (!scenes.includes(main)) say('2 of 9: choose an original', `Main photograph must be a reviewed scene: ${scenes.join(', ')}. Keep any generated target as design intent only.`)
 const without = kept.filter(w => w.endsWith('[DESIGN]') || !shown(w).includes(main))
@@ -135,7 +136,7 @@ Your room must be THIS place, not one of the same kind. So find out where the ph
 1. npm run match -- grid     OPEN shots/match/grid.jpg: refs/${main}.jpg with a ruler in %.
 2. Choose 10 to 14 fixed points in it that you can also place in your room: where walls meet the floor or ceiling, corners of shelves, counters, door frames, lamps. Near and far, left and right, at least 3 on the floor and 2 high up. No people, no loose things.
 3. Give each its place in the photograph (x, y in %) and in your room in metres (x, height, z). The view goes towards -z. Start from things of known size: door 2.1 m, floor tile 0.3 to 0.6 m, table 0.72 m, counter 0.9 to 1.1 m, a person 1.6 to 1.7 m.
-   npm run match -- grid --zoom=30,60    shows one place larger.
+   npm run match -- grid --zoom=30,60    saves shots/match/${main}-zoom-30-60.jpg. Repeat for each landmark and open each named crop.
    The ground is height 0, a kerb 0.15. Never change a height only to make the numbers fit: change the distance.
 4. Write them into match.json and run  npm run match  . First it shows every point enlarged in shots/match/clicks.jpg: look at EACH one, move it exactly onto its thing and write what lies under the cross. This decides everything that follows: one point on the wrong net post turns the whole camera.
 5. Run it again: it finds the camera on which most points agree and names the others. Correct those (first the circle, then the size) and repeat until it says PASS, NEAR ENOUGH or ROUGH. Moving points about only to make it less strict makes the scene wrong.
@@ -144,7 +145,7 @@ ${match && !match.ok ? 'The last run did not pass: ' + match.errors.filter(e => 
 if (blanks(plan)) say('4 of 9, part C: where, when, what, who, how', `
 Fill in the upper part of BRIEF.md (${blanks(plan)} blanks left). Write whole sentences: they become pictures in the next part, and every later decision is taken from them.`)
 const panel = result('panel')
-if (!panel?.ok || (!panel.model && open_(7))) say('4 of 9, part D: see the whole scene before building it', `
+if (!panel?.ok || !panel.model) say('4 of 9, part D: see the whole scene before building it', `
 Make a simple 3D model of the whole place and show it from four sides. All views come from this one model, so they cannot contradict each other. Never paint views one by one from words: each becomes a different place.
 ${changes}
 Put each required change in panel.json differs and BRIEF.md. Model it at full quality. Mark inferred placement guess: true.
@@ -158,11 +159,13 @@ Look at the finished example first: ${guide.replace(/references\/$/, '')}example
 4. npm run panel     (seconds) OPEN refs/invented/check.jpg: each red outline lies on its thing in the photograph? OPEN refs/invented/sheet.jpg: right walls, right sizes, everything recognizable, nothing twice? Then  npm run space  : it lists how much space is between each thing and its neighbours. Read every line: would you leave exactly this gap? A gap is closed, or somebody or something uses it. OPEN refs/invented/use.jpg: the same room through the eyes of those who use it. Would you hang it so at home? Repeat until all is right.
 5. npm run panel -- --real     (about 4 minutes, long timeout; only if there is an image server or tool) makes the same four views with real materials: refs/invented/mood.jpg. Something wrong there comes from a bad shape in rough.mjs: improve the shape, not the words.
 The real photographs stay the measure; an invented picture is never shown as the real place.`)
-if (open_(7)) say('4 of 9, part D: show the panel to the user', `
+const planDecision = decision('plan')
+if (planDecision.state === 'revise') say('4 of 9: revise the plan', `Requested changes: ${planDecision.words}. Fix panel.json or rough.mjs, rerun npm run panel and show the revised views. Do not proceed on a rejection.`)
+if (open_(7) || planDecision.state === 'pending') say('4 of 9, part D: show the panel to the user', `
 Show the user ${process.cwd()}/refs/invented/sheet.jpg (the plan), use.jpg beside it (what the people in the room see) and, if you made it, mood.jpg beside it (the same with real materials). Say what differs from the photograph and which places are guessed. Ask in one message:
   "This is how I imagine the whole place, seen from four sides. Is everything on the right wall? What is wrong or missing? What moves in it?" Name the things whose place you only guessed.
 ${ask}
-Write the answer into its line in CHOICE.md. What they do not like is changed in panel.json or rough.mjs and shown again; it takes seconds. Do not go on before they are content.`)
+Write the answer into its line in CHOICE.md. Run npm run decide -- plan approved "exact answer" only for explicit approval. Use revise for requested changes or delegated with the explicit instruction to work independently. Never treat silence as consent.`)
 const mainOnes = mainThings(rows), isMain = r => calm || mainOnes.has(r[0])
 const thin = rows.filter(r => r.slice(0, 5).some(c => !c || c.includes('___')) || r[4].split(/[,;]/).length < (calm || mainOnes.has(r[0]) ? 8 : 1))
 if (rows.length < (calm ? 12 : 6) || thin.length) say('4 of 9, part E: list every thing in the scene', `
@@ -587,7 +590,9 @@ if (calm && result('turned').stamps.length < 2) say('8 of 9: turn round once mor
 // the main view decides: no end while the measurements say that it is clearly another picture
 const [shot, h] = hero() ?? [], left = (h?.say ?? []).filter(s => /TOO/.test(s))
 if (!shot) say('8 of 9: the main view is missing', `No day photograph of the first view is compared with refs/${main}.jpg. SHOTS in src/config.ts needs one, then npm run try and npm run compare.`)
-if (left.length && !/^MAIN VIEW:/m.test(review)) {
+const viewDecision = decision('view')
+if (left.length && viewDecision.state === 'revise') say('8 of 9: revise the main view', `Requested changes: ${viewDecision.words}. Repair them, rerender, run npm run compare and show the result again.`)
+if (left.length && viewDecision.state === 'pending') {
   if (full < (calm ? 7 : 3)) say(`8 of 9: the main view does not look like the photograph yet, round ${full + 1}`, `
 shots/compare/${shot}.jpg:
   ${left.join('\n  ')}
@@ -598,16 +603,18 @@ After ${full} rounds these differences are left in shots/compare/${shot}.jpg:
   ${left.join('\n  ')}
 Show the user the picture and say this openly. Ask: "Shall I go on improving this view, or do you accept it as it is?"
 ${ask}
-Then write one line into REVIEW.md:  MAIN VIEW: <the user's words, or NOT ASKED and why>. It is printed in the report.`)
+Then write one line into REVIEW.md:  MAIN VIEW: <the user's words, or NOT ASKED and why>. It is printed in the report. Run npm run decide -- view approved "exact answer" for acceptance, revise for more work, delegated only for explicit delegation.`)
 }
 
 // 9 ---------------------------------------------------------------- final
 checkKept('8 of 9, before the final test', 'kept-end')
 const final = result('final')
+if (final?.fresh && Object.keys(final.known ?? {}).length) say('9 of 9: unresolved checks', `
+INCOMPLETE: ${Object.keys(final.known).join(', ')}. Inspect the corresponding status/*.log files. Repair the cause and rerun npm run verify. If blocked, run npm run report and state the missing effect and blocker. Do not retry unchanged input or claim completion.`)
 if (!final?.done || !final.fresh) say('9 of 9: final test at full quality', `
 ${final ? `Not finished: round ${final.rounds} ended with faults.` : 'Not done yet.'}
 Run:  npm run verify     (use a timeout of 30 minutes or run it in the background)
-Something fails: repair ONLY that, everything in one go, and start it again; it repeats only what failed. Small faults that are still there after two rounds are set down as KNOWN: then stop repairing them.
+Something fails: repair ONLY that, everything in one go, and start it again; it reuses checks only for unchanged inputs. Persistent faults remain incomplete.
 No improvements now, no other changes: each one starts new tests. When it says PASS, open the pictures in shots/ and shots/around/ once.`)
 console.log(`
 ALL STEPS DONE. Run "npm run report" and tell the user (also: the picture in the corner of the page is the reference, key M makes it large, a click on it stands there), copying these results and not writing them from memory:

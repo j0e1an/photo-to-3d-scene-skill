@@ -3,8 +3,12 @@ import { role } from './evidence.mjs'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { result } from './status.mjs'
 import { changedTools } from './tools.mjs'
-// the final test repeats only what failed: what passed in it stays valid
+// The final result is usable only on the scene it tested.
 const finalDone = (() => { const r = result('final'); return r?.done && r.fresh ? r : null })()
+const camera = result('match')
+if (camera?.near) console.log('APPROXIMATE camera fit. Inspect shots/match/points.jpg and report residual errors: ' + JSON.stringify(camera.errors))
+const unresolved = Object.keys(result('final')?.known ?? {})
+if (unresolved.length) console.log('INCOMPLETE: unresolved checks ' + unresolved.join(', '))
 const names = {
   bake: 'Light baked',
   light: 'Light data',

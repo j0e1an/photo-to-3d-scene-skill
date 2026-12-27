@@ -4,7 +4,7 @@
 // npm run match                           first shows every point enlarged (shots/match/clicks.jpg): is it on its thing? Then it reads match.json, finds the camera, writes src/match.ts, draws shots/match/points.jpg
 // npm run match -- scene                  after a build: is something standing at each point?
 import { requirePhoto } from './evidence.mjs'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { launch } from './browser.mjs'
 import { agree, leaning, project } from './fit.mjs'
 import { record, result } from './status.mjs'
@@ -136,9 +136,12 @@ async function clicks(marks) {
 }
 
 if (mode === 'grid') {
+  if (zoom && (zoom.length !== 2 || zoom.some(n => !Number.isFinite(n) || n < 0 || n > 100))) stop('Use --zoom=30,60 with two percentages between 0 and 100.')
   const f = zoom ? 'shots/match/zoom.jpg' : 'shots/match/grid.jpg'
   await draw(f)
-  console.log(`OPEN ${f}. x counts from the left, y from the top, both in %.`)
+  const named = zoom ? `shots/match/${main}-zoom-${zoom.join('-')}.jpg` : f
+  if (zoom) copyFileSync(f, named)
+  console.log(`OPEN ${named}. x counts from the left, y from the top, both in %.`)
   process.exit(0)
 }
 const form = `{ "points": [
