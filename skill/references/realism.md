@@ -8,7 +8,15 @@ Is it sold, stored or displayed? Then use `K.goods` and `K.stock` with painted p
 
 Is it in your plan as a downloaded model? Then place that, check its size and colour against the photograph, and spend your time on the things that cannot be downloaded.
 
-Do this for every object, with its photograph open.
+Do this for every object, with its photograph open. Has the user approved a simple model (`rough.mjs`)? Then start from it and only add:
+
+```ts
+// src/objects.ts. Directions, size and place are already right; a colour of the simple model gets a better material, null leaves its pieces out
+'washbasin cabinet': (b) => {
+  K.simple(b, 'washbasin cabinet', { '#b8733a': K.scan('oak_veneer'), '#d3d7d9': null })
+  // now what is missing: the real hollow of the basin, round edges, hinges, the gap under the top
+},
+```
 
 1. **Outline.** Is it really a box? Look at the side view: sloping front, rounded corner, thin legs, overhanging top. Curved or sloping sides: `b.profileZY`. Round things: `b.geo` with `LatheGeometry`. Soft or bent things: a `PlaneGeometry` or `BoxGeometry` with many segments whose points you move.
 2. **Pieces.** Real things are assembled. Find the joints: foot, body, doors or panels with gaps of 3 to 5 mm, top, edge strips. Build each piece separately.

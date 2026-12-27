@@ -43,6 +43,8 @@ The nine steps:
 8. **Atmosphere** and comparing with the photograph, then turning round.
 9. Final test.
 
+**Simple does not mean ugly.** The simple model has the right outline, size, place and colour; only small parts are missing. Details are added ON it (`K.simple`), the biggest thing first, and each is finished and in the room before the next begins. A detailed thing that looks worse than its simple model does not go into the room.
+
 After step 5 the scene is complete at any moment and only gets better: if time runs out, stop between two things.
 
 **Pace.** This is the fast way, and the normal one: the user is asked three times (photographs, which one, the plan). Only if they want to check every step and have many hours, write `thorough` behind "Pace" in CHOICE.md: then every thing gets its own pictures, judgement and place, with more questions and three rounds of comparing.

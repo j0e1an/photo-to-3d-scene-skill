@@ -142,7 +142,10 @@ export async function loadScans(tick?: () => void) {
 }
 
 // one 3D picture per box: six directions side by side in x, the frames (first mood, second mood, then the sun's positions) stacked in y
-const GRIDS: Grid[] = [GRID, ...fineGrids()],
+// the studio has the same soft light everywhere, also for a thing that is longer than its room: a lattice that is wide enough for all
+const wide = (): Grid => ({ ...GRID, pitch: 4, origin: ENV.pos.clone().sub(new THREE.Vector3(GRID.nx - 1, GRID.ny - 1, GRID.nz - 1).multiplyScalar(2)) }),
+  inStudio = typeof location !== 'undefined' && !!new URLSearchParams(location.search).get('studio')
+const GRIDS: Grid[] = inStudio ? [wide()] : [GRID, ...fineGrids()],
   boxes: THREE.Data3DTexture[] = [],
   raw: Uint16Array[] = []
 export const envU = {

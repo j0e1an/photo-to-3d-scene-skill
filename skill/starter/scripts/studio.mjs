@@ -9,6 +9,12 @@ import { stamp } from './stamp.mjs'
 import { record, result } from './status.mjs'
 import { SIDES, itemPicture, sidePicture, slug } from './items.mjs'
 
+const hex = (c) => '#' + c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join(''),
+  shapes = existsSync('rough.mjs') && existsSync('panel.json') ? readFileSync('rough.mjs', 'utf8') : '',
+  approved = (name) => {
+    const t = shapes && JSON.parse(readFileSync('panel.json', 'utf8')).things.find((t) => t.name === name)
+    return !!t && new RegExp(`(^|[\\s'"{,])${(t.shape ?? name).replace(/[^\w ]/g, '.')}['"]?\\s*:`).test(shapes)
+  }
 const words = process.argv.slice(2),
   types = spawnSync('npx', ['tsc', '--noEmit'], { encoding: 'utf8' })
 if (types.status) {
@@ -47,7 +53,7 @@ for (const name of names) {
       s = o.box.getSize(new THREE.Vector3())
     window.app.pause()
     document.getElementById('load')?.remove()
-    return { c: c.toArray(), s: s.toArray(), lo: o.box.min.toArray(), hi: o.box.max.toArray(), parts: o.parts, prints: o.prints, models: o.models, colours: o.colours }
+    return { c: c.toArray(), s: s.toArray(), lo: o.box.min.toArray(), hi: o.box.max.toArray(), parts: o.parts, prints: o.prints, models: o.models, colours: o.colours, mean: o.mean }
   })
   const [w, h, d] = o.s,
     // distance at which the whole box fits into a lens of 30 degrees
@@ -70,14 +76,40 @@ for (const name of names) {
     await page.evaluate(() => window.app.pause())
     pics.push((await page.screenshot({ timeout: 120000 })).toString('base64'))
   }
+  // the approved simple model from the same places: the finished thing must be clearly better, and still be the same thing
+  let base = null
+  const plain = []
+  if (approved(name)) {
+    await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/?${new URLSearchParams({ studio: 'simple:' + name, freeze: '', clean: '', pr: '1', backend: 'webgl' })}`)
+    await page.waitForFunction(() => window.app, null, { timeout: 180000, polling: 200 })
+    base = await page.evaluate(() => {
+      window.app.pause()
+      document.getElementById('load')?.remove()
+      const o = window.app.objects[0]
+      return { s: o.box.getSize(new window.app.THREE.Vector3()).toArray(), mean: o.mean }
+    })
+    for (const v of views.slice(0, 3)) {
+      await page.evaluate((v) => (window.app.look(v), window.app.resume()), v[1])
+      await page.waitForFunction(() => window.app.frames >= 5, null, { timeout: 120000, polling: 100 })
+      await page.evaluate(() => window.app.pause())
+      plain.push((await page.screenshot({ timeout: 120000 })).toString('base64'))
+    }
+  }
+  const off = []
+  if (base) {
+    const seen = (s) => [Math.max(s[0], s[2]), s[1], Math.min(s[0], s[2])], // a thing may be turned
+      [A, B] = [seen(o.s), seen(base.s)]
+    if (A.some((v, i) => Math.abs(v - B[i]) > Math.max(0.04, B[i] * 0.15))) off.push(`size ${o.s.map((v) => v.toFixed(2)).join(' x ')} m, approved ${base.s.map((v) => v.toFixed(2)).join(' x ')} m`)
+    if (Math.hypot(...o.mean.map((v, i) => v - base.mean[i])) > 75 && !o.models) off.push(`colour ${hex(o.mean)}, approved ${hex(base.mean)}`)
+  }
   await page.close()
   const like = itemPicture(name),
     sheet = await browser.newPage(),
     file = `shots/studio/${slug(name)}.jpg`
   const jpg = await sheet.evaluate(
-    async ([pics, like, title, turned]) => {
+    async ([pics, like, title, turned, plain]) => {
       const load = async (s) => createImageBitmap(await (await fetch(s)).blob()),
-        c = Object.assign(document.createElement('canvas'), { width: like ? 2000 : 1400, height: 1086 + (turned.length ? 28 + 2 * 380 : 0) }),
+        c = Object.assign(document.createElement('canvas'), { width: like ? 2000 : 1400, height: 1086 + (turned.length ? 28 + 2 * 380 : 0) + (plain.length ? 28 + 400 : 0) }),
         g = c.getContext('2d'),
         x0 = like ? 600 : 0
       g.fillStyle = '#222'
@@ -104,15 +136,22 @@ for (const name of names) {
         await put(src, 1114)
         await put('data:image/png;base64,' + pics[4 + i], 1494)
       }
+      if (plain.length) {
+        const y = c.height - 428
+        g.fillStyle = '#ffe600'
+        g.fillText('THE APPROVED SIMPLE MODEL. Yours must be the same thing and clearly better. If not, begin again from K.simple.', 8, y + 20)
+        for (const [i, s] of plain.entries()) g.drawImage(await load('data:image/png;base64,' + s), i * 536, y + 28, 532, 399)
+      }
       return c.toDataURL('image/jpeg', 0.9)
     },
-    [pics, like && `data:image/jpeg;base64,${readFileSync(like).toString('base64')}`, `YOURS: ${name}   ${o.s.map((v) => v.toFixed(2)).join(' x ')} m   ${o.parts} parts, ${o.prints} prints`, turned.map((s) => [s, `data:image/jpeg;base64,${readFileSync(sidePicture(name, s)).toString('base64')}`])],
+    [pics, like && `data:image/jpeg;base64,${readFileSync(like).toString('base64')}`, `YOURS: ${name}   ${o.s.map((v) => v.toFixed(2)).join(' x ')} m   ${o.parts} parts, ${o.prints} prints`, turned.map((s) => [s, `data:image/jpeg;base64,${readFileSync(sidePicture(name, s)).toString('base64')}`]), plain],
   )
   await sheet.close()
   writeFileSync(file, Buffer.from(jpg.split(',')[1], 'base64'))
   const float = o.lo[1] > 0.02 && existsSync('src/objects.ts') && readFileSync('src/objects.ts', 'utf8').includes(name)
-  objects[name] = { name, file, size: o.s.map((v) => +v.toFixed(2)), parts: o.parts, prints: o.prints, models: o.models, colours: o.colours, stamps: [...new Set([...(old[name]?.stamps ?? []), stamp()])] }
+  objects[name] = { name, file, size: o.s.map((v) => +v.toFixed(2)), parts: o.parts, prints: o.prints, models: o.models, colours: o.colours, off, stamps: [...new Set([...(old[name]?.stamps ?? []), stamp()])] }
   console.log(`${name}   ${o.s.map((v) => v.toFixed(2)).join(' x ')} m   ${o.parts} parts, ${o.prints} prints   ${file}`)
+  if (off.length) console.log(`      NOT THE APPROVED THING: ${off.join('; ')}. Build on K.simple(b, '${name}') and only add to it`)
   if (float) console.log(`      its lowest point is ${o.lo[1].toFixed(2)} m above 0. Build it with its foot at y = 0; the height goes into src/layout.ts`)
   if (o.lo[1] < -0.02) console.log(`      it reaches ${(-o.lo[1]).toFixed(2)} m below its foot`)
   for (const e of new Set(errors)) (failed++, console.log('  !   ' + e))

@@ -276,9 +276,14 @@ const face = r => (r[1].match(/\d+(\.\d+)?/g) ?? []).slice(0, 3).map(Number).sor
 /** finished in the studio, but the simple model still stands in the room */
 const waitingNow = () => [...new Set(places.filter(p => !p.ready).map(p => p.name))].filter(n => { const r = rows.find(r => r[0] === n); return r && has(n) && (!isMain(r) || (r[5] && !r[5].includes('___'))) })
 const intoRoom = () => { const now = waitingNow(); if (now.length) say(`6 of 9: into the room: ${now.join(', ')}`, `
-In src/layout.ts, for every line of ${now.length > 1 ? 'these' : 'this'}: ready: true, the size that the studio printed, and ry, the way its front looks (0 = towards +z, Math.PI / 2 = +x, Math.PI = -z, -Math.PI / 2 = -x). Width and depth are seen from its front.
-Run:  npm run plan     npm run try -- 01     and OPEN the picture. It replaces the simple model: same place, same size, right way round? Correct its line, not the object.`) }
+In src/layout.ts, for every line of ${now.length > 1 ? 'these' : 'this'}: ready: true. Built on K.simple it keeps place and size, without ry. Built with its front to +z instead: also give ry, the way its front looks (0 = towards +z, Math.PI / 2 = +x, Math.PI = -z, -Math.PI / 2 = -x), and the size seen from its front.
+Run:  npm run plan     npm run try -- 01     and OPEN the picture. It replaces the simple model: same place, same size, right way round, and does the room look BETTER than before? If not, set it back to ready: false and improve it first.`) }
 if (!calm) {
+  const wrong = rows.find(r => has(r[0]) && made[has(r[0])].off?.length && !/ON PURPOSE:/.test(r[5]))
+  if (wrong) say(`6 of 9: not the approved thing: ${wrong[0]}`, `
+${made[has(wrong[0])].off.join('\n')}
+The user approved the simple model. Begin again from  K.simple(b, '${wrong[0]}')  in src/objects.ts and add details to it, then  npm run studio -- "${wrong[0]}"  .
+Only if the approved model itself is wrong, shown by a photograph: write  ON PURPOSE: <why>  into the last column of its row in BRIEF.md.`)
   intoRoom()
   rows.sort((a, b) => face(b) - face(a)) // what fills the view comes first
   const next = rows.find(r => isMain(r) && (r[5].includes('___') || !r[5] || !has(r[0])))
@@ -295,7 +300,8 @@ if (index >= 0) {
    - the same things, if you write three.js better than Sculta -> a THREE.Group and K.three ("From a picture to three.js code" in ${guide}realism.md)
    - shelves, frames, boxes, signs -> built from parts in code; read "How to build an object" in ${guide}realism.md the first time`
   if (!done) say(`6 of 9${calm ? '' : ', pass 1'}: ${better && inScene(name) ? 'improve' : 'make'} ONE object (${nth}): ${name}`, `
-Forget the room. Only this thing counts now.
+Forget the room. Only this thing counts now.${calm || better ? '' : `\nSTART FROM THE APPROVED SIMPLE MODEL and only add to it:   '${name}': (b) => { K.simple(b, '${name}', { '#colour of a piece': better material }); /* details */ }
+It already has the right shape, size, place and direction (x to the right, z towards the photographer). Never replace a good round shape by boxes. A piece is too simple? Leave it out with  '#its colour': null  and build that piece better. A downloaded or Sculta model instead: only if it is clearly nearer to the photograph.`}
 1. OPEN ${missingSides(name).length < 4 ? `refs/items/${slug(name)}/sheet.jpg (all its sides)` : itemPicture(name)}. Size ${r[1]} m. Parts: ${r[4]}
 2. Choose how to make it:
 ${how}
@@ -314,11 +320,11 @@ Then replace ___ in the last column of its row in BRIEF.md with what differed an
 const quickStep = () => {
 const quick = rows.filter(r => !isMain(r) && !has(r[0])).slice(0, 6)
 if (quick.length) say(`6 of 9, pass 2: the small things together (${rows.filter(r => !isMain(r) && !has(r[0])).length} left)`, `
-The large things are done; these are small in the view. Build all of these now, in one go, in src/objects.ts:  '<name>': (b) => { ... }   at the origin, foot at y = 0, front to +z.
+The large things are done; these are small in the view. Build all of these now, in one go, in src/objects.ts:  '<name>': (b) => { ... }   at the origin, foot at y = 0.
 ${quick.map(r => `  - ${r[0]}: ${r[1]} m; ${r[4]}${itemPicture(r[0]) ? '; picture ' + itemPicture(r[0]) : ''}`).join('\n')}
-Start from its shapes in rough.mjs and add what the picture shows: rounded edges, the right material, one joint or screw where the real one has it. Things that a collection has: npm run find -- model "..." and K.model. Goods and bottles: K.goods. How to: "How to build an object" in ${guide}realism.md.
+Start each with  K.simple(b, '<name>', { '#colour of a piece': better material })  : the approved model, already in the right size, place and direction. Then add what the picture shows: rounded edges, the right material, one joint or screw where the real one has it. Things that a collection has: npm run find -- model "..." and K.model. Goods and bottles: K.goods. How to: "How to build an object" in ${guide}realism.md.
 Then photograph them all with ONE command:  npm run studio -- ${quick.map(r => `"${r[0]}"`).join(' ')}
-OPEN the pictures. Repair only what one would notice from two steps away, then go on. No written judgement is needed for these.`)
+OPEN the pictures. Is each one better than its simple model at the bottom of the picture? If not, take the added parts away again. Repair only what one would notice from two steps away, then go on. No written judgement is needed for these.`)
 }
 if (!calm) quickStep()
 const waiting = [...new Set(places.filter(p => !p.ready).map(p => p.name))], placed = [...new Set(places.filter(p => p.ready).map(p => p.name))], before = result('placed')?.names, drafted = result('draft')

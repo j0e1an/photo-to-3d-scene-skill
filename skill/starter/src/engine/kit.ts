@@ -137,7 +137,7 @@ export class Builder {
   }
 
   /** Named objects, photographed one by one by `npm run objects`. */
-  objects: { name: string; box: THREE.Box3; front: THREE.Vector3; parts: number; prints: number; colours: number; models: number }[] = []
+  objects: { name: string; box: THREE.Box3; front: THREE.Vector3; parts: number; prints: number; colours: number; models: number; mean: number[] }[] = []
   private placed = 0
   private openBox: THREE.Box3 | null = null
   /**
@@ -184,6 +184,7 @@ export class Builder {
       prints: new Set(mine.filter((p) => p.print).map((p) => p.print)).size,
       colours: new Set(mine.map((p) => p.color)).size,
       models: this.placed - before,
+      mean: [16, 8, 0].map((s) => mine.reduce((a, p) => a + ((p.color >> s) & 255) * p.r ** 2, 0) / (mine.reduce((a, p) => a + p.r ** 2, 0) || 1)),
     })
     this.openBox = outer
     if (outer) outer.union(box)

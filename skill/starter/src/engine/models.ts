@@ -225,7 +225,7 @@ function reversed(g: THREE.BufferGeometry) {
 }
 /** Any ordinary three.js model made in code: a Mesh or a Group, front to +z, foot at y = 0, metres. It is placed as it was made.
  *  Its colours, roughness, metal and canvas pictures are kept; its lamps, shaders, relief maps and animations are not. */
-export function three(b: Builder, root: THREE.Object3D, o: { height?: number } = {}) {
+export function three(b: Builder, root: THREE.Object3D, o: { height?: number; surf?: (colour: number) => Surf | null | undefined } = {}) {
   root.updateWorldMatrix(false, true)
   const box = new THREE.Box3().setFromObject(root),
     k = o.height ? o.height / (box.max.y - box.min.y) : 1,
@@ -287,6 +287,9 @@ export function three(b: Builder, root: THREE.Object3D, o: { height?: number } =
         for (let i = 0; i < uv.count; i++) uv.setXY(i, Math.min(1, Math.max(0, (uv.getX(i) - ou) / nu)), Math.min(1, Math.max(0, (uv.getY(i) - ov) / nv)))
         surf = { ...print(c, rough), color: colour, metal, cut: m.alphaTest > 0 || m.transparent }
       } else surf = S(colour, rough, metal)
+      const other = o.surf?.(colour)
+      if (other === null) continue // left out
+      if (other) surf = other
       // the engine draws front faces only: an open sheet (curtain, inside of a tub, leaf) that shall be seen from both sides gets its back
       const back = m.side !== THREE.FrontSide && isOpen(geo) ? reversed(geo) : null
       const many = mesh as THREE.InstancedMesh,

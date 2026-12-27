@@ -1,6 +1,7 @@
 // Boot order, frame loop and input. Rarely needs editing: scene content belongs in scene.ts.
 import * as THREE from 'three'
 import { ClippingGroup, WebGPURenderer } from 'three/webgpu'
+import { rough } from './engine/rough'
 import { openings } from './engine/view'
 import { ENV, LIGHT, MOODS, ROOMS, SHOTS, VIEWS, type View } from './config'
 import { animate, buildMoving, buildStatic, doorOpen } from './scene'
@@ -27,7 +28,8 @@ function stage(name: string) {
   const at = new THREE.Vector3(ENV.pos.x, 0, ENV.pos.z)
   studio.to.makeTranslation(at)
   let b = new Builder()
-  if (OBJECTS[name]) b.object(name, 0, 0, 0, 0, () => OBJECTS[name](b))
+  if (name.startsWith('simple:')) b.object(name, 0, 0, 0, 0, () => rough(b, name.slice(7), [0.3, 0.3, 0.3]))
+  else if (OBJECTS[name]) b.object(name, 0, 0, 0, 0, () => OBJECTS[name](b))
   else {
     b = buildStatic().b
     if (!studio.kept)
@@ -167,7 +169,7 @@ async function start() {
     walker.view(v, true)
     lens = v.fov ?? 0
     // the measured camera may stand behind a wall
-    all.clippingPlanes = openings(v)
+    all.clippingPlanes = alone ? [] : openings(v)
     all.enabled = all.clippingPlanes.length > 0
   }
   const layout = () => {

@@ -1,6 +1,6 @@
 // The simple model of a thing (rough.mjs, approved with the panel) stands in the room until the finished one in src/objects.ts takes its place.
 import * as THREE from 'three'
-import { type Builder, S } from './kit'
+import { type Builder, S, type Surf } from './kit'
 import { three } from './models'
 
 type Make = (k: unknown) => void
@@ -14,5 +14,19 @@ export function rough(b: Builder, name: string, [w, h, d]: [number, number, numb
   const g = new THREE.Group()
   make(kit(g))
   three(b, g)
+}
+/**
+ * The approved simple model as the START of a finished thing: K.simple(b, 'bathtub'), then add details on top of it. Directions of the room, no turn needed.
+ * surfaces: better materials for its colours, { '#b8733a': K.scan('oak') }. null leaves the pieces of this colour out, so that you can build them better.
+ */
+export function simple(b: Builder, name: string, surfaces: Record<string, Surf | null> = {}) {
+  const make = shapes?.[list?.things?.find((t) => t.name === name)?.shape ?? name]
+  if (!make || !kit) throw new Error(`K.simple: rough.mjs has no "${name}"`)
+  const g = new THREE.Group(),
+    by = new Map(Object.entries(surfaces).map(([c, s]) => [new THREE.Color(c).getHex(), s])),
+    met = new Set<number>()
+  make(kit(g))
+  three(b, g, { surf: (c) => (met.add(c), by.get(c)) })
+  for (const c of by.keys()) if (!met.has(c)) throw new Error(`K.simple: "${name}" has no piece in #${c.toString(16).padStart(6, '0')}. It has: ${[...met].map((c) => '#' + c.toString(16).padStart(6, '0')).join(', ')}`)
 }
 export const hasRough = (name: string) => !!shapes?.[list?.things?.find((t) => t.name === name)?.shape ?? name]
