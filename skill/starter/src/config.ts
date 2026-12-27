@@ -82,6 +82,10 @@ export const ENV = {
 /** The one real-time shadow light: stands in for the ceiling luminaires. `cut` = height above which nothing casts (must be below beams and lamps). */
 export const KEY = { cut: 2.2, day: [0.44, 0.44, 0.42], night: [0.15, 0.16, 0.165] }
 export const FOG = { day: [0.046, 0.047, 0.046, 0.0045], night: [0.011, 0.012, 0.0135, 0.0055] } // r, g, b, density
+/** The lens. blur = how large a point at the horizon becomes, as a part of the picture height (0 = everything sharp, 0.004 = natural, 0.012 = strong).
+ *  focus = metres to what is sharp; nearer and farther things blur by themselves, more with distance. far = how far one can see, in metres (streets: 1500). */
+export const LENS = { focus: 8, blur: 0, far: 260 }
+
 /** Photographs that prints may use with cover(g, name, ...): public/photo/<name>.jpg */
 export const PHOTOS = ['fuji', 'city']
 export const FOOT_LANE = 0.9 // |x| of the line people walk along: polished there, duller elsewhere

@@ -24,6 +24,8 @@ for (const [k, label] of Object.entries(names)) {
 }
 const J = existsSync('panel.json') && result('judge')
 if (J) console.log(`Judge: ${J.points} of 100 points.${J.faults?.length ? ' Still wrong: ' + J.faults.slice(0, 6).map((f) => `${f.thing} (${f.kind})`).join('; ') : ''}`)
+const polish = result('finish')
+if (polish) console.log(`Texture and light beside the photograph: ${polish.points} of 100.${polish.faults?.length ? ' Still differs: ' + polish.faults.slice(0, 6).join('; ') : ''}`)
 const moved = result('approved')?.moved ?? []
 if (moved.length) console.log(`THE APPROVED PLAN WAS CHANGED while building. Tell the user:\n${moved.slice(0, 12).map((m) => `  ${m.name}: ${m.what}   reason: ${m.why || 'NONE GIVEN'}`).join('\n')}`)
 if (existsSync('BRIEF.md')) for (const l of readFileSync('BRIEF.md', 'utf8').split('\n').filter((l) => l.startsWith('|') && l.includes('ON PURPOSE:'))) console.log(`Judge overruled: ${l.split('|')[1].trim()}: ${l.split('ON PURPOSE:')[1].replace(/\|\s*$/, '').trim()}`)

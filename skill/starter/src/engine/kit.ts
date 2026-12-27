@@ -16,6 +16,7 @@ export interface Surf {
   opacity?: number
   scan?: string // kind 'scan': id of a downloaded texture
   scale?: number // kind 'scan': 1 = real size
+  lift?: number // kind 'scan': brighter than the scan itself
   floor?: boolean // kind 'scan': a walked-on floor with reflections
   cut?: boolean // the picture has holes (leaves)
   model?: boolean // part of a downloaded model
@@ -86,9 +87,38 @@ const AX = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: ne
 /** The studio (npm run studio): only the object with this name is built, at the place `to`. Everything else is left out. */
 export const studio = { only: '', on: false, to: new THREE.Matrix4(), first: null as THREE.Matrix4 | null, kept: 0, leaves: false, share: 0 }
 /** Things of src/layout.ts replace things of the same name that the scene still builds itself: those are left out, only their lamps go on shining. */
-export const plan = { names: new Set<string>(), placing: false, mute: false, old: new Set<string>() }
+export const plan = { titles: [] as string[], names: new Set<string>(), placing: false, mute: false, old: new Set<string>() }
+
+// materials chosen with npm run materials: 'name of the thing|#colour' -> a scan that takes the place of plain paint
+interface Skin { scan: string; tint: string; lift?: number; scale?: number }
+const SKINS = (Object.values(import.meta.glob('../skins.json', { eager: true, import: 'default' }))[0] ?? {}) as Record<string, Skin>
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _d = new THREE.Vector3()
+function areaOf(g: THREE.BufferGeometry, m: THREE.Matrix4) {
+  const p = g.attributes.position, ix = g.index, n = ix ? ix.count : p.count, at = (i: number) => (ix ? ix.getX(i) : i)
+  const sum = { area: 0, up: 0, down: 0, side: 0 }
+  for (let i = 0; i < n; i += 3) {
+    _a.fromBufferAttribute(p, at(i)).applyMatrix4(m)
+    _b.fromBufferAttribute(p, at(i + 1)).applyMatrix4(m).sub(_a)
+    _d.fromBufferAttribute(p, at(i + 2)).applyMatrix4(m).sub(_a)
+    const v = _b.cross(_d),
+      s = v.length() / 2
+    sum.area += s
+    sum[Math.abs(v.y) < s * 1.4 ? 'side' : v.y > 0 ? 'up' : 'down'] += s
+  }
+  return sum
+}
 
 export class Builder {
+  /** plain painted surfaces that could have a real material: 'name|#colour' -> m2. Read by npm run materials. */
+  painted = new Map<string, { area: number; up: number; down: number; side: number }>()
+  private paint(name: string, v: { area: number; up: number; down: number; side: number }, times = 1) {
+    const o = this.painted.get(name) ?? { area: 0, up: 0, down: 0, side: 0 }
+    for (const k of ['area', 'up', 'down', 'side'] as const) o[k] += v[k] * times
+    this.painted.set(name, o)
+  }
+  private get title() {
+    return this.owner.startsWith('#') ? (plan.titles[+this.owner.slice(1)] ?? this.owner) : this.owner || 'the building'
+  }
   buckets = new Map<string, Bucket>()
   lights: AreaLight[] = []
   rand = rng(20260)
@@ -112,7 +142,9 @@ export class Builder {
   many(name: string, places: { x: number; y: number; z: number; ry?: number; rx?: number; rz?: number; size?: number }[], make: (b: Builder) => void, far?: number) {
     if (!places.length || plan.mute || (studio.only && !studio.on)) return
     const b = new Builder()
+    b.owner = this.owner || name
     make(b)
+    for (const [k, v] of b.painted) this.paint(k, v, places.length)
     const at = places.map((p) =>
       new THREE.Matrix4()
         .makeRotationFromEuler(new THREE.Euler(p.rx ?? 0, p.ry ?? 0, p.rz ?? 0, 'YXZ'))
@@ -202,6 +234,12 @@ export class Builder {
 
   geo(s: Surf, g: THREE.BufferGeometry, m?: THREE.Matrix4) {
     if (plan.mute || (studio.only && !studio.on)) return
+    if (s.kind === 'paint' && !(s.gain > 0) && s.metal < 0.5 && !(s.model && !s.made)) {
+      const name = `${this.title}|#${s.color.toString(16).padStart(6, '0')}`,
+        k = SKINS[name]
+      this.paint(name, areaOf(g, m ? _m.multiplyMatrices(this.top, m) : this.top))
+      if (k) s = S(parseInt(k.tint.slice(1), 16), s.rough, 0, { kind: 'scan', scan: k.scan, scale: k.scale ?? 1, lift: k.lift })
+    }
     const bake = s.kind === 'print' || s.kind === 'interior' ? (s.canvas ? idOf(s.canvas) : 0) : 0
     const key = [
       s.kind,
@@ -241,7 +279,7 @@ export class Builder {
       n = g.attributes.normal,
       uv = g.attributes.uv,
       base = b.pos.length / 3
-    _c.setHex(s.color)
+    _c.setHex(s.color).multiplyScalar(s.lift ?? 1)
     const mapped = s.kind === 'print' || s.kind === 'brushed' || s.kind === 'decal' || s.kind === 'water'
     for (let i = 0; i < p.count; i++) {
       _v.fromBufferAttribute(p, i).applyMatrix4(w)

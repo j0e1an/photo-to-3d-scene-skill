@@ -67,7 +67,7 @@ Go down the list and take the first that gives a thing that looks like the photo
 
 | You need | First | Then | Then |
 | --- | --- | --- | --- |
-| **Surface** (floor, wall, wood, metal) | `npm run find -- texture` (Poly Haven, ambientCG) | `npm run surface` with an image generator | drawn in code |
+| **Surface** (floor, wall, wood, metal) | `npm run materials`: you say what it is made of, it finds the scan and puts it on (Poly Haven, ambientCG) | `npm run surface` with an image generator | drawn in code |
 | **General object** (chair, plant, crate, food) | `npm run find -- model` (Poly Haven, Amazon Berkeley Objects, Google Scanned Objects) | `npm run cad`, or `sculpt` | code |
 | **Made object with exact shape** (machine, tap, handle, lamp, furniture with round-overs) | **`npm run cad`:** exact shapes from formulas, in plain JavaScript ([how](references/engine-guide.md#exact-shapes-npm-run-cad)); `-- --start` makes them from the approved simple models | Sculta (`npm run sculta`, a language of its own); the main way when the user asks for it: `Shapes: sculta` in CHOICE.md | three.js code with `K.three` ([how](references/realism.md#from-a-picture-to-threejs-code)) |
 | **People** (visitors, staff, thousands on seats) | `npm run people -- sit 8 stand 2 clap 1`, then `K.crowd` or `K.model` (free, MIT) | `--as=sports`, `police`, `medical`, `chef` ... | leave them out; people made of boxes make a real place look like a toy |

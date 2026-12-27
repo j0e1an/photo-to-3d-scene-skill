@@ -60,6 +60,7 @@ for (let go = 1; !out; go++)
     console.error('STOP: the scene does not build: ' + String(e.message).split('\n')[0])
     process.exit(1)
   }
+if (out.map && !only.length) writeFileSync('status/map.json', JSON.stringify(out.map)) // which surface is where: for npm run finish
 const faults = out.faults,
   { SHOTS, VIEWS } = await server.ssrLoadModule('/src/config.ts'),
   { LAYOUT } = await server.ssrLoadModule('/src/layout.ts')

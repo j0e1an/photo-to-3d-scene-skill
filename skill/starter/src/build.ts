@@ -16,6 +16,7 @@ import { P } from './engine/art'
 import { Builder, S, plan, print, type Surf } from './engine/kit'
 
 const Q = Math.PI / 2
+plan.titles = LAYOUT.map((p) => p.name)
 for (const p of LAYOUT) plan.names.add(p.name)
 /** General palette. Real photographed colours; none is pure white, black or a primary. */
 export const C = {

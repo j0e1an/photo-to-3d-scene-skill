@@ -1,5 +1,5 @@
 // Linear-HDR film pipeline. Order: scene -> linear Z -> AO + floor reflections -> composite -> TRAA
-// -> shutter -> dust -> bloom -> print (tone curve, OETF, grain).
+// -> shutter -> lens blur -> dust -> bloom -> print (tone curve, OETF, grain).
 //
 // Coordinates: QuadMesh uv() has v = 0 at the TOP on both backends, and TSL's texture() flips render-target
 // lookups on WebGL2, so every pass here works in one top-down uv space. What still differs is clip depth
@@ -7,7 +7,7 @@
 import * as THREE from 'three'
 import { NodeMaterial, QuadMesh, RenderTarget, type WebGPURenderer } from 'three/webgpu'
 import * as TSL from 'three/tsl'
-import { LIGHT, REFLECTORS } from '../config'
+import { LENS, LIGHT, REFLECTORS } from '../config'
 import { nightMix, timeU } from './state'
 import { probeLight } from './materials'
 import { torchBeam } from './torch'
@@ -133,6 +133,7 @@ export class Optics {
       a: mk(),
       b: mk(),
       clean: mk(),
+      sharp: mk(LENS.blur > 0 ? {} : nearest),
       e0: mk(nearest),
       e1: mk(nearest),
     }
@@ -175,7 +176,7 @@ export class Optics {
       Fn(() => {
         const d: N = (texture(rt.main.depthTexture!, uv()) as N).level(0).r,
           c: N = U.invP.mul(vec4(0, 0, gl ? d.mul(2).sub(1) : d, 1))
-        return vec4(clamp(c.z.negate().div(c.w), 0.02, 500), 0, 0, 1)
+        return vec4(clamp(c.z.negate().div(c.w), 0.02, 9000), 0, 0, 1)
       })(),
     )
 
@@ -454,6 +455,32 @@ export class Optics {
       })(),
     )
 
+    // --- lens: circle of confusion of a thin lens, gathered over a disc. A sharp edge in front does not bleed into the blur behind it
+    const lensZ = (u: N): N => clamp(Z(u).sub(LENS.focus).abs().div(max(Z(u), 0.1)), 0, 1.6).mul(LENS.blur).div(U.px.y)
+    quad(
+      'lens',
+      Fn(() => {
+        const u: N = uv().toVar(),
+          z: N = Z(u).toVar(),
+          own: N = lensZ(u).toVar(),
+          sum: N = T('sharp', u).rgb.toVar(),
+          n: N = float(1).toVar(),
+          turn: N = noise(7.1).mul(Math.PI * 2).toVar(),
+          reach = float(LENS.blur * 1.6).div(U.px.y)
+        Loop({ start: 0, end: 44, type: 'int', condition: '<' } as never, (({ i }: N) => {
+          const r: N = sqrt(float(i).add(0.5).div(44)).mul(reach).toVar(),
+            a: N = float(i).mul(2.399963).add(turn),
+            q: N = u.add(vec2(cos(a), sin(a)).mul(r).mul(U.px)).toVar(),
+            size: N = lensZ(q).toVar()
+          size.assign(select(Z(q).greaterThan(z), min(size, own.mul(2)), size))
+          const c: N = min(T('sharp', q).rgb, vec3(24))
+          sum.addAssign(mix(sum.div(n), c, smoothstep(r.sub(0.5), r.add(0.5), size)))
+          n.addAssign(1)
+        }) as never)
+        return vec4(sum.div(n), 1)
+      })(),
+    )
+
     // --- bloom pyramid
     const src = (this.bsrc = texture(rt.clean.texture, uv()) as N),
       hi = (this.bhi = texture(rt.d4.texture, uv()) as N)
@@ -667,7 +694,7 @@ export class Optics {
     this.renderer.setPixelRatio(1)
     this.renderer.setSize(this.w, this.h, false)
     const H = [Math.ceil(this.w / 2), Math.ceil(this.h / 2)]
-    for (const k of ['main', 'z', 'comp', 'a', 'b', 'clean']) this.rt[k].setSize(this.w, this.h)
+    for (const k of ['main', 'z', 'comp', 'a', 'b', 'clean', 'sharp']) this.rt[k].setSize(this.w, this.h)
     this.rt.ao.setSize(H[0], H[1])
     this.rt.ssr.setSize(H[0], H[1])
     let x = H[0],
@@ -744,7 +771,8 @@ export class Optics {
     this.hist.value = rt[old].texture
     pass('traa', now)
     this.resolved.value = rt[now].texture
-    pass('shutter', 'clean')
+    pass('shutter', LENS.blur > 0 ? 'sharp' : 'clean')
+    if (LENS.blur > 0) pass('lens', 'clean')
     const auto = r.autoClear
     r.autoClear = false
     r.setRenderTarget(rt.clean)

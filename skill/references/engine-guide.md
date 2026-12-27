@@ -361,3 +361,39 @@ K.model(b, 'person_stand_01', 6.8, 0, 0.4, -Math.PI / 2)   // one person at one 
 `npm run stands` looks at the finished geometry: pieces that touch nothing, and cameras that stand inside something. Something that hangs free on purpose gets `"floats": "why"` in `panel.json`.
 
 The judge keeps the plan as it was when it first saw it. Changing `panel.json` afterwards does not raise the points. If a photograph or the user shows that the plan was wrong, add `"changed": "photo 03: ..."` or `"changed": "user: ..."` to the thing; the report lists it.
+
+## Texture and light, measured
+
+`npm run finish` cuts each large surface out of the main photograph and out of your picture, at the same place, and writes both side by side into `shots/finish/sheet.jpg`. It needs `npm run try -- 01` and `npm run judge` first.
+
+| It says | What it means | Usual cause |
+| --- | --- | --- |
+| TOO PLAIN | the photograph has grain, joints, dirt; yours is one colour | paint (`S(...)`) where a scan belongs |
+| TOO ROUGH | yours is far more restless | a scan with strong relief, too much `K.wear` |
+| PATTERN SIZE | right liveliness, wrong size | `scale` of `K.scan`; it prints the factor |
+| COLOUR, TOO LIGHT, TOO DARK | this surface against the rest of its own picture | `tint` |
+| BURNT OUT, FLAT, HARD LIGHT | the whole picture | `LEVELS`, strength and size of the lamps, sun, sky |
+| SECOND MOOD | day and night are the same picture | both values of a group in `LEVELS` are equal |
+
+Numbers find a wrong size or colour. Whether it is the right MATERIAL only your eyes can tell: name what you see on the left before you look at the right.
+
+## Real materials without editing code
+
+When shapes and places are right, `npm run materials` turns plain colours into scanned materials (Poly Haven, ambientCG; CC0):
+
+1. It lists every large painted surface in `materials.json`, by name, colour and square metres.
+2. You write what it IS: `"is": "brushed concrete"`. Or `"paint"`, if the photograph really shows smooth paint or plastic.
+3. Run again: the best scan is downloaded, coloured like the approved surface, credited, and put on through `src/skins.json`. Damaged, mossy or cracked scans are avoided unless you ask for them.
+4. `downloads/materials.jpg` shows six candidates for each surface. `-- --pick 3=C`, `-- --scale 3=0.5`, `-- --off 3`.
+
+It works on everything painted with `K.S(...)` or `K.C`, on simple models, and on models of Sculta or CAD; a surface that uses `K.scan` in the code is left alone. If you change the colour in the code, run it again. Joints between tiles still need `K.scan(id, { joint })`.
+
+## Streets, views and distance
+
+Far things must be there AND look far. Three things do that together:
+
+1. **Everything is built, with less detail the farther it is.** Up to 40 m: real objects. 40 to 150 m: whole buildings with real window rows, cornices, signs as prints that glow. Beyond: plain volumes with a facade print, one behind the other, to the end of the street. Last: `K.sky`, with a `radius` larger than the scene and smaller than `far` (`radius: 1200`). Its own horizon must be hidden behind buildings.
+2. **The lens** (`LENS` in src/config.ts): `{ focus: 10, blur: 0.004, far: 1500 }`. `focus` is what is sharp, in metres. Everything else gets the blur of a real lens, slowly more with distance; walk closer and it becomes sharp. 0.004 is natural, 0.012 looks like a portrait. Lamps and screens far away become soft discs by themselves.
+3. **Haze** (`FOG`: red, green, blue, density). The value for a room (0.0045) swallows a street after 200 m. Take about 0.0008 to 0.0015, and as colour the sky just above the far end of the street in the photograph, not black.
+
+Never blur a picture yourself, and never leave out what is far: a gap shows the edge of the world.

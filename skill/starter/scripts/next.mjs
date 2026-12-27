@@ -193,7 +193,7 @@ if (calm) printed('4 of 9, part G')
 // 5 ---------------------------------------------------------------- empty building with light
 const scene = readdirSync('src').filter(f => f.endsWith('.ts')).map(f => read('src/' + f)).join('\n'), review = read('REVIEW.md'), walk = result('walkaround')
 const holes = 'Run "npm run walkaround". It must say PASS: no holes. The numbers of parts are only for reading.'
-const layout = read('src/layout.ts'), places = [...layout.matchAll(/^\s*\{ *name: *(['"`])(.+?)\1.*$/gm)].map(m => ({ name: m[2], ready: /ready: *true/.test(m[0]) }))
+const layout = read('src/layout.ts'), places = [...layout.matchAll(/^\s*\{ *name: *(['"`])(.+?)\1.*$/gm)].map(m => ({ name: m[2], ready: /ready: *true/.test(m[0]), x: +(m[0].match(/\bx: *(-?[\d.]+)/)?.[1] ?? 0), z: +(m[0].match(/\bz: *(-?[\d.]+)/)?.[1] ?? 0) }))
 const inScene = n => new RegExp(`b\\.object\\((['"\`])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\1`).test(scene), homeless = rows.filter(r => !places.some(p => p.name === r[0]) && !(better && inScene(r[0])))
 if (homeless.length) say('5 of 9, part A: the construction plan', `
 Decide where every thing stands BEFORE building any of it. Write one line for each in src/layout.ts: place (x, z), height of its foot (y), turn (ry), size, ready: false.
@@ -261,6 +261,26 @@ ${ask}
 Write the answer into its line in CHOICE.md, and repair what they named before you go on.`)
 
 const textures = title => {
+// a street or a view: far things are there, and soft like in the photograph
+const deep = Math.max(0, ...places.map(p => Math.hypot(p.x ?? 0, p.z ?? 0))), lensLine = read('src/config.ts').match(/LENS = \{[^}]*\}/)?.[0] ?? ''
+if (deep > 60 && /blur: 0[ ,}]/.test(lensLine) && !review.includes('- lens:')) say(`${title}: the distance`, `
+Your scene reaches ${Math.round(deep)} m. Read "Streets, views and distance" in ${guide}engine-guide.md and set LENS and FOG in src/config.ts: focus on the main thing in front, blur about 0.004, far about ${Math.max(600, Math.ceil(deep * 3 / 100) * 100)}.
+Far things stay BUILT. The lens and the haze make them soft; leaving them out, or a blurred picture in their place, is wrong as soon as somebody walks.
+OPEN shots/01 after npm run try -- 01: near things sharp, far things soft but clearly there, and no black gap or bare edge of the world between them.
+Is everything sharp in your photograph? Then write in REVIEW.md:  - lens: all sharp in photograph NN`)
+// the machine does the work: the AI only says what each surface is made of
+const mat = result('materials')
+if (existsSync('scripts/materials.mjs') && !mat?.ok) say(`${title}: what is it made of?`, `
+The shapes and places are right; now the plain colours become real materials. Most of what makes a picture look real comes from this step.
+Run:  npm run materials     It lists every large surface that is still paint, the largest first, in materials.json.
+OPEN refs/${main}.jpg and close photographs. Fill in "is" for each: two words for the real material, "clay court", "brushed concrete", "oak", "wool carpet". Only what is really smooth paint or plastic there: "paint".
+Run it again: it searches Poly Haven and ambientCG, colours the best material like the approved surface and puts it on. You do not edit src/ for this.
+OPEN downloads/materials.jpg and choose better ones with --pick; then  npm run try -- 01  and OPEN the picture: right material, right size of the pattern?${mat ? `\nStill open: ${mat.open} surface(s).` : ''}`)
+const painted = (mat?.paint ?? []).reduce((t, p) => t + p[1], 0), allArea = (() => { try { return JSON.parse(read('materials.json')).reduce((t, m) => t + m.m2, 0) } catch { return 0 } })()
+if (mat && allArea && painted / allArea > 0.7 && !review.includes('- paint:')) say(`${title}: nearly everything is "paint"`, `
+You called ${Math.round(100 * painted / allArea)} % of the large surfaces plain paint. Real places are hardly ever like that: plaster has grain, concrete has pores, plastic seats have a skin, floors are worn.
+OPEN the closest photograph of each of these again: ${mat.paint.slice(0, 5).map(p => p[0].replace('|', ' ')).join(', ')}. Correct "is" in materials.json and run npm run materials.
+Really all smooth paint? Then write in REVIEW.md:  - paint: <surface> (<photograph>), <surface> (<photograph>)`)
 const skin = review.split('## Surfaces')[1]?.split(/^## /m)[0] ?? '', bare = ['floor', 'walls', 'ceiling', 'largest object'].filter(s => !skin.split('\n').some(l => l.toLowerCase().startsWith('- ' + s + ':') && l.length > 50 && !l.includes('___')))
 if (bare.length) say(title, `
 Nothing may stay a flat colour that is not one in the photograph.
@@ -454,6 +474,15 @@ Until now the light was only good enough to work in. Now make it the light of re
 Change ONE thing at a time, npm run try -- 01, npm run compare, OPEN it. See ${guide}light-and-water.md.
 Then write in REVIEW.md, under the heading "## Atmosphere", one line each:  - lamps: <what differed, what you changed>
 Missing: ${flat.join(', ')}`)
+// texture and light are measured against the photograph, surface by surface; after five tries what is left goes into the report
+const polish = result('finish')
+if (existsSync('panel.json') && read('src/config.ts').includes('ref:') && (!polish || (!polish.ok && (polish.rounds ?? 0) < (calm ? 8 : 5)))) say(`8 of 9, part B: texture and light, surface by surface${polish ? ` (${polish.points} of 100, best ${polish.best})` : ''}`, `
+Run:  npm run try -- 01     npm run judge     npm run finish
+OPEN shots/finish/sheet.jpg. Each row is one surface: LEFT in the photograph, RIGHT yours, equally enlarged.
+- LEFT must show that surface and nothing else. If not, point at it in the photograph that shows it best, also a close one:  npm run finish -- "--photo=<surface>:<photograph>:left,top,width,height"  (in %)
+- Say for each row what it IS on the left (brushed clay, oiled oak, painted steel), then whether the right one is the same material. A pattern that looks alive but is another material is wrong: cracked mud is not a clay court.
+- Light first (BURNT OUT, FLAT, HARD), because it changes all colours. Then the largest surface.
+Repair ONE thing, then the three commands again. Fewer points? Take it back. ${polish?.faults?.length ? 'Open: ' + polish.faults.slice(0, 5).join('; ') : ''}`)
 const lazy = /no change|no geometry change|left for|check (it )?later|intended|acceptable|good enough|none needed|already (added|fixed|done|repaired)|fixed: *(-|n\/a)?\s*$/i
 const repairs = t => t.split('\n').filter(l => /^\s*[-*\d]/.test(l) && /(fixed|repaired):/i.test(l) && !lazy.test(l) && !l.includes('___') && l.length > 70)
 // the same repair told twice counts once: compare the words after "fixed:" of each line with those of all earlier rounds

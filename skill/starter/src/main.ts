@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { ClippingGroup, WebGPURenderer } from 'three/webgpu'
 import { rough } from './engine/rough'
 import { openings } from './engine/view'
-import { ENV, LIGHT, MOODS, ROOMS, SHOTS, VIEWS, type View } from './config'
+import { LENS, ENV, LIGHT, MOODS, ROOMS, SHOTS, VIEWS, type View } from './config'
 import { animate, buildMoving, buildStatic, doorOpen } from './scene'
 import { OBJECTS } from './objects'
 import { Builder, S, plan, studio } from './engine/kit'
@@ -87,7 +87,7 @@ async function start() {
   progress(0.34, 'Building the room')
   await breathe()
   const scene = new THREE.Scene(),
-    cam = new THREE.PerspectiveCamera(54, 1, 0.06, 260),
+    cam = new THREE.PerspectiveCamera(54, 1, LENS.far > 500 ? 0.1 : 0.06, LENS.far),
     atlas = new Atlas(4096)
   const alone = (studio.only = q.get('studio') ?? '')
   const { b, solid } = alone ? stage(alone) : buildStatic()
