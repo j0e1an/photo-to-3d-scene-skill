@@ -71,13 +71,13 @@ OPEN refs/sources.txt and inspect these originals individually: ${pending.join('
 Run npm run evidence -- 01=scene 02=detail 03=concept   (replace examples with your IDs).
 scene = original photograph of a place. detail = photograph useful only for an object or material.
 concept = generated, edited, rendered, drawn or uncertain. Inspect the source page if in doubt. User uploads also need classification.
-Never reclassify a concept as evidence. Keep it for design intent. Run npm run refs to refresh the sheet.
+For the main view compare the top two originals on era, visible floor and verticals, unobstructed landmarks, perspective and exposure. Check the source page. A high search rank does not establish authenticity. Never reclassify a concept as evidence. Keep it for design intent. Run npm run refs to refresh the sheet.
 For an old project with a generated main view, choose the original, refit its camera and rebuild affected crops and comparisons.`)
 const personal = existsSync('refs/mine') && readdirSync('refs/mine').some(f => !f.startsWith('.') && !f.startsWith('edit-'))
 if (!scenes.length || photos.length < (personal ? 1 : 6) || !existsSync('refs/sheet.jpg')) say('2 of 9, part B: collect original photographs', `
 ${photos.length} reviewed photos. For uploads run npm run refs first. A user original leads.
 For words, find at least six useful photographs including a wide scene. Search separately for missing details by trade name:
-npm run refs -- "<place> interior" "<object> <place>" --must=<object>
+npm run refs -- "<place> wide view" then separately npm run refs -- "<object> detail <place>" --must=<object>
 No original available? Ask for one or permission to research a real analogue. Preserve a supplied concept as the design brief.
 Keep different buildings separate. An example of a fitting cannot establish where it stood in this room.`)
 const wishes = choice.split('\n').find(l => l.startsWith('- Wishes'))?.replace(/^.*?\): /, '').trim()

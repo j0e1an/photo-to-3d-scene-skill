@@ -96,6 +96,12 @@ Use [the walkthrough checks](references/walkthrough.md) during planning, lightin
 
 **Rebuild the main photograph with every requested change.** Same camera, same layout, same heights, same light, same sorts of things, equally full. A room that is "a shop with shelves" but does not line up with the photograph has failed, however clean it is. Compare unchanged regions against the original. Test additions against the approved plan in motion and from multiple angles. The work ends only when the main view agrees with it, or when the user accepts the difference.
 
+### Search and visual selection
+
+For a supplied original, start there. For words, use `npm run refs -- "<place> wide view"` first. Search separately for `"<object> detail"`. The script uses the same SearXNG endpoint as the MCP server. It tries image search, specialist web pages and their site-specific images, then Commons and Openverse until six usable downloads. Wikimedia can also appear through SearXNG. Read provider, engine, page, resolution and image URL in `refs/sources.txt`. When a candidate lacks a reliable source, use MCP web_search and read_page to trace it. If the web engines are unavailable, report that and try a targeted image query.
+
+The retrieval order is provisional. Open the originals. Reject uncertain or generated imagery as evidence. For the main view prefer the correct place, era and conditions, unobstructed floor and boundaries, visible verticals and known dimensions, a natural perspective, clear shadow detail and high resolution. Explain why the best candidate beats the runner-up. A close detail, different era or different event may support only a specific feature. If no suitable original remains, search again.
+
 ### Source review and upgrades
 
 After inspecting originals and source pages, run e.g. `npm run evidence -- 01=scene 02=detail 03=concept`, then `npm run refs` to refresh the sheet. These labels are review decisions, not authentication. If a source is uncertain, keep it as a concept. Changing the bytes requires fresh review. On upgrade, replace any generated main with its original, recheck each camera point, rerun match and panel, and recrop legacy object views before comparison. A design study stays in `refs/concepts/`. Never copy it into the original set.
@@ -150,7 +156,7 @@ Use real dimensions and pixel coordinates from your own photo. Order corners nea
 | --- | --- | --- |
 | `npm run try -- 01 03` | Draft light, build, photographs 01 and 03. After every change in the room | 10 s to 2 min |
 | `npm run studio -- "name" "name"` | Things alone in even light from four sides, beside their pictures | 25 s |
-| `npm run refs -- "gymnasium bleachers" --must=bleachers` | Photographs from Wikimedia Commons, Openverse and, with `SEARXNG_URL`, the whole web; `-- --to=07 --add="..." --like=03` makes a labeled design study outside the photo set | 10 s; 2 min |
+| `npm run refs -- "gymnasium bleachers" --must=bleachers` | SearXNG images first, specialist web results next, then Commons and Openverse as needed; `-- --to=07 --add="..." --like=03` makes a labeled design study outside the photo set | 10 s; 2 min |
 | `scripts/searxng-mcp.mjs` in the folder of the skill | An MCP server: web_search, image_search, read_page over your own SearXNG. The entry for your agent stands in its first lines | - |
 | `npm run panel` | The simple model of the whole place, from `panel.json` and `rough.mjs` (example: `examples/bathroom`); `-- --real` shows it with real materials | 3 s; 2 to 4 min |
 | `npm run cad -- --start`, `npm run cad -- <name>` | All approved simple models as exact shapes; one model built again after a change. Without a name: the words | 10 to 60 s; 2 s |

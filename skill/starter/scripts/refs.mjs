@@ -1,10 +1,11 @@
 // npm run refs -- "tiled swimming hall interior" "public bath Budapest"
 // npm run refs -- "gymnasium bleachers" "basketball gym bleachers" --must=bleachers      photographs that name this come first, and the word is never given up
 // npm run refs -- --to=07 "--add=retractable bleachers pulled out along both long walls"      puts what the user asked for into a photograph (image generator); --like=03 = a photograph that shows how it looks
-// Finds real photographs on Wikimedia Commons and Openverse, saves up to 6 per search into refs/, and makes refs/sheet.jpg with a number on each.
+// Searches SearXNG images, specialist web sources, then Commons and Openverse, saves up to 6 per search into refs/, and makes refs/sheet.jpg with a number on each.
 // Photographs from the USER come first: put them (jpg, png, webp) into refs/mine/ and run "npm run refs" without a search.
 // With a SearXNG server (SEARXNG_URL) the whole web is searched as well: much better for unusual wishes.
 // They are for STUDY. Do not use them inside the scene (licences differ; see refs/sources.txt).
+import { collect, eligible, score } from './reference-search.mjs'
 import { role, requirePhoto } from './evidence.mjs'
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -27,11 +28,34 @@ let log = sources,
 // Two free collections, no account: Wikimedia Commons, and Openverse (openly licensed photographs, most of them from Flickr)
 const must = (process.argv.find((a) => a.startsWith('--must='))?.slice(7) ?? '').toLowerCase().split(',').map((s) => s.trim()).filter(Boolean)
 let shop
-/** png and webp from the web become jpg like the others */
-const toJpeg = async (bytes) => {
-  shop ??= await launch().then(async (b) => ({ b, p: await b.newPage() }))
-  const s = await shop.p.evaluate(async (src) => { const i = await createImageBitmap(await (await fetch(src)).blob()), k = Math.min(1, 1600 / i.width), c = Object.assign(document.createElement('canvas'), { width: i.width * k, height: i.height * k }); if (i.width < 900) return null; c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.92) }, `data:image/${bytes[0] === 0x89 ? 'png' : 'webp'};base64,${bytes.toString('base64')}`).catch(() => null)
-  return s && Buffer.from(s.split(',')[1], 'base64')
+async function download(p) {
+  const r = await fetch(p.url, { headers, signal: AbortSignal.timeout(10000) }).catch(() => null)
+  if (!r?.ok || !/^image\/(?:jpe?g|png|webp)/i.test(r.headers.get('content-type') ?? '') || Number(r.headers.get('content-length')) >= 12e6) return null
+  const raw = await r.arrayBuffer().catch(() => null)
+  if (!raw || raw.byteLength < 30000 || raw.byteLength >= 12e6) return null
+  shop ??= launch().then(async b => ({ b, p: await b.newPage() }))
+  const { p: page } = await shop
+  const bytes = Buffer.from(raw)
+  const result = await page.evaluate(async src => {
+    const i = await createImageBitmap(await (await fetch(src)).blob())
+    const { width, height } = i
+    if (width < 1000 || height < 500) return null
+    const sample = new OffscreenCanvas(80,60).getContext('2d')
+    sample.drawImage(i,0,0,80,60)
+    const pixels = sample.getImageData(0,0,80,60).data
+    let extremes = 0
+    for (let j=0; j<pixels.length; j+=4) {
+      const luma = pixels[j]*0.2126 + pixels[j+1]*0.7152 + pixels[j+2]*0.0722
+      if (luma < 12 || luma > 248) extremes++
+    }
+    const clipped = extremes / (80*60)
+    if (src.startsWith('data:image/jpeg;')) return { width, height, clipped }
+    const k = Math.min(1, 2400 / width)
+    const c = Object.assign(document.createElement('canvas'), { width: width*k, height: height*k })
+    c.getContext('2d').drawImage(i, 0, 0, c.width, c.height)
+    return { width, height, clipped, jpeg: c.toDataURL('image/jpeg', 0.94).split(',')[1] }
+  }, 'data:' + r.headers.get('content-type').split(';')[0].toLowerCase() + ';base64,' + bytes.toString('base64')).catch(() => null)
+  return result && { width: result.width, height: result.height, clipped: result.clipped, bytes: result.jpeg ? Buffer.from(result.jpeg,'base64') : bytes }
 }
 const closed = new Set() // Openverse allows only some searches a day without an account
 const ask = async (url) => {
@@ -41,7 +65,7 @@ const ask = async (url) => {
   for (let i = 0; i < 4; i++) {
     // the server often says "too busy": that is not the same as "nothing found"
     const r = await fetch(url, { headers, signal: AbortSignal.timeout(15000) }).catch((e) => ((why = e.message), null))
-    if (r?.ok) return r.json()
+    if (r?.ok) return r.json().catch(() => ({ error: 'invalid JSON response' }))
     if (r) why = `status ${r.status}`
     if (r && r.status < 429) break
     if (+r?.headers.get('retry-after') > 60) {
@@ -72,64 +96,70 @@ const commons = async (words) => {
 // A SearXNG server of the user asks Google, Bing, Flickr and others at once. Its address: SEARXNG_URL, or the file ~/.config/photoreal/searxng-url . It must allow format=json (settings.yml, search: formats).
 const note = homedir() + '/.config/photoreal/searxng-url',
   searx = (process.env.SEARXNG_URL || (existsSync(note) ? readFileSync(note, 'utf8') : '')).trim().replace(/\/(search)?$/, '')
-const web = async (words) => {
-  if (!searx) return { list: [] }
-  const a = await ask(`${searx}/search?` + new URLSearchParams({ q: words, categories: 'images', format: 'json' }))
-  if (a.error) return (console.log(`(SearXNG did not answer: ${a.error}${/403/.test(a.error) ? '; allow json under search: formats in its settings.yml' : ''})`), { error: a.error, list: [] })
-  return {
-    list: (a.results ?? []).flatMap((m) => {
-      const [w, h] = (String(m.resolution ?? '').match(/\d+/g) ?? []).map(Number)
-      if (!/^https?:/.test(m.img_src ?? '') || /\.(svg|gif)(\?|$)/i.test(m.img_src) || /alamy|shutterstock|istock|gettyimages|dreamstime|depositphotos|123rf|adobe/i.test(m.img_src + m.url) || (w && (w < 1000 || w < h))) return []
-      return [{ id: `${m.title ?? 'photo'} ${m.url}`.replace(/[|\n]/g, ' '), url: m.img_src, licence: 'licence unknown, only to look at', text: `${m.title} ${m.content ?? ''} ${m.url}` }]
-    }),
-  }
+function candidates(results) {
+  return results.map(m => {
+    const [width,height] = (String(m.resolution ?? '').match(/\d+/g) ?? []).map(Number)
+    return { id: [m.title || 'photo', m.url].join(' '), url: m.img_src, page: m.url, width, height,
+      licence: 'licence unknown, only to look at', text: [m.title, m.content, m.url].join(' '), engine: m.engine }
+  })
 }
-const shows = (p, w) => p.text.toLowerCase().includes(w.replace(/s$/, ''))
+async function searxSearch(q, categories) {
+  const data = await ask(searx + '/search?' + new URLSearchParams({ q, categories, format: 'json' }))
+  const results = Array.isArray(data.results) ? data.results : []
+  const error = data.error || (!results.length && data.unresponsive_engines?.map(e => e.join(': ')).join(', '))
+  return { list: candidates(results), error }
+}
+const images = q => searxSearch(q,'images')
+async function specialist(q) {
+  const terms = /\b(detail|texture|fixture|product)\b/i.test(q) ? 'manufacturer detail photograph' : 'architectural photography'
+  const pages = await searxSearch(q + ' ' + terms,'general')
+  const list = pages.list.filter(eligible)
+  const hosts = new Set()
+  for (const p of pages.list.sort((a,b) => score(b,q,must)-score(a,q,must))) {
+    if (!URL.canParse(p.page) || !eligible({ ...p, url: p.page })) continue
+    const host = new URL(p.page).hostname
+    if (!host || hosts.has(host) || !/^[a-z0-9.-]+$/i.test(host)) continue
+    hosts.add(host)
+    const scoped = await images('site:' + host + ' ' + q)
+    list.push(...scoped.list.filter(item => {
+      const page = item.page
+      return URL.canParse(page) && new URL(page).hostname === host
+    }))
+    if (hosts.size >= 3 || list.length >= 9) break
+  }
+  return { list, error: pages.error }
+}
+const clean = value => String(value).replace(/[|\r\n]/g,' ')
+const seen = new Set([...sources.matchAll(/sha256: ([a-f0-9]{64})/g)].map(m => m[1]))
+const providers = [
+  ...(searx ? [['SearXNG images', images], ['SearXNG web', specialist]] : []),
+  ['Wikimedia Commons', commons], ['Openverse', openverse]
+].map(([label,fn]) => [label, async q => {
+  const result = await fn(q)
+  return { ...result, list: result.list.filter(p => !log.includes('| ' + clean(p.id) + ' |')) }
+}])
+if (searches.length && !searx) console.log('SearXNG is not configured. Set SEARXNG_URL or ' + note + '. Using fallback collections.')
 for (const search of searches) {
-  // a web search understands a whole sentence; the two collections need every word in the description of the photograph
-  let [a, b, c] = await Promise.all([commons(search), openverse(search), web(search)])
-  if (a.error && b.error && !c.list.length) {
-    console.log(`"${search}": THE SERVERS DID NOT ANSWER (${String(a.error).slice(0, 60)}). Run the same search again in a minute.`)
-    continue
-  }
-  // all words must be in the description of a photograph: a sentence finds nothing. One word less at a time, and it is SAID which one was given up
-  let words = search.split(/\s+/)
-  const lost = []
-  while (!c.list.length && a.list.length + b.list.length < 4 && words.length > 1) {
-    const small = words.findIndex((w) => /^(with|the|a|an|of|in|on|at|and|along|both|for|from|to|inside|side|sides)$/i.test(w)),
-      k = small >= 0 ? small : words.findLastIndex((w) => !must.some((m) => m.includes(w.toLowerCase())))
+  let selected = await collect(search,must,providers,download,seen)
+  const words = search.split(/\s+/)
+  // Relax the collection query only after all exact providers have been tried.
+  while (!selected.length && words.length > 1) {
+    const k = words.findLastIndex(w => !must.some(m => m.includes(w.toLowerCase())))
     if (k < 0) break
-    const [gone] = words.splice(k, 1)
-    if (small >= 0) continue
-    lost.push(gone)
-    await wait(400)
-    ;[a, b] = await Promise.all([commons(words.join(' ')), openverse(words.join(' '))])
+    console.log('No usable matches. Dropping term: ' + words.splice(k,1)[0])
+    selected = await collect(words.join(' '),must,providers.slice(-2),download,seen)
   }
-  // first those whose own description names what the user asked for, then in turns from both collections
-  const both = Array.from({ length: 30 }, (_, i) => [c.list[i], c.list[i + 30], a.list[i], b.list[i]]).flat().filter(Boolean).sort((p, q) => must.filter((w) => shows(q, w)).length - must.filter((w) => shows(p, w)).length)
-  let taken = 0
-  const fresh = both.filter((p, i) => !log.includes(p.id) && both.findIndex((q) => q.id === p.id) === i).slice(0, 18)
-  while (taken < 6 && fresh.length) {
-    const got = await Promise.all(
-      fresh.splice(0, Math.min(3, 6 - taken)).map(async (p) => {
-        const r = await fetch(p.url, { headers, signal: AbortSignal.timeout(12000) }).catch(() => null)
-        const bytes = r?.ok && /jpe?g|png|webp/.test(r.headers.get('content-type') ?? '') ? await r.arrayBuffer().catch(() => null) : null
-        return bytes && bytes.byteLength > 30000 && bytes.byteLength < 12e6 ? [p, Buffer.from(bytes)] : null
-      }),
-    )
-    for (let [p, bytes] of got.filter(Boolean)) {
-      if (bytes[0] !== 0xff && !(bytes = await toJpeg(bytes))) continue
-      const name = String(++count).padStart(2, '0') + '.jpg'
-      writeFileSync('refs/' + name, bytes)
-      log += `${name} | ${p.id} | ${p.licence} | search: ${search}\n`
-      taken++
-    }
-    writeFileSync('refs/sources.txt', log)
-    await wait(400)
+  for (const p of selected) {
+    if (count >= 99) throw Error('All two-digit reference numbers are in use.')
+    const name = String(++count).padStart(2,'0') + '.jpg'
+    writeFileSync('refs/' + name,p.bytes)
+    log += name + ' | ' + [p.id,p.licence,'search: '+search,'provider: '+p.provider,'engine: '+(p.engine || p.provider),'original: '+p.width+'x'+p.height,'image: '+p.url,'sha256: '+p.hash].map(clean).join(' | ') + '\n'
+    writeFileSync('refs/sources.txt',log)
   }
-  console.log(`"${search}": ${taken} new photographs${lost.length ? `. NOTHING WAS FOUND WITH ALL WORDS; given up: ${lost.join(', ')}. These photographs do probably NOT show that` : ''}${taken ? '' : '. Use other words'}`)
+  console.log(search + ': ' + selected.length + ' new candidates. Inspect original images and source pages before review.')
 }
-await shop?.b.close()
+if (shop) await (await shop).b.close()
+
 // a photograph of the right place, but what the user asked for is not in it: put it in with the image generator
 const add = process.argv.find((a) => a.startsWith('--add='))?.slice(6)
 if (add) {
