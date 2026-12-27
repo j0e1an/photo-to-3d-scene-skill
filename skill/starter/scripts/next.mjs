@@ -130,7 +130,7 @@ Forms: bag, cup, can, bottle, carton, wrap, tray, book, poster, banner, picture.
 Invented names, no real brands. Then run (long timeout, about 15 s a picture):  npm run paint
 OPEN art/sheet.jpg.
 Irregular solid things you see and could not download (fried food, pastry, figures, soft toys): lines with  "form": "solid", "look": "one ...", "height": 0.05   and then  npm run sculpt  (see "Models made from a picture" in ${guide}engine-guide.md).
-If no image server answers, the command tells you three other ways.
+The pictures come from ComfyUI if there is a server. If not, the command prints the prompts for Gemini (Nano Banana), ChatGPT or any image tool you or the user have.
 Important signs with exact wording: draw the text yourself in src/prints.ts, painted letters are often wrong.`)
 
 // 5 ---------------------------------------------------------------- empty building with light
@@ -224,7 +224,9 @@ if (index >= 0) {
   const how = `   - goods, packets, bottles, books -> K.goods / K.stock with the pictures of npm run paint ("Goods" in ${guide}engine-guide.md)
    - general things (chairs, plants, crates, clocks, food) -> npm run find -- model "..." , npm run add , K.model
    - irregular solid things (fried food, pastry, figures) -> npm run sculpt makes a model from a picture
-   - machines, fittings, furniture with straight edges, signs -> built from parts in code; read "How to build an object" in ${guide}realism.md the first time`
+   - machines, taps, handles, lamps, furniture with round-overs or bends -> Sculta: write models/<name>.sculta , npm run sculta -- <name> , K.model ("Models built with Sculta" in ${guide}engine-guide.md)
+   - the same things, if you write three.js better than Sculta -> a THREE.Group and K.three ("From a picture to three.js code" in ${guide}realism.md)
+   - shelves, frames, boxes, signs -> built from parts in code; read "How to build an object" in ${guide}realism.md the first time`
   if (!done) say(`6 of 9: ${better && inScene(name) ? 'improve' : 'make'} ONE object (${index + 1} of ${rows.length}): ${name}`, `
 Forget the room. Only this thing counts now.
 1. OPEN ${itemPicture(name)}. Size ${r[1]} m. Parts: ${r[4]}

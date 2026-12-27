@@ -38,10 +38,31 @@ The nine steps:
 3. Write down what is in them.
 4. **Scene on paper:** what can be downloaded, camera of the main photograph, *where, when, what, who, how* in words, a **panel of pictures** of the whole scene made from these words (the user approves it), a **list of every thing** in it, one picture for each thing.
 5. **Construction plan:** place, height and size of every thing, drawn from above and checked; how moving things move (way, speed, braking, stops); then the empty building with a grey block at every place (the user approves it).
-6. **Objects:** each one alone in the studio, beside its picture, until it is right. Code, a download, or a model made from a picture. Then into the room, one by one.
+6. **Objects:** each one alone in the studio, beside its picture, until it is right. A download, Sculta, code, or a model made from a picture. Then into the room, one by one.
 7. **Textures** on floor, walls, ceiling and large things; then movement.
 8. **Atmosphere:** lamps, brightness, reflections, sound; then rounds of comparing with the photographs, and turning round.
 9. Final test.
+
+## Where each thing comes from
+
+Go down the list and take the first that gives a thing that looks like the photograph. Mix them freely in one scene.
+
+| You need | First | Then | Then |
+| --- | --- | --- | --- |
+| **Surface** (floor, wall, wood, metal) | `npm run find -- texture` (Poly Haven, ambientCG) | `npm run surface` with an image generator | drawn in code |
+| **General object** (chair, plant, crate, food) | `npm run find -- model` (Poly Haven, Amazon Berkeley Objects, Google Scanned Objects) | Sculta, or `sculpt` | code |
+| **Made object with exact shape** (machine, tap, handle, lamp, furniture with round-overs) | **Sculta:** write `models/<name>.sculta`, then `npm run sculta -- <name>` | **three.js code** built after the picture: `b.box`, `b.geo`, or a whole `THREE.Group` with `K.three` ([how](references/realism.md#from-a-picture-to-threejs-code)) | |
+| **Irregular solid object** (fried food, figure, soft toy) | `npm run find -- model` | `npm run sculpt` (picture to model, ComfyUI) | leave it out; a lump is worse |
+| **Picture** (label, packet, poster, menu, view of the scene, picture of one thing) | an image generator, see below | a crop of the photograph, only as a model to build after | drawn in code |
+| **Sky, view outside** | `npm run find -- sky` | an image generator | |
+
+**Image generators.** Any of these is right; use the one you have:
+
+1. **ComfyUI** on the user's own computer or network: `paint`, `surface`, `panel`, `item` and `sculpt` use it by themselves (`COMFYUI_URL`). Free and private.
+2. **Gemini (Nano Banana)** or **ChatGPT images**, through a tool, MCP server or API that you already have. Run the same command: it prints the finished prompt, the size and the file name. Make the picture, save it there, run the command again.
+3. **No tool?** Give the user the printed prompts to paste into Gemini or ChatGPT, tell them the file names, and wait for the pictures.
+
+These two are services on the internet that may cost money: ask the user before you use them for the first time, and never send them the user's own photographs without a yes. Every generated picture is called generated.
 
 ## The goal
 
@@ -70,7 +91,7 @@ Each time **stop and wait** for the answer. An error or a notice from the questi
 7. **Units are metres**, y = 0 is the floor, the long axis runs along z.
 8. **Light comes only from lamps** with `b.light(...)`, and from the sun and sky with `LIGHT.sun`. No ambient or point lights.
 9. **Nothing that people buy, open or operate is a plain coloured block.** It has a label, a joint, a handle, an inside.
-10. **Download the general, build the special.** Chairs, plants, crates, clocks, food, wood, plaster: search with `npm run find` first (step 4) and take what looks like the photograph. Machines, fittings and signs you build; packets, labels and posters get their picture from `npm run paint`; irregular solid things that no collection has (fried food, figures) come from `npm run sculpt`. Only free licences, always credited.
+10. **Download the general, build the special.** Chairs, plants, crates, clocks, food, wood, plaster: search with `npm run find` first (step 4) and take what looks like the photograph. Machines, fittings and furniture you build, with Sculta (`npm run sculta`) or in three.js code; signs you draw; packets, labels and posters get their picture from `npm run paint`; irregular solid things that no collection has (fried food, figures) come from `npm run sculpt`. Only free licences, always credited.
 11. **No pure colours** (`0xffffff`, `0x000000`, `0xff0000`), and no rainbow: take the colours from the photographs.
 12. **Do not edit `src/engine/`** unless a reference tells you to.
 13. **Do not cut output with `tail`, `head` or `grep`.** The commands here print little, and a pipe hides the exit code. Use `npm run -s <command>`.
@@ -85,8 +106,9 @@ Each time **stop and wait** for the answer. An error or a notice from the questi
 | `npm run find -- model "stool"` | Searches four free collections (Poly Haven, ambientCG, Amazon Berkeley Objects, Google Scanned Objects) for models, textures and skies, makes `downloads/sheet.jpg` | 10 s |
 | `npm run add -- model <id>` | Downloads it, credits it, prints how to place it. Also `texture`, `sky`, and `file` for a `.glb` of the user | 5 to 15 s each |
 | `npm run match` | Finds the camera of the main photograph from points you measured; `-- grid` shows it with a ruler, `-- scene` checks your layout | 5 s |
-| `npm run paint` | Makes pictures for packets, labels, posters, food from `art.json`, with an image server or your own image tool | 15 s per picture |
+| `npm run paint` | Makes pictures for packets, labels, posters, food from `art.json`, with ComfyUI, or prints the prompts for Gemini, ChatGPT or another image tool | 15 s per picture |
 | `npm run sculpt` | Makes 3D models of irregular solid things (food, figures) from lines with `"form": "solid"` in `art.json`; needs a ComfyUI server with Hunyuan3D | 1.5 min per model |
+| `npm run sculta -- name` | Builds `models/name.sculta` into an exact 3D model (round-overs, holes, bent pipes, gears) with four views; `-- --help-language` prints the language | 1 to 3 s |
 | `npm run surface` | Makes floor and wall materials that no collection has, from `surfaces.json` | 30 s each |
 | `npm run panel` | Pictures of the whole scene from several places, from `panel.json`; what no photograph shows is painted and marked as invented | 20 s per view |
 | `npm run item -- "name"` | The picture of one thing to build it after: `--crop=07:left,top,right,bottom` out of a photograph, or painted | 5 to 20 s |

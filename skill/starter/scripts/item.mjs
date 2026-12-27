@@ -60,7 +60,7 @@ if (crop) {
       mine = ['png', 'jpg', 'jpeg', 'webp'].map((e) => `refs/items/mine/${slug(name)}.${e}`).find(existsSync)
     if (!mine && !server?.painter) {
       bad++
-      console.log(`No image server. Crop it out of a photograph (--crop), or make refs/items/mine/${slug(name)}.png (1024x1024) with your own image tool:\n   ${ask}`)
+      console.log(`No image server. Crop it out of a photograph (--crop), or make refs/items/mine/${slug(name)}.png (1024x1024) with your own image tool, Gemini or ChatGPT:\n   ${ask}`)
       continue
     }
     try {

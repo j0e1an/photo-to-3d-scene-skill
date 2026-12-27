@@ -190,6 +190,82 @@ export function model(b: Builder, id: string, x: number, y: number, z: number, r
   return size.multiplyScalar(k)
 }
 
+const tiled = new Map<string, HTMLCanvasElement>()
+/** Any ordinary three.js model made in code: a Mesh or a Group, front to +z, foot at y = 0, metres. It is placed as it was made.
+ *  Its colours, roughness, metal and canvas pictures are kept; its lamps, shaders, relief maps and animations are not. */
+export function three(b: Builder, root: THREE.Object3D, o: { height?: number } = {}) {
+  root.updateWorldMatrix(false, true)
+  const box = new THREE.Box3().setFromObject(root),
+    k = o.height ? o.height / (box.max.y - box.min.y) : 1,
+    size = new THREE.Matrix4().makeScale(k, k, k)
+  root.traverseVisible((x) => {
+    const mesh = x as THREE.Mesh
+    if (!mesh.isMesh) return
+    const mats = [mesh.material].flat() as THREE.MeshPhysicalMaterial[],
+      src = mesh.geometry,
+      total = src.index?.count ?? src.attributes.position.count,
+      groups = Array.isArray(mesh.material) && src.groups.length ? src.groups : [{ start: 0, count: total, materialIndex: 0 }]
+    for (const g of groups) {
+      const m = mats[g.materialIndex ?? 0]
+      if (!m) continue
+      if (!m.color) throw new Error(`K.three: "${mesh.name || root.name || 'a mesh'}" uses ${m.type}. Use MeshStandardMaterial or MeshPhysicalMaterial.`)
+      const geo = new THREE.BufferGeometry()
+      for (const name of ['position', 'normal', 'uv']) {
+        const a = src.attributes[name]
+        if (!a) continue
+        const f = new Float32Array(a.count * a.itemSize)
+        for (let i = 0; i < a.count; i++) for (let j = 0; j < a.itemSize; j++) f[i * a.itemSize + j] = a.getComponent(i, j)
+        geo.setAttribute(name, new THREE.BufferAttribute(f, a.itemSize))
+      }
+      geo.setIndex(Array.from({ length: Math.min(g.count, total - g.start) }, (_, i) => src.index?.getX(g.start + i) ?? g.start + i))
+      if (!geo.attributes.normal) geo.computeVertexNormals()
+      const rough = Math.min(1, Math.max(0.1, m.roughness ?? 0.6)),
+        metal = (m.metalness ?? 0) > 0.5 ? 0.9 : 0,
+        colour = m.color.getHex(),
+        pic = m.map?.image as (CanvasImageSource & { width: number; height: number }) | undefined
+      let surf: Surf
+      if (m.transmission > 0 || (m.transparent && m.opacity < 0.9 && !m.map)) surf = S(colour, 0.05, 0, { kind: 'glass', opacity: 0.12 })
+      else if (m.map && pic?.width && geo.attributes.uv) {
+        const uv = geo.attributes.uv as THREE.BufferAttribute,
+          v = new THREE.Vector2()
+        m.map.updateMatrix()
+        let [u0, u1, v0, v1] = [1e9, -1e9, 1e9, -1e9]
+        for (let i = 0; i < uv.count; i++) {
+          v.fromBufferAttribute(uv, i).applyMatrix3(m.map.matrix)
+          uv.setXY(i, v.x, m.map.flipY ? v.y : 1 - v.y)
+          u0 = Math.min(u0, v.x)
+          u1 = Math.max(u1, v.x)
+          v0 = Math.min(v0, uv.getY(i))
+          v1 = Math.max(v1, uv.getY(i))
+        }
+        // the shared picture sheet cannot repeat: a picture that repeats is drawn several times, at most 6 x 6
+        const ou = Math.floor(u0 + 1e-3),
+          ov = Math.floor(v0 + 1e-3),
+          nu = Math.min(6, Math.max(1, Math.ceil(u1 - 1e-3) - ou)),
+          nv = Math.min(6, Math.max(1, Math.ceil(v1 - 1e-3) - ov)),
+          s = Math.min(1, 1024 / Math.max(pic.width, pic.height), 2048 / Math.max(nu * pic.width, nv * pic.height)),
+          [w, h] = [Math.max(1, Math.round(pic.width * s)), Math.max(1, Math.round(pic.height * s))],
+          key = [m.map.uuid, nu, nv].join('|')
+        let c = tiled.get(key)
+        if (!c) {
+          const [all, p] = paper(w * nu, h * nv)
+          for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) p.drawImage(pic, i * w, j * h, w, h)
+          tiled.set(key, (c = all))
+        }
+        for (let i = 0; i < uv.count; i++) uv.setXY(i, Math.min(1, Math.max(0, (uv.getX(i) - ou) / nu)), Math.min(1, Math.max(0, (uv.getY(i) - ov) / nv)))
+        surf = { ...print(c, rough), color: colour, metal, cut: m.alphaTest > 0 || m.transparent }
+      } else surf = S(colour, rough, metal)
+      const many = mesh as THREE.InstancedMesh,
+        one = new THREE.Matrix4()
+      for (let i = 0; i < (many.isInstancedMesh ? many.count : 1); i++) {
+        if (many.isInstancedMesh) many.getMatrixAt(i, one)
+        b.geo(surf, geo, size.clone().multiply(mesh.matrixWorld).multiply(one))
+      }
+    }
+  })
+  return box.getSize(new THREE.Vector3()).multiplyScalar(k)
+}
+
 /** A surface from a downloaded texture, in its real size. tint 0xffffff = the colour of the scan. */
 export function scan(id: string, o: { tint?: number; scale?: number; floor?: boolean; joint?: Surf['joint'] } = {}): Surf {
   if (!TEXTURES[id]) throw new Error(`texture "${id}" is not in src/assets.ts. Run: npm run add -- texture ${id}`)

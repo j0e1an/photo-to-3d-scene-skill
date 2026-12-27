@@ -79,8 +79,8 @@ if (how) {
     }
 } else if (rest.length) {
   console.log(`No image server answered. Three ways to go on, best first:
-1. You have a tool that makes images: use the prompts below and save each picture as art/mine/<id>.png in the given size. Then run "npm run paint" again.
-2. Ask the user whether they have an image generator (ComfyUI) and its address; put it into ${note}.
+1. You have a tool that makes images (Gemini Nano Banana, ChatGPT images, any other): use the prompts below and save each picture as art/mine/<id>.png in the given size. Then run "npm run paint" again.
+2. Ask the user: do they have ComfyUI (put its address into ${note}), or will they paste the prompts below into Gemini or ChatGPT and save the pictures under these names?
 3. Draw the pictures in code, in src/prints.ts: one function for each kind of product, with a drawn picture of the contents, three type sizes and badges. A flat colour with one word is not enough.\n`)
   for (const d of rest) console.log(`art/mine/${d.id}.png  ${FORMS[d.form].w}x${FORMS[d.form].h}\n   ${FORMS[d.form].ask(d)}\n`)
 }

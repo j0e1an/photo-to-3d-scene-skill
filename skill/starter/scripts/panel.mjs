@@ -43,7 +43,7 @@ for (const v of todo) {
   const ask = `Realistic amateur photograph taken at eye height with a normal lens, straight verticals, deep focus. The place: ${p.style}. One sees ${v.see}. In daily use, no people, nothing staged.`
   if (!mine(v) && !server?.painter) {
     bad++
-    console.log(`No image server answered. Make refs/invented/mine/${v.name}.png (1216x832) with your own image tool, then run this again. Without any tool describe the views to the user in words.\n   ${ask}`)
+    console.log(`No image server answered. Make refs/invented/mine/${v.name}.png (1216x832) with your own image tool, or let the user make it in Gemini or ChatGPT, then run this again. Without any tool describe the views to the user in words.\n   ${ask}`)
     continue
   }
   const pic = mine(v) ? readFileSync(mine(v)) : await picture(server, ask, 1216, 832, Math.floor(Math.random() * 1e9)).catch((e) => (console.log(`FAIL  ${v.name}: ${e.message.slice(0, 200)}`), bad++, null))

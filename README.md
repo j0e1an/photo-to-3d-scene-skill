@@ -88,12 +88,19 @@ Run `npm run build` before `check` or `capture`, and `npm run bake` after moving
 
 1. **On paper.** Real photographs, chosen with you. Where, when, what, who and how, in words. From that a panel of pictures of the whole scene, a list of every thing in it, and one picture for each thing.
 2. **Construction plan.** Place, height and size of everything, drawn to scale and checked: what overlaps, floats, or is hit by something that moves. Doors, trains and lifts get a way, a speed and real braking.
-3. **One object at a time.** Each stands alone in a small studio beside its picture until it is right: built in code, downloaded from free collections, or made from a picture. Then into the room, one by one.
+3. **One object at a time.** Each stands alone in a small studio beside its picture until it is right: downloaded from free collections, modelled with [Sculta](https://github.com/wrong-nebula/sculta), written in three.js, or made from a picture. Then into the room, one by one.
 4. **Textures, then atmosphere:** lamps, reflections, sound, and rounds of comparing with the photographs.
 
 You are asked at four points: the photographs, the panel, the plan and the first object. An existing scene can be improved without building it again.
 
-Pictures and models of single things can be generated with a [ComfyUI](https://github.com/comfyanonymous/ComfyUI) server of your own (set `COMFYUI_URL`). It is optional: without one, the commands print the prompts for any other image tool.
+Where things come from, freely mixed:
+
+| | |
+| --- | --- |
+| Textures, skies, general models | Poly Haven, ambientCG, Amazon Berkeley Objects, Google Scanned Objects (searched together, licence and credit handled) |
+| Exact objects: machines, fittings, furniture | Sculta scripts, or three.js code built after a picture; any `THREE.Group` can be used |
+| Labels, posters, views, item pictures | A [ComfyUI](https://github.com/comfyanonymous/ComfyUI) server of your own (`COMFYUI_URL`), Gemini (Nano Banana), ChatGPT, or any other image tool: without a server the commands print the prompts |
+| Irregular solid things: food, figures | From a picture to a model, with ComfyUI and Hunyuan3D |
 
 | | |
 | --- | --- |
@@ -121,4 +128,4 @@ sh skill/scripts/new-project.sh /absolute/path/to/new-project
 
 ## Credits
 
-Textures from [Poly Haven](https://polyhaven.com) and photographs from Wikimedia Commons, all CC0. Typeface: Noto Sans JP (SIL Open Font License). Details in [CREDITS.md](CREDITS.md). The shops and products shown are fictional. Not affiliated with Tokyo Metro.
+Textures from [Poly Haven](https://polyhaven.com) and photographs from Wikimedia Commons, all CC0. Typeface: Noto Sans JP (SIL Open Font License). Details in [CREDITS.md](CREDITS.md). The skill's advice on turning a picture into three.js code follows some ideas of [img2threejs](https://github.com/img2threejs/img2threejs) (Apache-2.0). The shops and products shown are fictional. Not affiliated with Tokyo Metro.

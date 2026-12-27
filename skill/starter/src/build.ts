@@ -2,7 +2,7 @@
 // Equipment and furniture are NOT here: you build those from your reference photographs. cabinet() at the end shows how much detail one needs.
 // Objects take (b, x, z, ry, options): they are built facing +z, their back at the given point, then turned by ry
 // (0 faces +z, Math.PI/2 faces +x, -Math.PI/2 faces -x, Math.PI faces -z). Pass `solid` so that visitors cannot walk through.
-export { art, model, scan, sky } from './engine/models' // downloaded assets and painted pictures: npm run find, add, paint
+export { art, model, scan, sky, three } from './engine/models' // downloaded assets and painted pictures: npm run find, add, paint
 export { goods, stock } from './engine/goods' // packets, cups, bottles, trays, books: things that are sold or stored
 import * as THREE from 'three'
 import { LIGHT, type Fixture } from './config'

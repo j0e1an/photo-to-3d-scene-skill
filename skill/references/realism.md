@@ -36,6 +36,41 @@ b.geo(print(P.label(n), 0.35), new THREE.CylinderGeometry(r, r, h, 20, 1, true, 
 
 Fewer finished objects are better than many bare ones. If time is short, build the objects nearest to the cameras completely and leave out others.
 
+## From a picture to three.js code
+
+For one object with its picture open. Write three things down first: which edge or foot everything is measured from, the real height, and what the picture does **not** show (the back, the inside). What you cannot see is a guess: keep it plain and say so.
+
+Then go through the object part by part. For each part choose the method by what you see:
+
+| You see | Method |
+| --- | --- |
+| Round, turned on a lathe: bottle, lamp, knob, vase, bell, table leg | `LatheGeometry` from half its outline. Is it open? Draw the inner wall too, back down to the bottom; never close a hole with a dark disc |
+| A flat plate with an outline, holes or slots | `Shape` with `holes`, `ExtrudeGeometry` with a small `bevelSize` |
+| A bent tube, cable, handle, piping | `TubeGeometry` along a `CatmullRomCurve3`, or `b.tube` |
+| A body that gets thicker, thinner or changes its section: car body, shoe, bag, horn | rings of points at several heights, joined to a surface of your own `BufferGeometry` |
+| Cloth, cushion, leaf, sack | a `PlaneGeometry` or `BoxGeometry` with many segments, points moved; folds and sag, never a ripple that repeats |
+| The same small part many times: screws, ribs, keys, slats | one geometry and an `InstancedMesh`, or a loop |
+| A box | `b.box`, or `RoundedBoxGeometry`. No real thing has knife edges: round over 1 to 5 mm |
+| Print, a scale, a label | a canvas on a thin face of its own, not on the whole body |
+
+Work in this order and look at `npm run studio` after each: **1** rough bodies until the outline agrees, **2** parts, gaps and joints, **3** round-overs and small parts, **4** colours, roughness, print and wear. Do not start with 4 to hide a wrong 1. One repair, one look; undo it if it did not help. Parts must touch: check from a second side that nothing floats.
+
+A whole model in ordinary three.js goes into the scene like this:
+
+```ts
+import * as THREE from 'three'
+import * as K from './build'
+'desk lamp': (b) => {
+  const g = new THREE.Group(), brass = new THREE.MeshStandardMaterial({ color: 0xa8894f, roughness: 0.35, metalness: 1 })
+  g.add(new THREE.Mesh(new THREE.LatheGeometry([[0, 0], [0.09, 0], [0.09, 0.012], [0.015, 0.03], [0.012, 0.3]].map(([r, y]) => new THREE.Vector2(r, y)), 48), brass))
+  K.three(b, g)          // { height: 0.45 } gives it its real height
+},
+```
+
+`K.three` keeps shape, colour, roughness, metal, glass and canvas pictures, gives baked light and shadows, and works with groups and `InstancedMesh`. It leaves out lamps (use `b.light`), relief maps, own shaders and animation (use `src/moves.ts`). A picture from a file must be loaded already: draw it with `K.art` instead.
+
+**More help for one important object:** [img2threejs](https://github.com/img2threejs/img2threejs) (Apache-2.0) is a whole skill for rebuilding the object in one picture as three.js code; the advice above follows some of its ideas. It is large and has its own steps and state. Use it only if it is installed already or the user wants it, for a single object, in a folder outside this project, with its procedural profile (its textured one uses a paid service). Then copy the finished function into `src/`, hand its group to `K.three`, and go on with `npm run next` here.
+
 ## Sizes
 
 | Element | Metres |

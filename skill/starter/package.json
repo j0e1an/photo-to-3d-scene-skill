@@ -23,6 +23,7 @@
     "add": "node scripts/add.mjs",
     "paint": "node scripts/paint.mjs",
     "sculpt": "node scripts/sculpt.mjs",
+    "sculta": "node scripts/sculta.mjs",
     "surface": "node scripts/surface.mjs",
     "around": "node scripts/around.mjs",
     "flicker": "node scripts/flicker.mjs",

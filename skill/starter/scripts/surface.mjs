@@ -45,7 +45,7 @@ if (todo.length) {
     const file = mine(d.id)
     if (!file && !server?.painter) {
       failed.push(d.id)
-      console.log(`No image server. Make this picture (1024x1024) with your own tool and save it as art/mine/${d.id}.png, or put the address of a ComfyUI server into ${note}:\n   ${ask(d)}\n`)
+      console.log(`No image server. Make this picture (1024x1024) with your own tool, Gemini or ChatGPT, and save it as art/mine/${d.id}.png, or put the address of a ComfyUI server into ${note}:\n   ${ask(d)}\n`)
       continue
     }
     try {

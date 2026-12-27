@@ -208,6 +208,42 @@ K.sky(b, 'modern_buildings_night', { gain: 0.3, turn: 1.6 })     // seen through
 
 If you have an image tool of your own (for example a ComfyUI MCP server with `text_to_image`), `npm run paint` is still easier, because it knows the sizes and prompts. Use your tool for a picture that `paint` cannot make: save it as `art/mine/<id>.png` and run `npm run paint`. Never set defaults, delete files or cancel jobs of others on a shared server.
 
+Gemini (Nano Banana), ChatGPT images or any other generator work the same way: `npm run paint` prints prompt, size and file name when no server answers. The same goes for `surface`, `panel` and `item`. Which source for which thing: "Where each thing comes from" in SKILL.md.
+
+## Models built with Sculta
+
+[Sculta](https://github.com/wrong-nebula/sculta) is a small free modelling program (GPL-3.0) that `npx` fetches at the first use; no graphics card, no account. You write what the thing consists of, it cuts, rounds and joins it exactly. Use it for made things whose shape matters: machines, taps, handles, lamps, tools, door closers, seats, railings with bends. For a plain box or shelf `b.box` is quicker, and three.js code does the same work if you know it better ([how](realism.md#from-a-picture-to-threejs-code)); for soft or grown things use a download or `sculpt`.
+
+`models/espresso.sculta`:
+
+```
+_plan = fillet2d([(-0.2,-0.18,0.04), (0.2,-0.18,0.04), (0.2,0.18,0.04), (-0.2,0.18,0.04)], segs=6)
+body  = extrude2d(_plan, 0.12, 0.42) | mat("steel", color=(0.7,0.71,0.72), metallic=0.9, roughness=0.3)
+base  = extrude2d(_plan, 0.0, 0.07) | mat("plastic", color=(0.05,0.05,0.055), roughness=0.5)
+back  = box(0.38, 0.14, 0.05, at=(0,0.1,0.095)) | mat("plastic", color=(0.05,0.05,0.055), roughness=0.5)
+spout = tube([(0,-0.18,0.25), (0,-0.24,0.25), (0,-0.25,0.2)], r=0.012) | mat("chrome", color=(0.85,0.85,0.86), metallic=1, roughness=0.12)
+knob  = cyl(0.03, 0.03, segs=40) | rot(90,0,0) | move(0.12,-0.195,0.34) | mat("red", color=(0.6,0.08,0.06), roughness=0.4)
+```
+
+`npm run sculta -- espresso`, open `shots/sculta/espresso.png`, then in `src/objects.ts`:
+
+```ts
+'espresso machine': (b) => {
+  K.model(b, 'espresso', 0, 0, 0)
+  b.panel(labelSurf, 0, 0.36, 0.181, 0.12, 0.03)   // print, lamps and dirt are added in code
+},
+```
+
+- **Directions differ:** in Sculta z is up and the front looks to -y. In the scene that becomes y up and front to +z, by itself. The foot stands at z = 0.
+- Metres. For millimetres write `units("mm")` in the first line.
+- Every part has a name and its own `mat(...)`. A name that begins with `_` is a helper and does not appear.
+- First the outline from the picture (`extrude2d` of a profile, `revolve`, `loft`), then round-overs (`bevel`, `fillet2d`), then the small parts: screws, slots, feet, seams. Edges without a round-over look like a drawing. Two or three rounds: look, correct single lines, run again.
+- An error names the line. The page `npm run sculta -- --help-language` has every word; `-- --help-language patterns` shows how large things are put together.
+- `lint[WARN|PART_INTERSECTION]` is harmless when parts are meant to sit in each other.
+- Glass: `transmission=0.9`. `emissive` does not shine in the scene: add `b.light`. Colours are plain, without texture: large wooden or stone faces are better built in code with `K.scan`.
+- A part that moves is a file, or a part, of its own: `K.model(b, 'door', 0, 0, 0, 0, { part: 'leaf' })`. A single part is moved to the middle of its own foot.
+- Do you have Sculta as an MCP server? Use it to try things out, but save the script in `models/` and make the model with `npm run sculta`, so that it is kept and can be changed.
+
 ## Models made from a picture
 
 For irregular solid things that no collection has and that boxes cannot show: fried food, pastry, fruit, figures, soft toys, stones, carved or cast ornaments. First look with `npm run find -- model`.
