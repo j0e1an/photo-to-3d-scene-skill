@@ -133,6 +133,7 @@ Special things (machines, shop fittings, local products, signs) are not there: b
 const match = result('match'), matched = match?.ok && match.photo === main && existsSync('match.json') && JSON.stringify(JSON.parse(read('match.json')).points) === match.points
 if (!matched && !firm) say('4 of 9, part B: measure the main photograph', `
 Your room must be THIS place, not one of the same kind. So find out where the photographer stood and how large things are.
+For a measured rectangle on the ground, read the four-corner instructions in SKILL.md and run node scripts/plane.mjs first. If plane.json exists, reuse it and inspect shots/match/plane.png. Do not write a custom camera solver. Only use independently checked visible marks. Include separate high landmarks.
 1. npm run match -- grid     OPEN shots/match/grid.jpg: refs/${main}.jpg with a ruler in %.
 2. Choose 10 to 14 fixed points in it that you can also place in your room: where walls meet the floor or ceiling, corners of shelves, counters, door frames, lamps. Near and far, left and right, at least 3 on the floor and 2 high up. No people, no loose things.
 3. Give each its place in the photograph (x, y in %) and in your room in metres (x, height, z). The view goes towards -z. Start from things of known size: door 2.1 m, floor tile 0.3 to 0.6 m, table 0.72 m, counter 0.9 to 1.1 m, a person 1.6 to 1.7 m.

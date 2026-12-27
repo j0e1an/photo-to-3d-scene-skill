@@ -132,6 +132,16 @@ Each time **stop and wait** for the answer. An error or a notice from the questi
 14. **Do not cut output with `tail`, `head` or `grep`.** The commands here print little, and a pipe hides the exit code. Use `npm run -s <command>`.
 15. **Any change to `src/` makes earlier results invalid.** Copy the results for your final message from `npm run report`.
 
+## Four-corner measurement for step 4
+
+When a known rectangle lies on the floor (court, rug, floor grid), use the original photo at native resolution. Write `plane.json` in the project. Example for a 4 by 6 metre rug in a hypothetical photo:
+
+```json
+{"photo":"01","size":[4,6],"corners":[[100,600],[900,600],[700,200],[300,200]],"marks":[["centre motif",0,0]]}
+```
+
+Use real dimensions and pixel coordinates from your own photo. Order corners near left, near right, far right, far left around the perimeter. The rectangle centre is the origin. Positive x runs right and positive z runs toward the near edge. Each mark is a name, x and z in metres. Run `node scripts/plane.mjs`. Open `shots/match/plane.png` beside the original. The JSON beside it contains percentage coordinates for match.json. Cyan circles are input corners. Yellow circles are predictions. Check every point against visible detail before using it. A mismatch can reveal a different layout, a wrong dimension or an occlusion. Drop unsupported guesses. Do not extrapolate to seats, roofs or other heights. Add independently measured high and wide landmarks and finish with `npm run match`.
+
 ## Commands
 
 `npm run next` names the command for each step. These are worth knowing at any time:
