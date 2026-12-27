@@ -128,7 +128,8 @@ Your room must be THIS place, not one of the same kind. So find out where the ph
 3. Give each its place in the photograph (x, y in %) and in your room in metres (x, height, z). The view goes towards -z. Start from things of known size: door 2.1 m, floor tile 0.3 to 0.6 m, table 0.72 m, counter 0.9 to 1.1 m, a person 1.6 to 1.7 m.
    npm run match -- grid --zoom=30,60    shows one place larger.
    The ground is height 0, a kerb 0.15. Never change a height only to make the numbers fit: change the distance.
-4. Write them into match.json and run  npm run match  . It finds the camera and says which points do not fit. Correct and repeat until it says PASS or NEAR ENOUGH (it becomes less strict after three and after five tries).
+4. Write them into match.json and run  npm run match  . First it shows every point enlarged in shots/match/clicks.jpg: look at EACH one, move it exactly onto its thing and write what lies under the cross. This decides everything that follows: one point on the wrong net post turns the whole camera.
+5. Run it again: it finds the camera on which most points agree and names the others. Correct those (first the circle, then the size) and repeat until it says PASS, NEAR ENOUGH or ROUGH. Moving points about only to make it less strict makes the scene wrong.
 The photograph was chosen because it shows what the user wants. NEVER change to another one because this one is hard to measure.
 ${match && !match.ok ? 'The last run did not pass: ' + match.errors.filter(e => e[1] > 5).map(e => `${e[0]} (${e[1]}%)`).join(', ') : ''}`)
 if (blanks(plan)) say('4 of 9, part C: where, when, what, who, how', `

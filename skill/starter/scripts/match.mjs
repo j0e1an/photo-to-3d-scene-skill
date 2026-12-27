@@ -1,11 +1,11 @@
 // Puts the first camera exactly where the photographer of the main photograph stood, and checks that your room has its things in the same places.
 // npm run match -- grid                   shots/match/grid.jpg: the photograph with a ruler, to read positions in %
 // npm run match -- grid --zoom=20,40      a quarter of the photograph round that place, larger, with finer lines
-// npm run match                           reads match.json, finds the camera, writes src/match.ts, draws shots/match/points.jpg
+// npm run match                           first shows every point enlarged (shots/match/clicks.jpg): is it on its thing? Then it reads match.json, finds the camera, writes src/match.ts, draws shots/match/points.jpg
 // npm run match -- scene                  after a build: is something standing at each point?
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { launch } from './browser.mjs'
-import { fit, leaning, project } from './fit.mjs'
+import { agree, leaning, project } from './fit.mjs'
 import { record, result } from './status.mjs'
 
 const stop = (m) => {
@@ -107,6 +107,32 @@ async function draw(file, marks, sticks = []) {
   return r.aspect
 }
 
+/** Every point enlarged, a cross on it, a ruler of 1 % round it. A point beside its thing turns the whole camera, and in the small picture nobody sees it. */
+async function clicks(marks) {
+  const b = await launch(), page = await b.newPage()
+  const url = await page.evaluate(async ([src, marks]) => {
+    const p = await createImageBitmap(await (await fetch(src)).blob()), S = 400, T = 34, cols = 4, W = 9, H = (W * p.width) / p.height,
+      c = Object.assign(document.createElement('canvas'), { width: cols * (S + 8), height: Math.ceil(marks.length / cols) * (S + T + 8) }), g = c.getContext('2d')
+    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingQuality = 'high'
+    marks.forEach((m, i) => {
+      const ox = (i % cols) * (S + 8), oy = Math.floor(i / cols) * (S + T + 8) + T, X = (v) => ox + ((v - m.x) / W + 0.5) * S, Y = (v) => oy + ((v - m.y) / H + 0.5) * S
+      g.save(); g.beginPath(); g.rect(ox, oy, S, S); g.fillStyle = '#888'; g.fill(); g.clip()
+      g.drawImage(p, X(0), Y(0), X(100) - X(0), Y(100) - Y(0))
+      g.font = 'bold 15px sans-serif'; g.lineWidth = 1
+      const label = (s, x, y, col) => { g.lineWidth = 4; g.strokeStyle = '#000'; g.strokeText(s, x, y); g.fillStyle = col; g.fillText(s, x, y); g.lineWidth = 1 }
+      for (let v = Math.ceil(m.x - W / 2); v < m.x + W / 2; v++) { g.strokeStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.moveTo(X(v), oy); g.lineTo(X(v), oy + S); g.stroke(); if (v % 2 === 0) label('x' + v, X(v) + 2, oy + 15, '#ffe600') }
+      for (let v = Math.ceil(m.y - H / 2); v < m.y + H / 2; v++) { g.strokeStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.moveTo(ox, Y(v)); g.lineTo(ox + S, Y(v)); g.stroke(); if (v % 2 === 0) label('y' + v, ox + 2, Y(v) - 2, '#7fe8ff') }
+      g.lineWidth = 2.5; g.strokeStyle = '#3cff5a'; g.beginPath()
+      for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { g.moveTo(ox + S / 2 + u * 7, oy + S / 2 + v * 7); g.lineTo(ox + S / 2 + u * 34, oy + S / 2 + v * 34) }
+      g.stroke(); g.restore()
+      g.fillStyle = '#111'; g.font = 'bold 17px sans-serif'; g.fillText(`${i + 1}  ${m.name}`.slice(0, 46), ox + 4, oy - 10)
+    })
+    return c.toDataURL('image/jpeg', 0.9)
+  }, [`data:image/jpeg;base64,${readFileSync(`refs/${main}.jpg`).toString('base64')}`, marks])
+  await b.close()
+  writeFileSync('shots/match/clicks.jpg', Buffer.from(url.split(',')[1], 'base64'))
+}
+
 if (mode === 'grid') {
   const f = zoom ? 'shots/match/zoom.jpg' : 'shots/match/grid.jpg'
   await draw(f)
@@ -178,10 +204,26 @@ if (mode === 'scene') {
   const lifted = points.filter((p) => /\b(base|foot|kerb|curb|sidewalk|pavement|asphalt|ground|road|floor)\b/i.test(p.name) && !/\b(top|above|over|upper|sign|lamp)\b/i.test(p.name) && p.at[1] > 0.4)
   if (lifted.length > 1) few.push(`${lifted.length} points lie on the ground by their name, but you gave them a height: ${lifted.slice(0, 6).map((p) => `"${p.name}" ${p.at[1]} m`).join(', ')}. The ground is 0 (a kerb 0.15). Do not bend heights until the numbers fit: correct the DISTANCE (the third number) or x, y in the photograph`)
   if (few.length) stop('match.json:\n  ' + few.join('\n  '))
+  // in a room one stands on its floor; in a stadium, a street, a hall one may look down from a stand, a bridge or a window
+  const wide = Math.max(range((p) => p.at[0]), range((p) => p.at[2])), out = Math.max(6, wide * 0.9), high = wide < 12 ? 2.6 : Math.min(120, wide * 0.8)
+  // ---- is each point on its thing? One looks at every one of them, enlarged, and says what lies there
+  const shown = result('clicks')?.at ?? {}, said = (p) => (p.under ?? '').trim(), spot = (p) => `${p.x},${p.y}`
+  const fresh = points.filter((p) => shown[p.name]?.spot !== spot(p) || said(p).length < 12 || said(p) === shown[p.name]?.old)
+  if (fresh.length) {
+    await clicks(points)
+    record('clicks', false, { at: Object.fromEntries(points.map((p) => [p.name, shown[p.name]?.spot === spot(p) ? shown[p.name] : { spot: spot(p), old: said(p) }])) })
+    console.log(`LOOK FIRST: ${fresh.length} of ${points.length} points were not looked at yet: ${fresh.map((p) => points.indexOf(p) + 1).join(', ')}
+OPEN shots/match/clicks.jpg. Each piece is one point, strongly enlarged; the point is in the middle of the green cross.
+For each: is the middle EXACTLY on the thing of its name (that corner, that foot, that top edge)? The ruler shows where it really is: correct x, y in match.json. The thing is not in the piece at all? Find it again:  npm run match -- grid --zoom=x,y
+Is it the thing you think (left or right one, near or far one, singles or doubles line)? Hidden, or cannot be told? Take another point instead.
+Then write into each point what lies under the cross, in your own words:   "under": "white line corner, clay on both sides"
+Then  npm run match  again. Points you moved are shown once more.`)
+    process.exit(1)
+  }
   const aspect = await draw('shots/match/points.jpg', points),
-    box = { lo: [0, 1, 2].map((k) => (k === 1 ? 0.5 : Math.min(...points.map((p) => p.at[k])) - 3)), hi: [0, 1, 2].map((k) => (k === 1 ? 2.6 : Math.max(...points.map((p) => p.at[k])) + 6)) },
+    box = { lo: [0, 1, 2].map((k) => (k === 1 ? 0.5 : Math.min(...points.map((p) => p.at[k])) - out)), hi: [0, 1, 2].map((k) => (k === 1 ? high : Math.max(...points.map((p) => p.at[k])) + out)) },
     lean = await uprights(),
-    r = fit(points, aspect, box, 6, lean.sure > 0.5 ? lean : null),
+    r = agree(points, aspect, box, lean.sure > 0.5 ? lean : null, 2.5, 9000),
     c = r.camera,
     n = (v) => +v.toFixed(3)
   // measuring sticks as high as a person, standing on the ground of the room: people, cars and doors in the photograph must agree with them
@@ -200,21 +242,27 @@ if (mode === 'scene') {
     tries = last?.photo === main ? (last.tries ?? 1) + (last.points !== now ? 1 : 0) : 1,
     worst = r.points.reduce((a, p) => (p.error > a.error ? p : a)),
     // one point far off is a mistake in that point, never the lens
-    lost = worst.error > 15 && tries < 8,
-    good = !lost && middle <= 2.5 && most <= 5,
+    share = r.agree / points.length,
+    // most points agree on one camera: then the others are the wrong ones, and the camera is right
+    good = r.agree >= 8 && share >= 0.7,
+    lost = !good && worst.error > 15 && tries < 8,
     // a wide lens, a panorama, a tribune: no straight lens fits it exactly. After three honest tries nearly right is right enough
-    near = !good && !lost && ((tries >= 3 && middle <= 5 && most <= 10) || (tries >= 5 && middle <= 9)),
+    near = !good && !lost && ((tries >= 4 && middle <= 3 && most <= 6) || (tries >= 9 && middle <= 9)),
     ok = good || near
-  for (const [i, p] of r.points.entries()) console.log(`${p.error > 5 ? 'OFF ' : 'ok  '}  ${i + 1} ${p.name}: ${p.error.toFixed(1)}% beside its place`)
+  for (const [i, p] of r.points.entries()) console.log(`${p.error > 2.5 ? 'OFF ' : 'ok  '}  ${i + 1} ${p.name}: ${p.error.toFixed(1)}% beside its place`)
   const look = [c.pos[0] - Math.sin(c.yaw) * Math.cos(c.pitch) * 4, c.pos[1] + Math.sin(c.pitch) * 4, c.pos[2] - Math.cos(c.yaw) * Math.cos(c.pitch) * 4]
   console.log(`\nThe photographer stood at x ${n(c.pos[0])}, z ${n(c.pos[2])}, eye height ${c.pos[1].toFixed(2)} m, lens ${c.fov.toFixed(0)} degrees high.${c.shift ? ` The upright edges of the photograph show a camera tilted only ${((c.pitch * 180) / Math.PI).toFixed(0)} degrees: the rest is a shifted lens (${(c.shift * 50).toFixed(0)} % of the picture), as for photographs of buildings. The walls will stand as upright as there.` : ''}`)
   if (ok)
     writeFileSync('src/match.ts', `// Written by \`npm run match\`: the camera of refs/${main}.jpg. Do not edit by hand, use it for the first entry of VIEWS.\nimport type { View } from './config'\nexport const MATCH: Omit<View, 'name'> = ${JSON.stringify({ pos: c.pos.map(n), look: look.map(n), fov: +c.fov.toFixed(1), ...(c.shift ? { shift: n(c.shift) } : {}), ref: main })}\n`)
   record('match', ok, { errors: r.points.map((p) => [p.name, +p.error.toFixed(1)]), camera: c, photo: main, points: now, tries, near })
+  console.log(`${r.agree} of ${points.length} points agree on this camera (closer than 2.5 %).`)
+  if (!good && share >= 0.55) console.log(`Most points agree, so these are probably the wrong ones: ${r.points.filter((p) => p.error > 2.5).map((p) => `"${p.name}" (should be at x ${p.seen?.[0].toFixed(1)}, y ${p.seen?.[1].toFixed(1)})`).join('; ')}. Look there in the photograph: is the thing there? Then correct x, y. If not, its place in "at" is wrong.`)
+  if (c.pos[1] > 2.4) console.log(`The photograph was taken from ${c.pos[1].toFixed(1)} m above the ground: from a stand, a gallery, a window? Build what the photographer stands on.`)
+  if (c.pos[1] >= high - 0.05 || [0, 2].some((k) => c.pos[k] <= box.lo[k] + 0.05 || c.pos[k] >= box.hi[k] - 0.05)) console.log('CAREFUL: the camera was stopped at the edge of what is possible. Then sizes or points are wrong, not the photographer.')
   if (lost) console.log(`\nONE POINT IS LOST: "${worst.name}" is ${worst.error.toFixed(0)} % beside its place. That is not the lens, it is a mistake in this one point: the circle is on another thing than the name says, or its distance or height is wrong (a tall sign stands farther away or higher than you think). Correct this one first.`)
   console.log(
     near
-      ? `NEAR ENOUGH after ${tries} tries (${middle.toFixed(1)}% off). Written to src/match.ts. The lens of this photograph is not straight, or some sizes are guessed: the picture will be similar, not equal. Go on. Do NOT take another photograph because of this.`
+      ? `${middle > 3 ? 'ROUGH' : 'NEAR ENOUGH'} after ${tries} tries (${middle.toFixed(1)}% off).${middle > 3 ? ' Say openly in the report that the main view is only roughly the one of the photograph.' : ''} Written to src/match.ts. The lens of this photograph is not straight, or some sizes are guessed: the picture will be similar, not equal. Go on. Do NOT take another photograph because of this.`
       : ok
       ? 'PASS. Written to src/match.ts. Still OPEN shots/match/points.jpg: is each green circle really on the thing that its name says? The pink sticks are 1.7 m high and stand on the ground, 4 to 64 m away: is a person beside one as high as the stick, a car a little lower, a door a little higher? If not, your sizes are wrong, although the numbers agree'
       : `FAIL. OPEN shots/match/points.jpg. Green circle = where you say it is, red cross = where it would be with your sizes.
