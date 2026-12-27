@@ -36,7 +36,7 @@ The nine steps:
 1. The tools work.
 2. Photographs, chosen with the user.
 3. Write down what is in them.
-4. **Scene on paper:** what can be downloaded, camera of the main photograph, *where, when, what, who, how* in words, a **panel** that shows the place from four sides, all from ONE list of positions (the user approves it), a **list of every thing** in it, one picture for each thing, and **its other sides** (the user approves them).
+4. **Scene on paper:** what can be downloaded, camera of the main photograph, *where, when, what, who, how* in words, a **simple 3D model of the whole place, shown from four sides** and compared with the photograph (the user approves it), a **list of every thing** in it, one picture for each thing, and **its other sides** (the user approves them).
 5. **Construction plan:** place, height and size of every thing, drawn from above and checked; how moving things move (way, speed, braking, stops); then the empty building with a grey block at every place (the user approves it).
 6. **Objects:** each one alone in the studio, beside its picture, until it is right. A download, Sculta, code, or a model made from a picture. Then into the room, one by one.
 7. **Textures** on floor, walls, ceiling and large things; then movement.
@@ -122,7 +122,7 @@ Each time **stop and wait** for the answer. An error or a notice from the questi
 | `npm run sculpt` | Makes 3D models of irregular solid things (food, figures) from lines with `"form": "solid"` in `art.json`; needs a ComfyUI server with Hunyuan3D | 1.5 min per model |
 | `npm run sculta -- name` | Builds `models/name.sculta` into an exact 3D model (round-overs, holes, bent pipes, gears) with four views; `-- --help-language` prints the language | 1 to 3 s |
 | `npm run surface` | Makes floor and wall materials that no collection has, from `surfaces.json` | 30 s each |
-| `npm run panel -- --blocks`, then `npm run panel` | ONE place from four sides: `panel.json` lists things with their places in metres, they are drawn as blocks (also as outlines on the photograph, `check.jpg`), then all four sides are made realistic in one picture | 2 s, then 2 to 5 min |
+| `npm run panel`, then `npm run panel -- --real` | ONE place from four sides: `panel.json` says what stands where, `rough.mjs` gives each thing a simple, recognizable shape (example: `examples/bathroom`), the red outlines in `check.jpg` compare it with the photograph. The user approves this model. `--real` gives the same views real materials | 3 s; `--real` 4 min |
 | `npm run item -- "name"` | The picture of one thing to build it after: `--crop=07:left,top,right,bottom` out of a photograph, or painted | 5 to 20 s |
 | `npm run views -- "name"` | The missing sides of one thing (front, side, back, top), made from its real picture; `--back=07:left,top,right,bottom` takes a side from a photograph | 2 min, longer when the server is busy |
 | `npm run plan` | Construction plan from `src/layout.ts` and `src/moves.ts`: drawing, order of building; finds what overlaps, floats, or is hit by something that moves | 3 s |

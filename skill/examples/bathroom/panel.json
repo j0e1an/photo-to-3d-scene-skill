@@ -1,0 +1,24 @@
+{
+  "style": "small modern Japanese apartment bathroom, spring morning daylight, glossy white wall panels with faint seams, light grey waterproof floor, about 5 years old, very clean",
+  "main": "86",
+  "differs": "the user wanted a washbasin cabinet where the photograph has a bench, the shower above the end of the bathtub, and a shower curtain. The bathtub stays.",
+  "room": { "x": [-1.18, 1.18], "z": [-2.2, 0], "h": 2.25, "wall": "#f1f1ee", "floor": "#b0b4b6", "ceiling": "#f6f6f4" },
+  "things": [
+    {"name": "bathtub", "look": "glossy white acrylic bathtub from wall to wall under the window, empty, broad rim", "colour": "#f6f5f1", "size": [0.78, 0.53, 2.2], "at": [0.79, 0, -1.1]},
+    {"name": "shower", "look": "one chrome shower rail with hand shower, hose and one mixer", "colour": "#c8ccd0", "size": [0.36, 1.3, 0.25], "at": [0.81, 0.7, -2.075], "guess": true},
+    {"name": "shower curtain", "look": "white fabric curtain gathered at one end of a chrome rail along the edge of the tub", "colour": "#fbfaf5", "size": [0.1, 2.12, 2.2], "at": [0.38, 0.13, -1.1], "guess": true},
+    {"name": "washbasin cabinet", "look": "white cabinet with oak top, two doors and a white inset basin", "colour": "#f6f5f1", "size": [0.92, 0.81, 0.52], "at": [-0.72, 0, -1.94]},
+    {"name": "washbasin tap", "look": "chrome single-lever tap", "colour": "#c8ccd0", "size": [0.05, 0.17, 0.2], "at": [-0.72, 0.81, -2.08], "guess": true},
+    {"name": "mirror", "look": "tall mirror in three folding parts", "colour": "#b9c8ce", "size": [0.47, 1.12, 0.04], "at": [-0.335, 0.92, -2.18]},
+    {"name": "wall lamp", "look": "warm white lamp above the mirror", "colour": "#fff3d8", "size": [0.3, 0.09, 0.1], "at": [-0.335, 2.06, -2.15]},
+    {"name": "wire baskets with bottles", "look": "three chrome wire baskets, three brown pump bottles in the top one", "colour": "#b4b8ba", "size": [0.3, 0.74, 0.13], "at": [-0.73, 1.03, -2.135]},
+    {"name": "shelf with folded towel", "look": "small chrome shelf with a folded white towel", "colour": "#ffffff", "size": [0.3, 0.06, 0.15], "at": [-0.335, 0.855, -2.125], "guess": true},
+    {"name": "window", "look": "frosted sliding window in a grey aluminium frame", "colour": "#eef6fa", "size": [0.05, 0.87, 0.8], "at": [1.155, 1.25, -1.15]},
+    {"name": "window sill", "look": "white window sill", "colour": "#f6f5f1", "size": [0.14, 0.02, 0.82], "at": [1.11, 1.23, -1.15]},
+    {"name": "potted plant", "look": "small fern in a white pot", "colour": "#5c9a42", "size": [0.16, 0.33, 0.28], "at": [1.045, 1.25, -1.42]},
+    {"name": "grab bar window wall", "look": "ivory grab bar", "colour": "#e8dcbc", "size": [0.08, 0.04, 0.36], "at": [1.14, 1.03, -1.14]},
+    {"name": "grab bar left wall", "look": "ivory grab bar", "colour": "#e8dcbc", "size": [0.08, 0.04, 0.36], "at": [-1.14, 1.03, -1.6]},
+    {"name": "sliding door", "look": "sliding door, white frame, frosted glass with warm light behind", "colour": "#e9e6de", "size": [0.86, 2.04, 0.05], "at": [-0.73, 0, -0.03], "guess": true},
+    {"name": "floor drain", "look": "square steel floor drain", "colour": "#9ea2a4", "size": [0.2, 0.01, 0.2], "at": [0, 0, -0.9]}
+  ]
+}

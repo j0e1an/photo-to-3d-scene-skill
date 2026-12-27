@@ -1,6 +1,6 @@
-// npm run panel -- --blocks       fast, no image server: the scene as plain blocks, from the main photograph's camera and from four sides
-// npm run panel                   the same, then all four sides in ONE picture made realistic: refs/invented/sheet.jpg
-// Reads panel.json: one list of things with their places in metres. All views come from this one list, so they show ONE place.
+// npm run panel              A simple 3D model of the whole place, seen from four sides: refs/invented/sheet.jpg. The user approves THIS. Fast, no image server.
+// npm run panel -- --real    afterwards, if wanted: an image model gives these four views real materials: refs/invented/mood.jpg. Only a mood; it decides nothing.
+// Reads panel.json (what stands where, in metres) and rough.mjs (a simple, recognizable shape for each thing). All views come from one model, so they show ONE place.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'vite'
 import { launch } from './browser.mjs'
@@ -10,18 +10,33 @@ import { record } from './status.mjs'
 const form = `{
   "style": "small pharmacy in a side street of Lisbon, winter evening, cool white tube lamps, white wall tiles, grey stone floor, about 15 years old, clean",
   "main": "07",
-  "room": { "x": [-2, 2], "z": [-3, 3], "h": 2.8 },
+  "differs": "nothing",
+  "room": { "x": [-2, 2], "z": [-3, 3], "h": 2.8, "wall": "#eeeeea", "floor": "#a9a7a2", "ceiling": "#f4f4f2" },
   "things": [
     { "name": "counter", "look": "pale green wooden counter with a glass front", "colour": "#b9cdb4", "size": [2.4, 1.0, 0.6], "at": [-0.5, 0, -1.6] },
     { "name": "wall clock", "look": "round white clock with a black rim", "colour": "#f2f2f2", "size": [0.3, 0.3, 0.05], "at": [0.4, 2.1, -2.97], "guess": true }
   ]
 }
+differs which LARGE things of the main photograph are left out or replaced, and who decided it. Nobody decided: ask the user first, or keep them.
 room    the same metres as match.json; the main photograph looks towards -z. Wall z[0] is in front of the photographer, z[1] behind, x[0] left, x[1] right.
 size    [along x, height, along z] as it stands in the room.   at = [middle x, height of its FOOT above the floor, middle z]
 A window or door in a wall is a thin block (0.05) in front of that wall. A curtain or sliding door that is open: only the part that is there, a gathered curtain is 0.2 to 0.3 wide. Leave out things thinner than 5 cm (curtain rails, wires); name them in the look of the thing they belong to.
-colour  the REAL colour of the thing, never a signal colour: the image model keeps it.   guess = no photograph shows where it is`,
+colour  the REAL colour of the thing.   guess = no photograph shows where it is`,
+  shapes = `rough.mjs: one function for each thing, 3 to 20 simple shapes, so that everybody recognizes it at once. Whole examples: examples/bathroom in the folder of the skill.
+export default {
+  counter: (k) => {
+    k.box(2.36, 0.94, 0.56, '#b9cdb4')                            // w, h, d, colour, x, height of the underside, z
+    k.box(2.4, 0.06, 0.6, '#8a6a48', 0, 0.94, 0)
+    for (const x of [-0.8, 0, 0.8]) k.bar([x - 0.06, 0.6, 0.29], [x + 0.06, 0.6, 0.29], 0.008, '#c8ccd0', k.chrome)
+  },
+  'wall clock': (k) => {
+    k.bar([0, 0.15, -0.02], [0, 0.15, 0.02], 0.15, '#222222')
+    k.bar([0, 0.15, -0.02], [0, 0.15, 0.024], 0.135, '#fafafa')
+  },
+}
+Also: k.cyl  k.tube  k.ball  k.lathe  k.cloth (curtains)  k.vessel (bathtub, sink, crate)  k.leaves  - see scripts/rough-kit.mjs`,
   stop = (m) => {
-    console.error(`STOP: ${m}\n\nThe form of panel.json:\n${form}`)
+    console.error(`STOP: ${m}\n\nThe form of panel.json:\n${form}\n\n${shapes}`)
     process.exit(1)
   }
 if (!existsSync('panel.json')) stop('write panel.json first.')
@@ -36,6 +51,8 @@ if ((p.style ?? '').length < 60) stop('"style" is too short: place, time, light,
 const main = String(p.main ?? ''),
   photo = `refs/${main}.jpg`
 if (!/^\d\d$/.test(main) || !existsSync(photo)) stop('"main" must be the number of the main photograph in refs/, like "07"')
+if (!(p.differs ?? '').trim()) stop('"differs" is missing: compare your list with the main photograph. Which large things of it are left out or replaced, and who decided it? "nothing" if all are there')
+if (!existsSync('rough.mjs')) stop('write rough.mjs too: a recognizable shape for each thing. Plain boxes are not enough; nobody can judge them')
 const num = (a, n) => Array.isArray(a) && a.length === n && a.every(Number.isFinite),
   R = p.room ?? {}
 if (!num(R.x, 2) || !num(R.z, 2) || !(R.h > 0) || R.x[0] >= R.x[1] || R.z[0] >= R.z[1]) stop('"room" needs x: [left, right], z: [front, behind] and h, in metres, the smaller number first')
@@ -77,26 +94,47 @@ await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}/refs/invente
 await page.waitForFunction(() => window.T)
 const made = await page.evaluate(
   async ({ R, things, cam, src }) => {
-    const T = window.T, N = 1024, W = R.x[1] - R.x[0], D = R.z[1] - R.z[0], cx = (R.x[0] + R.x[1]) / 2, cz = (R.z[0] + R.z[1]) / 2,
-      r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }), sc = new T.Scene(), line = new T.LineBasicMaterial({ color: 0x333333 }), edges = new T.Scene(), solid = [], hid = []
-    sc.add(new T.HemisphereLight(0xffffff, 0x999999, 2.4))
-    const sun = new T.DirectionalLight(0xffffff, 1)
-    sun.position.set(1, 3, 2)
-    sc.add(sun)
-    const box = (s, at, c, side) => {
-      const g = new T.BoxGeometry(...s), m = new T.Mesh(g, new T.MeshLambertMaterial({ color: c, side }))
-      m.position.set(at[0], at[1] + s[1] / 2, at[2])
-      sc.add(m)
-      const e = new T.LineSegments(new T.EdgesGeometry(g), line)
-      e.position.copy(m.position)
-      sc.add(e)
-      if (side === T.FrontSide) solid.push([m, e])
-      const f = new T.LineSegments(e.geometry, new T.LineBasicMaterial({ color: 0xff2020 }))
-      f.position.copy(m.position)
+    const T = window.T, { kit } = await import('/scripts/rough-kit.mjs'), rough = (await import('/rough.mjs?' + Date.now())).default, wrong = [], N = 1024, W = R.x[1] - R.x[0], D = R.z[1] - R.z[0], cx = (R.x[0] + R.x[1]) / 2, cz = (R.z[0] + R.z[1]) / 2,
+      r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }), sc = new T.Scene(), edges = new T.Scene(), solid = [], hid = []
+    sc.add(new T.HemisphereLight(0xffffff, 0xf0eeea, 2.5))
+    const sun = new T.DirectionalLight(0xffffff, 0.9), far = Math.hypot(W, D, R.h)
+    sun.position.set(cx + far * 0.25, far, cz + far * 0.35)
+    sun.target.position.set(cx, 0, cz)
+    sun.castShadow = true
+    sun.shadow.mapSize.set(2048, 2048)
+    sun.shadow.bias = -0.0005
+    Object.assign(sun.shadow.camera, { left: -far, right: far, top: far, bottom: -far, far: far * 3 })
+    sc.add(sun, sun.target)
+    r.shadowMap.enabled = true
+    r.toneMapping = T.NeutralToneMapping
+    // the room: seen from inside only
+    const sideOf = [R.wall, R.wall, R.ceiling, R.floor, R.wall, R.wall].map((c, i) => new T.MeshStandardMaterial({ color: c ?? ['#eeeeea', '#eeeeea', '#f4f4f2', '#a9a7a2', '#eeeeea', '#eeeeea'][i], side: T.BackSide, roughness: 0.8 })),
+      shell = new T.Mesh(new T.BoxGeometry(W, R.h, D), sideOf)
+    shell.position.set(cx, R.h / 2, cz)
+    shell.receiveShadow = true
+    sc.add(shell)
+    const outline = (s, at) => {
+      const f = new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(...s)), new T.LineBasicMaterial({ color: 0xff2020 }))
+      f.position.set(at[0], at[1] + s[1] / 2, at[2])
       edges.add(f)
     }
-    box([W, R.h, D], [cx, 0, cz], '#d4d4d4', T.BackSide)
-    for (const t of things) box(t.size, t.at, t.colour, T.FrontSide)
+    outline([W, R.h, D], [cx, 0, cz])
+    for (const t of things) {
+      outline(t.size, t.at)
+      const g = new T.Group(), make = rough[t.shape ?? t.name]
+      if (!make) { wrong.push(`${t.name}: no function in rough.mjs`); continue }
+      try { make(kit(g)) } catch (e) { wrong.push(`${t.name}: ${e.message}`); continue }
+      g.updateMatrixWorld(true)
+      const b = new T.Box3().setFromObject(g), e = 0.04, [w, h, d] = t.size
+      if (g.children.length < 2) wrong.push(`${t.name}: only one shape. What makes people recognize it? Add it`)
+      if (b.min.x < -w / 2 - e || b.max.x > w / 2 + e || b.min.y < -e || b.max.y > h + e || b.min.z < -d / 2 - e || b.max.z > d / 2 + e) wrong.push(`${t.name}: its shapes reach x ${b.min.x.toFixed(2)}..${b.max.x.toFixed(2)}, y ${b.min.y.toFixed(2)}..${b.max.y.toFixed(2)}, z ${b.min.z.toFixed(2)}..${b.max.z.toFixed(2)}, but its size is ${t.size.join(' x ')}: x and z go from minus half to plus half, y starts at 0`)
+      const s = b.getSize(new T.Vector3())
+      if (s.x < w * 0.7 - e || s.y < h * 0.7 - e || s.z < d * 0.7 - e) wrong.push(`${t.name}: its shapes are only ${[s.x, s.y, s.z].map((v) => v.toFixed(2)).join(' x ')}, but its size is ${t.size.join(' x ')}. One of them is wrong`)
+      g.position.set(...t.at)
+      sc.add(g)
+      solid.push([g])
+    }
+    if (wrong.length) return { wrong }
     // the four sides
     r.setSize(N, N)
     const out = Object.assign(document.createElement('canvas'), { width: 2 * N, height: 2 * N }), g = out.getContext('2d'), e = 0.12, eye = Math.min(1.5, R.h * 0.66)
@@ -118,10 +156,12 @@ const made = await page.evaluate(
       const ray = new T.Raycaster(), hits = new Map()
       for (let u = 0; u < 20; u++) for (let v = 0; v < 20; v++) {
         ray.setFromCamera(new T.Vector2((u + 0.5) / 10 - 1, (v + 0.5) / 10 - 1), c)
-        const h = ray.intersectObjects(solid.map((s) => s[0]))[0]
-        if (h && h.distance < 0.6 * (dx ? W : D)) hits.set(h.object, (hits.get(h.object) ?? 0) + 1 / 400)
+        const h = ray.intersectObjects(solid.map((s) => s[0]), true)[0]
+        let top = h?.object
+        while (top && top.parent !== sc) top = top.parent
+        if (h && h.distance < 0.6 * (dx ? W : D)) hits.set(top, (hits.get(top) ?? 0) + 1 / 400)
       }
-      const gone = solid.filter(([m]) => hits.get(m) > 0.4)
+      const gone = solid.filter(([m]) => hits.get(m) > 0.25)
       for (const s of gone) {
         s.forEach((o) => (o.visible = false))
         hid.push([things[solid.indexOf(s)].name, ['ahead', 'right', 'behind', 'left'][i]])
@@ -161,15 +201,18 @@ const made = await page.evaluate(
   },
   { R, things: T, cam, src: data(photo) },
 )
-save('refs/invented/blocks.png', made.blocks)
+if (made.wrong) {
+  await b.close()
+  await vite.close()
+  stop('correct these in rough.mjs or panel.json:\n  ' + made.wrong.join('\n  '))
+}
+save('refs/invented/views.png', made.blocks)
 save('refs/invented/check.jpg', made.check)
 // the same places as lines for the construction plan
 writeFileSync(
   'refs/invented/layout.txt',
   T.map((t) => `  { name: ${JSON.stringify(t.name)}, x: ${t.at[0]}, z: ${t.at[2]}${t.at[1] ? `, y: ${t.at[1]}` : ''}, size: [${t.size.join(', ')}], ready: false },`).join('\n') + '\n',
 )
-console.log(`refs/invented/check.jpg    OPEN IT: left the blocks, right refs/${main}.jpg with the same blocks as red outlines. Each outline must lie on its thing. If not, correct "at" and "size".
-refs/invented/blocks.png   OPEN IT: the four sides (ahead, right / behind, left). Each thing on the right wall?`)
 for (const [n, v] of made.hid) console.log(`HINT  ${n} covers most of the view "${v}", so it is left out there. Is it really so large? A curtain or sliding door that is open is a narrow block (a gathered curtain is 0.2 to 0.3 m wide), not the whole way it can move.`)
 const end = async (ok, data) => {
   await b.close()
@@ -177,20 +220,38 @@ const end = async (ok, data) => {
   record('panel', ok, { views: ['main', 'ahead', 'right', 'behind', 'left'], ...data })
   process.exit(ok ? 0 : 1)
 }
-if (process.argv.includes('--blocks')) {
-  console.log('Both right? Then:  npm run panel     (2 to 5 minutes, use a long timeout)')
-  await b.close()
-  await vite.close()
-  process.exit(0)
-}
-
-// ---------------------------------------------------------------- blocks become real things, all four sides in one picture
-const where = (t) => {
-    const [w, h, d] = t.size, [x, y, z] = t.at, near = [[z - d / 2 - R.z[0], 'on the wall ahead'], [R.x[1] - x - w / 2, 'on the right wall'], [R.z[1] - z - d / 2, 'on the wall behind'], [x - w / 2 - R.x[0], 'on the left wall']].sort((a, b) => a[0] - b[0])[0]
-    const shape = h < 0.15 * Math.max(w, d) ? 'flat' : h > 2 * Math.max(w, d) ? 'tall narrow' : h < 0.5 * Math.max(w, d) ? 'low wide' : ''
-    return `${shape} block ${near[0] < 0.25 ? near[1] : 'free in the room'}${y > 0.3 ? `, ${y.toFixed(1)} m up` : ''}`.trim()
+const sheet = await page.evaluate(
+  async ({ photo, check, views, main }) => {
+    const get = async (d) => createImageBitmap(await (await fetch(d)).blob()), a = await get(photo), k = await get(check), m = await get(views),
+      S = 620, c = Object.assign(document.createElement('canvas'), { width: 3 * S, height: 2 * (S + 30) }), g = c.getContext('2d'), names = ['ahead', 'right', 'behind', 'left']
+    g.fillStyle = '#222'
+    g.fillRect(0, 0, c.width, c.height)
+    g.font = 'bold 18px sans-serif'
+    const word = (t, x, y, col) => { g.fillStyle = col; g.fillText(t, x + 8, y + 21) }
+    const f = Math.min((S - 6) / a.width, S / a.height)
+    g.drawImage(a, 0, 30, a.width * f, a.height * f)
+    word(`real photograph ${main}`, 0, 0, '#fff')
+    const q = Math.min((S - 6) / (k.width / 2 - 5), S / k.height)
+    g.drawImage(k, k.width / 2 + 5, 0, k.width / 2 - 5, k.height, 0, S + 60, (k.width / 2 - 5) * q, k.height * q)
+    word('the same with the outlines of the plan', 0, S + 30, '#fff')
+    names.forEach((n, i) => {
+      const x = (1 + (i % 2)) * S, y = (i >> 1) * (S + 30)
+      g.drawImage(m, ((i % 2) * m.width) / 2, ((i >> 1) * m.height) / 2, m.width / 2, m.height / 2, x, y + 30, S - 6, S)
+      word(`${n}   simple model`, x, y, '#ffd28a')
+    })
+    return c.toDataURL('image/jpeg', 0.9)
   },
-  ask = `<Picture 1> is a drawing of plain blocks: four views of ONE room, two by two, from four camera positions. Top left looks ahead, top right looks to the right wall, bottom left looks to the wall behind, bottom right looks to the left wall. Turn it into four realistic photographs, two by two, of this one room. Keep the camera, the walls and the exact place and size of every block in each of the four pictures. Each block is only a stand-in for the size and place of a real thing; replace it completely by that thing: ${T.map((t) => `${where(t)} = ${t.look}`).join('; ')}. Nothing else is added; where there is no block, the wall is bare; a thing without a block in a picture is not seen in that picture. Never copy <Picture 2> as one of the four pictures. A block that is bigger than its thing disappears; behind the thing is bare wall, never a slab, plate or board. A thing that is seen in two pictures looks the same in both. The place: ${p.style}. Materials, colours and light are those of <Picture 2>, a photograph of the place; its arrangement does not count. Realistic, no people, no words.`,
+  { photo: data(photo), check: data('refs/invented/check.jpg'), views: data('refs/invented/views.png'), main },
+)
+save('refs/invented/sheet.jpg', sheet)
+const guess = T.filter((t) => t.guess).map((t) => t.name)
+console.log(`refs/invented/check.jpg    OPEN IT: left the model from the camera of the photograph, right refs/${main}.jpg with red outlines. Each outline must lie on its thing. If not, correct "at" and "size".
+refs/invented/sheet.jpg    OPEN IT: the four sides. Is each thing on the right wall, does everybody recognize it, does it look like the one in the photograph? Correct and repeat; it takes seconds.
+Different from the photograph, tell the user: ${p.differs}${guess.length ? `\nPlaces that are only guessed, tell the user: ${guess.join(', ')}` : ''}`)
+if (!process.argv.includes('--real')) await end(true, { model: true })
+
+// ---------------------------------------------------------------- only with --real: the same four views with real materials
+const ask = `<Picture 1> is a simple 3D model of ONE place, seen from four camera positions, two by two. Turn it into four real photographs of this place, two by two. Keep every camera, wall and thing, its shape, place and size exactly as in <Picture 1>; add nothing, remove nothing, move nothing. Only replace the plastic look by reality: real materials, joints, reflections, contact shadows, small traces of use. The things: ${T.map((t) => t.look).join('; ')}. The place: ${p.style}. Take only materials and light from <Picture 2>, not its layout. No people, no words.`,
   own = ['png', 'jpg', 'jpeg', 'webp'].map((e) => `refs/invented/mine/panel.${e}`).find(existsSync),
   server = own ? null : await findServer()
 let pic = own ? readFileSync(own) : null
@@ -201,39 +262,28 @@ if (!own && server?.turner) {
     return c.toDataURL('image/png')
   }, data(photo))
   const name = 'panel_' + Date.now(),
-    one = await upload(server.url, readFileSync('refs/invented/blocks.png'), name + '_1.png'),
+    one = await upload(server.url, readFileSync('refs/invented/views.png'), name + '_1.png'),
     two = await upload(server.url, Buffer.from(jpg.split(',')[1], 'base64'), name + '_2.png')
   pic = await run(server.url, server.turner.graph([one, two], ask, Math.floor(Math.random() * 1e9))).catch((e) => (console.log('FAIL  ' + e.message.slice(0, 300)), null))
-  if (!pic) await end(false)
+  if (!pic) await end(true, { model: true })
 }
 if (!pic)
-  console.log(`No image server with a model for this answered. Give refs/invented/blocks.png and refs/${main}.jpg, in this order, to Gemini (Nano Banana) or ChatGPT, or let the user do it, save the answer as refs/invented/mine/panel.png, then run this again:
+  console.log(`No image server with a model for this answered. Give refs/invented/views.png and refs/${main}.jpg, in this order, to Gemini (Nano Banana) or ChatGPT, or let the user do it, save the answer as refs/invented/mine/panel.png, then run this again:
    ${ask}
-Without any such tool show the user the blocks: refs/invented/sheet.jpg has them now. Never paint the views one by one from words: each becomes a different room.`)
-const sheet = await page.evaluate(
-  async ({ photo, pic, blocks, main }) => {
-    const get = async (d) => createImageBitmap(await (await fetch(d)).blob()), a = await get(photo), k = await get(blocks), m = pic ? await get(pic) : k,
-      S = 620, c = Object.assign(document.createElement('canvas'), { width: 3 * S, height: 2 * (S + 30) }), g = c.getContext('2d'), names = ['ahead', 'right', 'behind', 'left']
-    g.fillStyle = '#222'
-    g.fillRect(0, 0, c.width, c.height)
-    g.font = 'bold 18px sans-serif'
-    const word = (t, x, y, col) => { g.fillStyle = col; g.fillText(t, x + 8, y + 21) }
-    const f = Math.min((S - 6) / a.width, S / a.height)
-    g.drawImage(a, 0, 30, a.width * f, a.height * f)
-    word(`real photograph ${main}`, 0, 0, '#fff')
-    g.drawImage(k, 0, S + 60, S - 6, S)
-    word('the plan as blocks', 0, S + 30, '#fff')
-    names.forEach((n, i) => {
-      const x = (1 + (i % 2)) * S, y = (i >> 1) * (S + 30)
-      g.drawImage(m, ((i % 2) * m.width) / 2, ((i >> 1) * m.height) / 2, m.width / 2, m.height / 2, x, y + 30, S - 6, S)
-      word(`${n}   ${pic ? 'INVENTED: not a photograph' : 'blocks only'}`, x, y, '#ff9d94')
-    })
+It is not needed: the user approves refs/invented/sheet.jpg. Never paint the views one by one from words: each becomes a different place.`)
+if (pic) {
+  writeFileSync('refs/invented/mood.png', pic)
+  const mood = await page.evaluate(async (d) => {
+    const m = await createImageBitmap(await (await fetch(d)).blob()), c = Object.assign(document.createElement('canvas'), { width: 1400, height: 1440 }), g = c.getContext('2d')
+    g.fillStyle = '#b3261e'
+    g.fillRect(0, 0, 1400, 1440)
+    g.drawImage(m, 0, 0, 1400, 1400)
+    g.fillStyle = '#fff'
+    g.font = 'bold 22px sans-serif'
+    g.fillText('INVENTED: only for the mood. Places, shapes and numbers of things come from sheet.jpg', 14, 1428)
     return c.toDataURL('image/jpeg', 0.9)
-  },
-  { photo: data(photo), blocks: data('refs/invented/blocks.png'), pic: pic && 'data:image/png;base64,' + pic.toString('base64'), main },
-)
-save('refs/invented/sheet.jpg', sheet)
-const guess = T.filter((t) => t.guess).map((t) => t.name)
-console.log(`refs/invented/sheet.jpg    OPEN IT. Compare the four sides with the blocks: the same things on the same walls, no plain block left? Count each thing in each view: nothing twice (taps, bars, towels). "right", "behind" and "left" must show other walls; a view that looks like the photograph again is a failure.
-If not, run  npm run panel  again (each run is a new picture), or correct "look" and "colour".${guess.length ? `\nPlaces that are only guessed, tell the user: ${guess.join(', ')}` : ''}`)
-await end(true, { realistic: !!pic })
+  }, 'data:image/png;base64,' + pic.toString('base64'))
+  save('refs/invented/mood.jpg', mood)
+  console.log('refs/invented/mood.jpg     Only for materials and mood. Where it differs from sheet.jpg, sheet.jpg is right.')
+}
+await end(true, { model: true, real: !!pic })

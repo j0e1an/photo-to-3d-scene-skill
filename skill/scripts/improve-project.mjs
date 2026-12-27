@@ -54,7 +54,7 @@ for (const [f, end] of [['CHOICE.md'], ['REFERENCE.md'], ['BRIEF.md', '## Object
 }
 // the panel of views is new: an earlier answer about single pictures does not count for it
 const oldPanel = existsSync(`${P}/panel.json`) && !JSON.parse(read(`${P}/panel.json`)).room
-if (oldPanel && again) rmSync(`${P}/status/panel.json`, { force: true }) // its views were painted one by one and show different places
+if (oldPanel && planning) rmSync(`${P}/status/panel.json`, { force: true }) // its views were painted one by one and show different places
 if (!existsSync(`${P}/panel.json`) || (oldPanel && planning)) {
   const fresh = read(`${S}/CHOICE.md`).split('\n').find(l => l.startsWith('- Shown what I would put'))
   put('CHOICE.md', read(`${P}/CHOICE.md`).split('\n').map(l => (l.startsWith('- Shown what I would put') ? fresh + (l.includes('___') ? '' : `\n  (earlier, about other pictures: ${l.replace(/^.*?: /, '')})`) : l)).join('\n'))

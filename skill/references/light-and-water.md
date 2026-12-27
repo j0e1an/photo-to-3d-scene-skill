@@ -118,7 +118,7 @@ Build each room inside `b.room('kitchen', () => { ... })` and list it in `ROOMS`
 
 ## Sides that no photograph shows
 
-`npm run panel` shows them, marked INVENTED. Views painted one by one from words never match: each is another room with similar things. So `panel.json` holds one list of things with their places in metres. `npm run panel -- --blocks` draws it as blocks from four cameras and lays the outlines over the main photograph; when both are right, `npm run panel` lets the image model dress all four sides in one picture. If an image contradicts the blocks, the blocks are right. Show the panel to the user before you build it. Colours, light and quality come from the real photographs.
+`npm run panel` shows them. Views painted one by one from words never match: each is another room with similar things. Plain boxes do not work either: an image model turns a tall box into a column and two cubes into nothing. So build a simple model with recognizable shapes: `panel.json` (what stands where, in metres) and `rough.mjs` (3 to 20 shapes for each thing; whole example in `examples/bathroom`). The outlines over the main photograph show wrong places at once. The user approves the model; `npm run panel -- --real` then gives the same views real materials. If the two differ, the model is right. Colours, light and quality come from the real photographs.
 
 ## When the user reports a spot
 

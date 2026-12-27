@@ -98,17 +98,20 @@ ${match && !match.ok ? 'The last run did not pass: ' + match.errors.filter(e => 
 if (blanks(plan)) say('4 of 9, part C: where, when, what, who, how', `
 Fill in the upper part of BRIEF.md (${blanks(plan)} blanks left). Write whole sentences: they become pictures in the next part, and every later decision is taken from them.`)
 const panel = result('panel')
-if (!panel?.ok) say('4 of 9, part D: see the whole scene before building it', `
-Make a panel that shows the place from four sides. All sides come from ONE list of positions, so they are one room. Never paint views one by one from words: each becomes a different room.
-1. Write panel.json (npm run panel without the file shows its form): the room, and the 6 to 25 largest things with size and place in metres. Use the same metres as match.json. Each thing exists once. Every position that refs/${main}.jpg shows is taken from it; the rest gets "guess": true.
-2. npm run panel -- --blocks     (2 seconds) OPEN refs/invented/check.jpg: each red outline must lie on its thing in the photograph. OPEN refs/invented/blocks.png: is each thing on the right wall? Correct and repeat.
-3. npm run panel     (2 to 5 minutes, long timeout) turns the blocks into a realistic picture. OPEN refs/invented/sheet.jpg: same things on the same walls as the blocks, nothing doubled, no plain block left?
+if (!panel?.ok || (!panel.model && open_(7))) say('4 of 9, part D: see the whole scene before building it', `
+Make a simple 3D model of the whole place and show it from four sides. All views come from this one model, so they cannot contradict each other. Never paint views one by one from words: each becomes a different place.
+Look at the finished example first: ${guide.replace(/references\/$/, '')}examples/bathroom/panel.json and rough.mjs
+1. panel.json (npm run panel without the file shows its form): the room and the 6 to 25 most important things with size and place in metres, the same metres as match.json. Each thing once. What refs/${main}.jpg shows is taken from it; the rest gets "guess": true.
+2. "differs": go through the photograph again. Is every LARGE thing of it in your list, with its full length? Never replace or leave out a large thing (a bathtub, a counter, a stair) unless the user said so. In doubt ask now.
+3. rough.mjs: 3 to 20 simple shapes for each thing, so that everybody recognizes it at once. A curtain needs folds and a rail, a shower needs rail, head, hose and tap. Plain boxes are not accepted: nobody can judge them, and image models turn them into nonsense.
+4. npm run panel     (seconds) OPEN refs/invented/check.jpg: each red outline lies on its thing in the photograph? OPEN refs/invented/sheet.jpg: right walls, right sizes, everything recognizable, nothing twice? Repeat until all is right.
+5. npm run panel -- --real     (about 4 minutes, long timeout; only if there is an image server or tool) makes the same four views with real materials: refs/invented/mood.jpg. Something wrong there comes from a bad shape in rough.mjs: improve the shape, not the words.
 The real photographs stay the measure; an invented picture is never shown as the real place.`)
 if (open_(7)) say('4 of 9, part D: show the panel to the user', `
-Show the user ${process.cwd()}/refs/invented/sheet.jpg and say plainly which views are invented. Ask in one message:
+Show the user ${process.cwd()}/refs/invented/sheet.jpg (the plan) and, if you made it, mood.jpg beside it (the same with real materials). Say what differs from the photograph and which places are guessed. Ask in one message:
   "This is how I imagine the whole place, seen from four sides. Is everything on the right wall? What is wrong or missing? What moves in it?" Name the things whose place you only guessed.
 ${ask}
-Write the answer into its line in CHOICE.md. What they do not like is changed in panel.json and made again.`)
+Write the answer into its line in CHOICE.md. What they do not like is changed in panel.json or rough.mjs and shown again; it takes seconds. Do not go on before they are content.`)
 const thin = rows.filter(r => r.slice(0, 5).some(c => !c || c.includes('___')) || r[4].split(/[,;]/).length < 8)
 if (rows.length < 12 || thin.length) say('4 of 9, part E: list every thing in the scene', `
 Go through refs/${main}.jpg and refs/invented/sheet.jpg from left to right, near to far, floor to ceiling, and fill the table in BRIEF.md: one row for each kind of thing, also the small ones and those that move. It has ${rows.length} rows (12 or more are needed).
