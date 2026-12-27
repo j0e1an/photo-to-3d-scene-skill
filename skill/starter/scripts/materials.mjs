@@ -1,6 +1,7 @@
 // npm run materials                       Every large surface that is still plain paint gets a real, scanned material. You only say WHAT IT IS MADE OF.
 //   1. It lists the painted surfaces, the largest first, in materials.json. Look at the photograph and fill in "is": two or three words, "clay court", "brushed concrete", "oak".
 //      Really smooth paint, lacquer or plastic in the photograph: "is": "paint".
+//      Billboards, posters, screens, signs: say what one SEES: "screen: perfume advertisement, face of a woman, magenta". They get a picture, and screens glow. Also "glass", "steel".
 //   2. Run it again: it searches the free collections, takes the best one, colours it like the approved surface, and puts it on. Nothing in src/ has to be edited.
 // npm run materials -- --pick 3=C         another one from downloads/materials.jpg for surface 3
 // npm run materials -- --scale 3=0.5      its pattern half as large          --off 3   paint again
@@ -32,7 +33,7 @@ for (let go = 1; !seen; go++)
       await (await load('/src/engine/draw.ts')).loadPrintAssets()
       const st = (await load('/src/scene.ts')).buildStatic()
       const all = new Map()
-      for (const b of [st.b, ...(await load('/src/scene.ts')).buildMoving().map((m) => m.b)]) for (const [key, v] of b.painted) { const o = all.get(key); if (!o) all.set(key, { key, ...v }); else for (const k of ['area', 'up', 'down', 'side']) o[k] += v[k] }
+      for (const b of [st.b, ...(await load('/src/scene.ts')).buildMoving().map((m) => m.b)]) for (const [key, v] of b.painted) { const o = all.get(key); if (!o) all.set(key, { key, ...v, board: b.boards.get(key) }); else for (const k of ['area', 'up', 'down', 'side']) o[k] += v[k] }
       return [...all.values()]
     })
   } catch (e) {
@@ -43,6 +44,7 @@ for (let go = 1; !seen; go++)
     await new Promise((f) => setTimeout(f, 1500))
   }
 await vite.close()
+const hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16))
 seen.sort((a, b) => b.area - a.area)
 const total = seen.reduce((t, v) => t + v.area, 0)
 let sum = 0
@@ -50,13 +52,24 @@ for (const v of seen) {
   const old = list.find((m) => m.on === v.key)
   const most = [v.up, v.down, v.side].indexOf(Math.max(v.up, v.down, v.side)), where = v.area * 0.6 > [v.up, v.down, v.side][most] ? 'all sides' : ['seen from above', 'seen from below (ceiling)', 'upright (wall, front)'][most]
   if (old) (old.m2 = +v.area.toFixed(1)), (old.where = where)
-  else if (sum < total * 0.93 && v.area > total * 0.004 && list.length < 24) list.push({ id: Math.max(0, ...list.map((m) => m.id)) + 1, on: v.key, m2: +v.area.toFixed(1), where, is: '' })
+  else if (sum < total * 0.93 && v.area > total * 0.002 && list.length < 40) list.push({ id: Math.max(0, ...list.map((m) => m.id)) + 1, on: v.key, m2: +v.area.toFixed(1), where, is: '' })
   sum += v.area
 }
-list = list.filter((m) => seen.some((v) => v.key === m.on)) // things that are gone or got another material in src/
+// a colour that was changed a little is still the same surface
+for (const m of list) if (!seen.some((v) => v.key === m.on)) {
+  const far = (k) => Math.max(...hex(k.slice(-7)).map((c, i) => Math.abs(c - hex(m.on.slice(-7))[i]))),
+    v = seen.filter((q) => q.key.split('|')[0] === m.on.split('|')[0] && far(q.key) <= 40).sort((a, b) => far(a.key) - far(b.key))[0]
+  if (!v) continue
+  const twin = list.findIndex((q) => q !== m && q.on === v.key)
+  if (twin >= 0 && list[twin].is) continue
+  if (twin >= 0) list[twin].gone = true
+  if (skins[m.on]) (skins[v.key] = skins[m.on]), delete skins[m.on]
+  m.on = v.key
+}
+list = list.filter((m) => !m.gone && seen.some((v) => v.key === m.on)) // things that are gone or got another material in src/
 
 // ---------------------------------------------------------------- 2. find, colour, put on
-const hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)), lin = (v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4),
+const lin = (v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4),
   dull = /\b(cracked|mossy|moss|damaged|broken|dirty|weathered|rusty|rust|ruined|peeling|burnt|wet|snow|leaves|leaf|grass|roots?)\b/gi
 /** how to colour a scan so that its mean becomes the colour of the surface */
 const OWN = /\b(wood|oak|walnut|pine|beech|birch|maple|cherry|teak|bamboo|cork|bricks?|leather|copper|brass|gold|terracotta)\b/i
@@ -89,11 +102,23 @@ async function putOn(m, id) {
   skins[m.on] = { scan: id, scale: m.scale ?? 1, tint: c.tint, lift: c.lift }
   if (c.odd) console.log(`NOTE  ${m.id} ${m.on.split('|')[0]}: the approved colour ${colourOf(m)} is no natural colour of "${m.is}"; the material keeps its own. Look at the photograph: is it painted ("paint"), or was the colour of the plan wrong?`)
 }
-for (const p of opt('--off')) { const m = by(p); delete skins[m.on]; delete m.scan; m.is = 'paint' }
+for (const p of opt('--off')) { const m = by(p); delete skins[m.on]; delete m.scan; delete m.skin; delete m.art; m.is = 'paint' }
 for (const p of opt('--scale')) { const [i, v] = p.split('='), m = by(i); if (!m.scan || !(+v > 0.02 && +v < 50)) { console.error('STOP: --scale 3=0.5, for a surface that has a material'); process.exit(1) } m.scale = +v; await putOn(m, m.scan) }
 for (const p of opt('--pick')) { const [i, v] = p.split('='), m = by(i), id = m.found?.[(v ?? '').toUpperCase().charCodeAt(0) - 65]; if (!id) { console.error(`STOP: surface ${i} has no ${v}`); process.exit(1) } await putOn(m, id) }
+// ---------------------------------------------------------------- pictures, glass and metal are no scans
+const PIC = /^\s*(glowing |lit |bright )?(picture|billboard|poster|screen|advert\w*|sign|display|photo\w*)\b\s*:?\s*/i, pics = []
+for (const m of list.filter((q) => q.is && !q.scan && !q.skin)) {
+  if (PIC.test(m.is)) {
+    const look = m.is.replace(PIC, '').trim(), [w, h] = seen.find((v) => v.key === m.on)?.board ?? [1, 1]
+    if (look.length < 12) { pics.push(`${m.id}: write what is on it, "screen: perfume advertisement, face of a woman, magenta and gold"`); continue }
+    m.art ??= 'surface_' + m.id
+    const art = json('art.json', []).filter((d) => d.id !== m.art)
+    save('art.json', [...art, { id: m.art, form: h > w * 1.15 ? 'poster' : w > h * 1.9 ? 'banner' : 'picture', look }])
+  } else if (/^(\w+ )?(glass|mirror glass|window)$/i.test(m.is.trim())) (m.skin = 'glass'), (skins[m.on] = { rough: 0.04 })
+  else if (/^(\w+ )?(steel|chrome|aluminium|aluminum|metal)$/i.test(m.is.trim())) (m.skin = 'metal'), (skins[m.on] = { rough: 0.32, metal: 1 })
+}
 const PAINT = /^(paint|painted|plain|plastic|lacquer|varnish|none|smooth paint)$/i, failed = []
-for (const m of list.filter((q) => q.is && !q.scan && !PAINT.test(q.is.trim()))) {
+for (const m of list.filter((q) => q.is && !q.scan && !q.skin && !PIC.test(q.is) && !PAINT.test(q.is.trim()))) {
   const words = m.is.toLowerCase().replace(/[^\p{L}\d ]/gu, ' ').split(/\s+/).filter((w) => w.length > 2 && !/^(the|and|with|court|wall|floor|surface|colou?r(ed)?|red|green|blue|grey|gray|white|black|brown|beige|orange|yellow|tan|light|dark)$/.test(w)),
     hits = new Map(), lists = async (q) => (await Promise.all(SOURCES.filter((s) => s.kinds.includes('texture')).map((s) => s.list('texture', q).catch(() => [])))).flat()
   // all words together first, then each alone: "brushed concrete", then "concrete"
@@ -119,6 +144,14 @@ for (const m of list.filter((q) => q.is && !q.scan && !PAINT.test(q.is.trim())))
   let done = false
   for (const v of best) if (!done) try { await putOn(m, v.id); done = true } catch (e) { console.log(`   ${v.id} could not be loaded (${String(e.message).slice(0, 60)}); the next one is taken`) }
   if (!done) failed.push(`${m.id} "${m.is}"`)
+}
+const wantArt = list.filter((m) => m.art && !m.skin)
+if (wantArt.length) {
+  const { spawnSync } = await import('node:child_process')
+  console.log(`${wantArt.length} picture(s) for boards and screens:`)
+  spawnSync(process.execPath, ['scripts/paint.mjs'], { stdio: 'inherit' })
+  for (const m of wantArt) if (existsSync(`public/art/${m.art}.jpg`)) (m.skin = 'picture'), (skins[m.on] = { art: m.art, glow: /^\s*(glowing|lit|bright|billboard|screen|display|sign|advert)/i.test(m.is) ? 1.6 : 0 })
+  else pics.push(`${m.id}: no picture yet. Make it with your image tool from the prompt above and save it as art/mine/${m.art}.png`)
 }
 save(F, list); save(SKINS, Object.fromEntries(Object.entries(skins).filter(([k]) => list.some((m) => m.on === k))))
 // ---------------------------------------------------------------- 3. the sheet: every candidate in the colour of the surface
@@ -152,10 +185,11 @@ if (chosen.length) {
   writeFileSync('downloads/materials.jpg', Buffer.from(url.split(',')[1], 'base64'))
 }
 await browser.close()
-const open = list.filter((m) => !m.is), share = list.filter((m) => m.scan).reduce((t, m) => t + m.m2, 0) / (list.reduce((t, m) => t + m.m2, 0) || 1)
-for (const m of list) console.log(`${String(m.id).padStart(3)}  ${m.on.replace('|', '  ').padEnd(46)} ${String(m.m2).padStart(8)} m2  ${(m.where ?? '').padEnd(26)} ${!m.is ? 'WHAT IS IT MADE OF?' : m.scan ? `${m.is}  ->  ${m.scan}${m.scale ? ' x ' + m.scale : ''}` : m.is}`)
+const open = list.filter((m) => !m.is), share = list.filter((m) => m.scan || m.skin).reduce((t, m) => t + m.m2, 0) / (list.reduce((t, m) => t + m.m2, 0) || 1)
+for (const m of list) console.log(`${String(m.id).padStart(3)}  ${m.on.replace('|', '  ').padEnd(46)} ${String(m.m2).padStart(8)} m2  ${(m.where ?? '').padEnd(26)} ${!m.is ? 'WHAT IS IT MADE OF?' : m.skin ? `${m.is.slice(0, 50)}  ->  ${m.skin}` : m.scan ? `${m.is}  ->  ${m.scan}${m.scale ? ' x ' + m.scale : ''}` : m.is}`)
+if (pics.length) console.log('\nPICTURES MISSING\n  ' + pics.join('\n  '))
 if (failed.length) console.log(`\nFAIL  nothing found for ${failed.join(', ')}. Say it with one more common word (clay -> soil, sand), or npm run surface makes one.`)
 if (open.length) console.log(`\nOPEN the main photograph and fill in "is" in ${F} for ${open.length} surface(s): what is it made of there? Two words, "brushed concrete". Only what is really smooth paint or plastic: "paint". Then npm run materials again.`)
 else if (chosen.length) console.log(`\n${Math.round(share * 100)} % of these surfaces have a real material now. OPEN downloads/materials.jpg: each row one surface, green = chosen. Does another one look more like the photograph?  npm run materials -- --pick 3=C\nThen  npm run try -- 01  and OPEN it. Pattern too large or small?  npm run materials -- --scale 3=0.5`)
-record('materials', !open.length && !failed.length, { share, open: open.length, paint: list.filter((m) => PAINT.test(m.is.trim())).map((m) => [m.on, m.m2]), scans: list.filter((m) => m.scan).length })
-process.exit(open.length || failed.length ? 1 : 0)
+record('materials', !open.length && !failed.length && !pics.length, { share, open: open.length, paint: list.filter((m) => PAINT.test(m.is.trim())).map((m) => [m.on, m.m2]), scans: list.filter((m) => m.scan).length })
+process.exit(open.length || failed.length || pics.length ? 1 : 0)

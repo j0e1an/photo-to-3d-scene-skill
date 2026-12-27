@@ -90,8 +90,50 @@ export const studio = { only: '', on: false, to: new THREE.Matrix4(), first: nul
 export const plan = { titles: [] as string[], names: new Set<string>(), placing: false, mute: false, old: new Set<string>() }
 
 // materials chosen with npm run materials: 'name of the thing|#colour' -> a scan that takes the place of plain paint
-interface Skin { scan: string; tint: string; lift?: number; scale?: number }
+interface Skin { scan?: string; tint?: string; lift?: number; scale?: number; art?: string; glow?: number; rough?: number; metal?: number }
+/** pictures made with npm run paint, filled by loadAssets */
+export const arts = new Map<string, HTMLCanvasElement>()
 const SKINS = (Object.values(import.meta.glob('../skins.json', { eager: true, import: 'default' }))[0] ?? {}) as Record<string, Skin>
+const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(-7).slice(i, i + 2), 16)),
+  skinOf = new Map<string, Skin | null>()
+/** A colour that was changed a little in the code keeps its material: the nearest one of the same thing counts. */
+function skin(name: string) {
+  let s = skinOf.get(name)
+  if (s === undefined) {
+    const own = name.slice(0, name.lastIndexOf('|') + 1),
+      far = (k: string) => Math.max(...rgb(k).map((v, i) => Math.abs(v - rgb(name)[i]))),
+      near = Object.keys(SKINS).filter((k) => k.startsWith(own) && far(k) <= 40).sort((a, b) => far(a) - far(b))[0]
+    skinOf.set(name, (s = SKINS[name] ?? (near ? SKINS[near] : null)))
+  }
+  return s
+}
+/** Lays one picture upright on the large faces of a board, never mirrored; its narrow sides get the edge of the picture. */
+function picture(g: THREE.BufferGeometry, m: THREE.Matrix4) {
+  const f = g.index ? g.toNonIndexed() : g.clone(),
+    box = new THREE.Box3().setFromBufferAttribute(f.attributes.position as THREE.BufferAttribute),
+    s = box.getSize(new THREE.Vector3()).toArray(),
+    thin = s.indexOf(Math.min(...s)),
+    // the axis that points up when the board stands at its place
+    up = [0, 1, 2].filter((k) => k !== thin).sort((a, b) => Math.abs(m.elements[b * 4 + 1]) * s[b] - Math.abs(m.elements[a * 4 + 1]) * s[a])[0],
+    side = 3 - thin - up,
+    sign = m.elements[up * 4 + 1] < 0 ? -1 : 1,
+    p = f.attributes.position,
+    uv = new Float32Array(p.count * 2),
+    lo = box.min.toArray()
+  if (!f.attributes.normal) f.computeVertexNormals()
+  const n = f.attributes.normal,
+    order = (thin + 1) % 3 === side ? 1 : -1 // side x up points along +thin or -thin
+  for (let i = 0; i < p.count; i++) {
+    const q = [p.getX(i), p.getY(i), p.getZ(i)], face = [n.getX(i), n.getY(i), n.getZ(i)][thin] < 0 ? -1 : 1
+    let u = (q[side] - lo[side]) / (s[side] || 1), v = (q[up] - lo[up]) / (s[up] || 1)
+    if (order * face * sign < 0) u = 1 - u
+    if (sign < 0) v = 1 - v
+    uv.set([u, v], i * 2)
+  }
+  f.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
+  return f
+}
+const _b3 = new THREE.Box3()
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _d = new THREE.Vector3()
 function areaOf(g: THREE.BufferGeometry, m: THREE.Matrix4) {
   const p = g.attributes.position, ix = g.index, n = ix ? ix.count : p.count, at = (i: number) => (ix ? ix.getX(i) : i)
@@ -111,6 +153,8 @@ function areaOf(g: THREE.BufferGeometry, m: THREE.Matrix4) {
 export class Builder {
   /** plain painted surfaces that could have a real material: 'name|#colour' -> m2. Read by npm run materials. */
   painted = new Map<string, { area: number; up: number; down: number; side: number }>()
+  /** width and height of the largest upright piece of each painted surface */
+  boards = new Map<string, number[]>()
   private paint(name: string, v: { area: number; up: number; down: number; side: number }, times = 1) {
     const o = this.painted.get(name) ?? { area: 0, up: 0, down: 0, side: 0 }
     for (const k of ['area', 'up', 'down', 'side'] as const) o[k] += v[k] * times
@@ -236,9 +280,19 @@ export class Builder {
     if (plan.mute || (studio.only && !studio.on)) return
     if (s.kind === 'paint' && !(s.gain > 0) && s.metal < 0.5 && !(s.model && !s.made)) {
       const name = `${this.title}|#${s.color.toString(16).padStart(6, '0')}`,
-        k = SKINS[name]
+        k = skin(name)
       this.paint(name, areaOf(g, m ? _m.multiplyMatrices(this.top, m) : this.top))
-      if (k) s = S(parseInt(k.tint.slice(1), 16), s.rough, 0, { kind: 'scan', scan: k.scan, scale: k.scale ?? 1, lift: k.lift })
+      if (!g.boundingBox) g.computeBoundingBox()
+      const d = _b3.copy(g.boundingBox!).applyMatrix4(m ? _m.multiplyMatrices(this.top, m) : this.top).getSize(_v),
+        wide = Math.hypot(d.x, d.z),
+        o = this.boards.get(name)
+      if (!o || wide * d.y > o[0] * o[1]) this.boards.set(name, [wide, d.y])
+      const pic = k?.art ? arts.get(k.art) : undefined
+      if (pic) {
+        g = picture(g, m ? _m.multiplyMatrices(this.top, m) : this.top)
+        s = print(pic, 0.35, k!.glow ?? 0, 'sign')
+      } else if (k?.scan) s = S(parseInt(k.tint!.slice(1), 16), s.rough, 0, { kind: 'scan', scan: k.scan, scale: k.scale ?? 1, lift: k.lift })
+      else if (k?.rough !== undefined) s = { ...s, rough: k.rough, metal: k.metal ?? 0, color: k.metal ? s.color : new THREE.Color(s.color).multiplyScalar(0.35).getHex() }
     }
     const bake = s.kind === 'print' || s.kind === 'interior' ? (s.canvas ? idOf(s.canvas) : 0) : 0
     const key = [

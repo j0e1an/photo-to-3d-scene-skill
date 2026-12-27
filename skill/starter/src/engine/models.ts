@@ -3,7 +3,7 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { ART, MODELS, SKIES, TEXTURES } from '../assets'
-import { type Builder, S, type Surf, print } from './kit'
+import { arts, type Builder, S, type Surf, print } from './kit'
 import { ready } from './light'
 
 const base = import.meta.env.BASE_URL
@@ -14,7 +14,6 @@ interface Piece {
 }
 const models = new Map<string, Piece[]>(),
   skies = new Map<string, HTMLCanvasElement>(),
-  arts = new Map<string, HTMLCanvasElement>(),
   means = new Map<string, number[]>()
 const image = async (src: string) => createImageBitmap(await (await fetch(src)).blob())
 function paper(w: number, h: number) {

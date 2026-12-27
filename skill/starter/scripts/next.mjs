@@ -275,6 +275,7 @@ if (existsSync('scripts/materials.mjs') && !mat?.ok) say(`${title}: what is it m
 The shapes and places are right; now the plain colours become real materials. Most of what makes a picture look real comes from this step.
 Run:  npm run materials     It lists every large surface that is still paint, the largest first, in materials.json.
 OPEN refs/${main}.jpg and close photographs. Fill in "is" for each: two words for the real material, "clay court", "brushed concrete", "oak", "wool carpet". Only what is really smooth paint or plastic there: "paint".
+Billboards, posters, signs, screens and shop windows have no material, they have a PICTURE: "screen: perfume advertisement, face of a woman, magenta and gold" (glows), "poster: ..." (does not). Also "glass", "steel". Boards with different pictures need different colours in the code.
 Run it again: it searches Poly Haven and ambientCG, colours the best material like the approved surface and puts it on. You do not edit src/ for this.
 OPEN downloads/materials.jpg and choose better ones with --pick; then  npm run try -- 01  and OPEN the picture: right material, right size of the pattern?${mat ? `\nStill open: ${mat.open} surface(s).` : ''}`)
 const painted = (mat?.paint ?? []).reduce((t, p) => t + p[1], 0), allArea = (() => { try { return JSON.parse(read('materials.json')).reduce((t, m) => t + m.m2, 0) } catch { return 0 } })()

@@ -183,6 +183,15 @@ const out = await page.evaluate(
       grainy++
       if (map.bare?.[k]) (plain++, (bare[n] = (bare[n] ?? 0) + 1))
     }
+    // what shines in the photograph must shine here: the brightest points of each tile
+    const top = (p) => {
+      const l = Array.from({ length: 144 }, () => [])
+      for (let y = 2; y < H; y += 5) for (let x = Math.ceil(Math.max(P.x0, Q.x0)); x < Math.min(P.x1, Q.x1); x += 5) { const o = (y * W + x) * 4; l[Math.floor((y * 9) / H) * 16 + Math.floor((x * 16) / W)].push(0.3 * p.d[o] + 0.6 * p.d[o + 1] + 0.1 * p.d[o + 2]) }
+      return l.map((v) => (v.length > 40 ? v.sort((a, b) => a - b)[Math.floor(v.length * 0.95)] : -1))
+    }
+    const ga = top(P), gb = top(Q), dim = {}
+    let dims = 0, brights = 0
+    ga.forEach((v, t) => { if (v <= 170) return; brights++; if (gb[t] < v * 0.5) (dims++, (dim[thingAt(t)[0]] = (dim[thingAt(t)[0]] ?? 0) + 1)) })
     const worst = tiles.slice(0, 5).filter((v) => v.miss > 0.02), tw = W / 16, th = H / 9, view = new OffscreenCanvas(1000, Math.max(1, worst.length) * 300), vg = view.getContext('2d')
     vg.fillStyle = '#fff'; vg.fillRect(0, 0, 1000, view.height); vg.font = 'bold 17px sans-serif'
     worst.forEach((v, i) => {
@@ -191,7 +200,7 @@ const out = await page.evaluate(
       vg.fillStyle = '#111'; vg.fillText(`${'ABCDE'[i]}  ${v.who.join(', ')}      LEFT: photograph      RIGHT: yours`, 6, i * 300 + 21)
     })
     const jpg = async (c) => { const b = new Uint8Array(await (await c.convertToBlob({ type: 'image/jpeg', quality: 0.92 })).arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768)); return btoa(s) }
-    const craft = { need, got, worst, grainy, plain, bare: Object.entries(bare).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([n, v]) => [n, v / who.length]), cells: who.length, sheet: await jpg(view) }
+    const craft = { dims, brights, dim: Object.entries(dim).sort((a, b) => b[1] - a[1]).slice(0, 4).map((v) => v[0]), need, got, worst, grainy, plain, bare: Object.entries(bare).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([n, v]) => [n, v / who.length]), cells: who.length, sheet: await jpg(view) }
     const whole = (d, x0, x1) => { const l = []; let burnt = 0; for (let y = 0; y < H; y += 3) for (let x = Math.ceil(x0); x < x1; x += 3) { const o = (y * W + x) * 4; l.push(lab(d[o], d[o + 1], d[o + 2])[0]); if (Math.min(d[o], d[o + 1], d[o + 2]) > 249) burnt++ } l.sort((a, b) => a - b); const at = (q) => l[Math.floor(q * (l.length - 1))]; return { burnt: burnt / l.length, dark: at(0.05), low: at(0.25), mid: at(0.5), high: at(0.75), light: at(0.95) } }
     let same = null
     if (moods) {
@@ -230,7 +239,9 @@ if (span[1] < span[0] * 0.6) faults.push({ how: 6, thing: 'light', kind: 'FLAT L
 if (span[1] > span[0] * 1.7 && span[1] > 25) faults.push({ how: 5.5, thing: 'light', kind: 'HARD LIGHT', text: `between lighter and darker places there are ${n(span[1])} steps (photograph ${n(span[0])}). Shadows are too deep: larger light areas, light from the sky or from bright walls` })
 if (out.same !== null && out.same < 6) faults.push({ how: 2.2, thing: 'light', kind: 'SECOND MOOD', text: `day and night look the same (${night[0]}). Which lamps go off, which signs glow, how dark is the sky? LEVELS has two values for each group: day, night` })
 // ---------------------------------------------------------------- the three marks
-const K = out.craft, LIGHTS = /^(BURNT OUT|FLAT LIGHT|HARD LIGHT|SECOND MOOD|TOO LIGHT|TOO DARK)$/, cost = (l) => l.reduce((t, f) => t + Math.min(4, f.how) * 3, 0),
+const K = out.craft
+if (K.dims >= 10) faults.push({ how: 4 + (K.dims / K.brights) * 8, thing: K.dim[0], kind: 'DOES NOT SHINE', text: `${K.dims} of ${K.brights} bright places of the photograph are dark in yours, at: ${K.dim.join(', ')}. Signs, screens, lit windows, the bright end of the street? Boards and screens: "is": "screen: <what one sees>" in materials.json, npm run materials. Lit windows and lamps: gain on the surface, and b.light() for what lights its surroundings. Far things swallowed by haze: a smaller density in FOG (src/config.ts)` })
+const LIGHTS = /^(DOES NOT SHINE|BURNT OUT|FLAT LIGHT|HARD LIGHT|SECOND MOOD|TOO LIGHT|TOO DARK)$/, cost = (l) => l.reduce((t, f) => t + Math.min(4, f.how) * 3, 0),
   bareShare = K.grainy > K.cells * 0.02 ? K.plain / K.grainy : 0,
   texture = Math.max(0, Math.round(100 - bareShare * 60 - cost(faults.filter((f) => !LIGHTS.test(f.kind))))),
   detail = K.need > 0.3 ? Math.round((100 * K.got) / K.need) : 100,
@@ -250,6 +261,8 @@ console.log(`${out.rows.length} surfaces compared with ${ref}.   OPEN shots/fini
 for (const f of faults.slice(0, 8)) console.log(`FAIL  ${f.kind}  ${f.text}.`)
 const was = (k) => (old?.[k] !== undefined ? ` (last ${old[k]})` : '')
 console.log(`\nTEXTURE ${texture}${was('texture')}     DETAIL ${detail}${was('detail')}     LIGHT ${light}${was('light')}     together ${points} of 100${old ? `, best ${Math.max(points, old.best ?? 0)}` : ''}`)
+const low = [['TEXTURE', texture], ['DETAIL', detail], ['LIGHT', light], ['SHAPE', result('judge')?.points ?? 100]].sort((a, b) => a[1] - b[1])[0]
+console.log(`THE SCENE IS ONLY AS GOOD AS ITS LOWEST MARK: ${low[0]} ${low[1]} of 100. Say this one to the user, not the best one.`)
 console.log(faults.length ? `Repair the first one, npm run try -- 01, npm run judge. ${old && points < (old.best ?? 0) - 3 ? 'WORSE THAN YOUR BEST:  npm run finish -- --back   puts the best looking state back.' : ''}` : 'PASS: the measurements agree; that does not mean it looks real: OPEN the pictures.')
 if (!out.rows.length) console.log('No surface is large enough in the main view to compare.')
 record('finish', !faults.length, { points, best: Math.max(points, old?.best ?? 0), texture, detail, light, src, stuck: better || !old ? 0 : (old.stuck ?? 0) + (src === old.src ? 0 : 1), rounds: (old?.rounds ?? 0) + (src === old?.src ? 0 : 1), faults: faults.slice(0, 8).map((f) => f.kind + ' ' + f.thing) })

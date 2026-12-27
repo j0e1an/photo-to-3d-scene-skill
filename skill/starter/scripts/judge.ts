@@ -251,6 +251,8 @@ function real(thing: Thing, b: Soup, a: Soup | null, pieces: number, before: num
     box = b.box(),
     put = (kind: string, how: number, text: string) => faults.push({ thing: thing.name, kind, how, text, at: box.getCenter(new THREE.Vector3()).toArray(), box: [...box.min.toArray(), ...box.max.toArray()] }),
     e = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]
+  if (/\b(people|person|crowds?|spectators?|audience|pedestrians?|passers?-?by|players?|umpire|referee|visitors?|customers?|staff|ball ?(boy|girl|kid)s?)\b/i.test(thing.name) && !/chair|seat|bench|stand|desk|sign|counter|barrier|entrance|room/i.test(thing.name) && !b.look.some((l) => l.model))
+    put('people of boxes', 3, 'nobody takes a block with a ball on top for a human being. npm run people -- stand 4 sit 4 , then K.crowd(b, name, places, how) for many, K.model for one. Or leave people out')
   let all = 0,
     round = 0,
     mirror = 0,

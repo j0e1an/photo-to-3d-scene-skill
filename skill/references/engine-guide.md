@@ -391,6 +391,7 @@ When shapes and places are right, `npm run materials` turns plain colours into s
 
 1. It lists every large painted surface in `materials.json`, by name, colour and square metres.
 2. You write what it IS: `"is": "brushed concrete"`. Or `"paint"`, if the photograph really shows smooth paint or plastic.
+   Billboards, posters, screens: `"is": "screen: <what one sees>"`. The picture is painted (or its prompt printed) and laid upright on the board; screens and signs glow. `"glass"` and `"steel"` need no scan.
 3. Run again: the best scan is downloaded, coloured like the approved surface, credited, and put on through `src/skins.json`. Damaged, mossy or cracked scans are avoided unless you ask for them.
 4. `downloads/materials.jpg` shows six candidates for each surface. `-- --pick 3=C`, `-- --scale 3=0.5`, `-- --off 3`.
 
