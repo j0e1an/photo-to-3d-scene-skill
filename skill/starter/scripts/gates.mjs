@@ -12,15 +12,15 @@ function digest(files) {
   return hash.digest('hex')
 }
 export const cameraStamp = id => digest(['refs/'+id+'.jpg','match.json','src/match.ts'])
-export const panelStamp = () => digest(['panel.json','rough.mjs','src/match.ts','match.json','refs/invented/check.jpg','refs/invented/sheet.jpg'])
+export const panelStamp = () => digest(['panel.json','rough.mjs','src/match.ts','match.json','refs/invented/check.jpg','refs/invented/sheet.jpg','refs/invented/hero.png'])
 export const routeStamp = () => digest(['src/config.ts','src/layout.ts','src/moves.ts','src/match.ts'])
 export function matched(id) {
   const match = result('match')
-  return usable(id,true) && match?.ok && match.view && match.photo === id && !!match.signature && match.signature === cameraStamp(id)
+  return usable(id,true) && match?.ok && match.regional?.length && !match.regional.some(g => g.state === 'FAIL') && match.view && match.photo === id && !!match.signature && match.signature === cameraStamp(id)
 }
 export function checkedPanel() {
   const panel = result('panel')
-  return panel?.ok && panel.model && !!panel.signature && panel.signature === panelStamp()
+  return panel?.ok && panel.metrics?.length && panel.model && !!panel.signature && panel.signature === panelStamp()
 }
 export function checkedRoute() {
   const plan = result('plan')

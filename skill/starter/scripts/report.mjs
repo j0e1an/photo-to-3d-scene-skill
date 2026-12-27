@@ -6,11 +6,13 @@ import { changedTools } from './tools.mjs'
 // The final result is usable only on the scene it tested.
 const finalDone = (() => { const r = result('final'); return r?.done && r.fresh ? r : null })()
 const camera = result('match')
+for (const g of camera?.regional ?? []) if (g.state !== 'PASS') console.log('Camera region '+g.name+': '+g.state+' ('+g.count+' points)')
+for (const m of result('inspection')?.metrics ?? []) if (m.state !== 'CHECK VISUALLY') console.log('Review final '+m.name+': '+m.state)
 if (camera?.near) console.log('APPROXIMATE camera fit. Inspect shots/match/points.jpg and report residual errors: ' + JSON.stringify(camera.errors))
 const unresolved = Object.keys(result('final')?.known ?? {})
 if (unresolved.length) console.log('INCOMPLETE: unresolved checks ' + unresolved.join(', '))
 const names = {
-  ...(existsSync('panel.json') ? { match: 'Camera fit', panel: 'Model visibility', plan: 'Visitor access', blockout: 'Built landmarks' } : {}),
+  ...(existsSync('panel.json') ? { match: 'Camera fit', panel: 'Model visibility', inspection: 'Regional image comparison', plan: 'Visitor access', blockout: 'Built landmarks' } : {}),
   bake: 'Light baked',
   light: 'Light data',
   check: 'Walking and controls',

@@ -1,5 +1,6 @@
 // The shapes for rough.mjs: a simple but recognizable model of each thing, used by `npm run panel`. Metres. All coordinates are inside the thing:
 // x to the right, z towards you, both 0 in its middle; y = height above its FOOT. The directions are those of the room (a thing on the right wall reaches towards -x).
+import { repeat, terraces, bay } from './architecture.mjs'
 import * as T from 'three'
 export const chrome = { metalness: 0.6, roughness: 0.25 }
 export function kit(group) {
@@ -18,6 +19,10 @@ export function kit(group) {
       return s
     }
   const k = {
+    repeat,
+    bay: spec => bay(k.box,spec),
+    stadiumStand: spec => terraces(k.box,spec),
+    stairFlight: spec => terraces(k.box,spec,false),
     T, group, chrome,
     /** width (x), height (y), depth (z), colour, middle x, height of its underside, middle z, material: {metalness, roughness, emissive, emissiveIntensity, opacity, transparent} */
     box: (w, h, d, c, x = 0, y = 0, z = 0, o) => put(new T.BoxGeometry(w, h, d), c, x, y + h / 2, z, o),

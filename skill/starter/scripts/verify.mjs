@@ -92,6 +92,7 @@ if (s.ok.bake !== now && (!run('bake', ['bake']) || !run('build', ['build']))) e
 for (const [name, args] of [
   ['capture', ['capture']],
   ['compare', ['compare']],
+  ...(reconstruction ? [['inspection',['inspect','--','--final']]] : []),
   ['webgpu', ['capture', '--', '--backend=webgpu', '--size=1280x720', '--only=01']],
 ]) if (s.ok[name] !== now && !run(name, args)) failed++
 end(failed)

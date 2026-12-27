@@ -4,6 +4,13 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
+    "dimensions": "node scripts/diagnosis.mjs dimensions",
+    "regions": "node scripts/diagnosis.mjs regions",
+    "orientation": "node scripts/diagnosis.mjs orientation",
+    "inspect": "node scripts/diagnosis.mjs inspect",
+    "repeat": "node scripts/diagnosis.mjs repeat",
+    "silhouette": "node scripts/diagnosis.mjs silhouette",
+    "repair": "node scripts/diagnosis.mjs repair",
     "decide": "node scripts/decision.mjs",
     "evidence": "node scripts/evidence.mjs",
     "assets": "node scripts/fetch-assets.mjs",

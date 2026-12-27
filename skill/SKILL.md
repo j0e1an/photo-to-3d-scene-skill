@@ -144,6 +144,10 @@ Use the official camera fit. A custom fit is diagnostic only. Missing coverage r
 
 For the visitor route, mark important destinations `walkTo: true` in src/layout.ts. Model a passage by separating the solid sections on both sides. Use `through` for thin floor markings and overhead objects. If the photo is taken from an inaccessible position, preserve the first VIEWS entry for comparison and put a separate valid visitor view first in VIEW_KEYS. A floor plan tests horizontal connectivity. Walk the built route to check actual floors, elevation, moving barriers and collisions.
 
+## Architectural checks
+
+Read [architecture.md](references/architecture.md) in step 4. Run `npm run dimensions` before fitting and `npm run regions` after fitting. Use `npm run orientation` for tiered geometry. Compare the original and model crops using `npm run inspect`, `npm run silhouette` and `npm run repeat`. Run `npm run repair` to prioritize fixes. Review each region before approval and repeat the visual comparison on the finished scene. An automated score cannot establish that a staircase, stand or opening is correct.
+
 ## Four-corner measurement for step 4
 
 When a known rectangle lies on the floor (court, rug, floor grid), use the original photo at native resolution. Write `plane.json` in the project. Example for a 4 by 6 metre rug in a hypothetical photo:

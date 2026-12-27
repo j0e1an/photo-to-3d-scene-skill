@@ -2,6 +2,7 @@
 // npm run panel -- --real    afterwards, if wanted: an image model gives these four views real materials: refs/invented/mood.jpg. Only a mood; it decides nothing.
 // Reads panel.json (what stands where, in metres) and rough.mjs (a simple, recognizable shape for each thing). All views come from one model, so they show ONE place.
 import { panelStamp, matched } from './gates.mjs'
+import { inspect } from './inspection.mjs'
 import { viewFaults } from './visibility.mjs'
 import { requirePhoto } from './evidence.mjs'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -205,6 +206,9 @@ const made = await page.evaluate(
     const o = Object.assign(document.createElement('canvas'), { width: 2 * w + 10, height: h }), q = o.getContext('2d')
     r.render(sc, c)
     const { auditView } = await import('/scripts/visibility.mjs')
+    const { orientation } = await import('/scripts/orientation.mjs')
+    const slopes = orientation(things,rough,R)
+    const hero = r.domElement.toDataURL('image/png')
     const audit = auditView(T, c, solid.map(([group]) => group), landmarks)
     q.drawImage(r.domElement, 0, 0)
     q.drawImage(m, w + 10, 0, w, h)
@@ -270,7 +274,7 @@ const made = await page.evaluate(
     if (black.length >= 6) for (const i of black) for (const x of [0, w + 10]) q.strokeRect(x + (i % 16) * (w / 16) + 2, Math.floor(i / 16) * (h / 9) + 2, w / 16 - 4, h / 9 - 4)
     q.strokeStyle = '#ff40ff'
     for (const i of empty) for (const x of [0, w + 10]) q.strokeRect(x + (i % 16) * (w / 16) + 5, Math.floor(i / 16) * (h / 9) + 5, w / 16 - 10, h / 9 - 10)
-    return { audit, mismatch, empty: empty.length, black: black.length, blocks: out.toDataURL('image/png'), check: o.toDataURL('image/jpeg', 0.9), hid, use }
+    return { audit, mismatch, slopes, hero, empty: empty.length, black: black.length, blocks: out.toDataURL('image/png'), check: o.toDataURL('image/jpeg', 0.9), hid, use }
   },
   { R, things: T, cam, landmarks: existsSync('match.json') ? JSON.parse(readFileSync('match.json','utf8')).points : [], src: data(photo), folk: people(T, R), four: sideCams(R, T) },
 )
@@ -285,9 +289,13 @@ if (made.use) {
   save('refs/invented/use.jpg', made.use)
   console.log('OPEN refs/invented/use.jpg too: the room through the eyes of the people who use it. Would YOU hang it so? Is something in the way, out of reach, not where the hand or the eye expects it?')
 }
+save('refs/invented/hero.png',made.hero)
+const metrics = await inspect(main,'refs/invented/hero.png','panel',page)
 const faults = viewFaults(made.audit, made.mismatch)
+for (const row of made.slopes) if (row.state !== 'PASS') faults.push(row.name+' '+row.state+': low side should face '+row.front+'. Inspect the slope with npm run orientation.')
+for (const m of metrics) if (m.state === 'MISSING STRUCTURE') faults.push(m.name+': major detail collapse. Inspect the paired region in shots/inspect/panel.jpg.')
 if (!matched(main)) faults.push('Missing or stale official camera fit. Run npm run match. A diagnostic render or custom solver does not validate the camera.')
-const evidence = { hiddenInSideViews: made.hid, audit: made.audit, mismatch: made.mismatch, faults }
+const evidence = { slopes: made.slopes, metrics, hiddenInSideViews: made.hid, audit: made.audit, mismatch: made.mismatch, faults }
 writeFileSync('refs/invented/visibility.json', JSON.stringify(evidence,null,2))
 const dark = made.black >= 6 || made.empty > 0
 record('panel-dark', !dark, { tiles: made.black, empty: made.empty })

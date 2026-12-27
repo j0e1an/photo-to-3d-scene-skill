@@ -75,7 +75,7 @@ test('custom camera and stale evidence cannot pass final verification', t => {
     import { matched, cameraStamp } from '${gates.href}'
     import { writeFileSync } from 'node:fs'
     import assert from 'node:assert/strict'
-    writeFileSync('status/match.json', JSON.stringify({ ok:true, view:{}, photo:'01', signature:cameraStamp('01') }))
+    writeFileSync('status/match.json', JSON.stringify({ ok:true, regional:[{state:'PASS'}], view:{}, photo:'01', signature:cameraStamp('01') }))
     assert.ok(matched('01'))
     writeFileSync('src/match.ts','replaced')
     assert.ok(!matched('01'))

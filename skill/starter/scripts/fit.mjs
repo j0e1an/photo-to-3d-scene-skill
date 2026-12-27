@@ -1,5 +1,6 @@
 /** shift = how far the lens is moved up, in half picture heights: as architects photograph, or a picture that was cut. The walls stay upright. */
 /** Picture position in % of a scene point, or null when it lies behind the camera. fov = vertical angle in degrees. */
+import { confidence } from './calibration.mjs'
 export function project(c, p, aspect) {
   const [dx, dy, dz] = [p[0] - c.pos[0], p[1] - c.pos[1], p[2] - c.pos[2]],
     [sy, cy, sp, cp, sr, cr] = [
@@ -32,6 +33,10 @@ const pack = (v) => ({
 /** Least squares with damping, from many starting places. Errors above `soft` % count less, so that one wrong point does not spoil the rest.
  * lean = what leaning() measured in the photograph: then the tilt comes from there, and the lens may be shifted. */
 export function fit(points, aspect, box, soft = 6, lean = null, starts = 16) {
+  points = points.filter(p => confidence(p) > 0)
+  const mean = points.reduce((sum,p) => sum + confidence(p),0) / points.length
+  if (!mean) throw Error('No usable camera measurements')
+  const factors = new Map(points.map(p => [p,Math.sqrt(confidence(p)/mean)]))
   const n = 8,
     residual = (v) => {
       const c = pack(v),
@@ -41,7 +46,7 @@ export function fit(points, aspect, box, soft = 6, lean = null, starts = 16) {
           e = q ? [(q[0] - p.x) * aspect, q[1] - p.y] : [90, 90],
           l = Math.hypot(e[0], e[1]),
           k = l > soft ? Math.sqrt((2 * soft * l - soft * soft) / (l * l)) : 1
-        r.push(e[0] * k, e[1] * k)
+        r.push(e[0] * k * factors.get(p), e[1] * k * factors.get(p))
       }
       // weak wishes: a normal lens and eye height decide only what the points leave open. The horizon IS level: the camera of the scene cannot tilt, so a tilt here would only hide wrong sizes.
       r.push((c.fov - 48) * 0.04, (c.pos[1] - 1.55) * (c.pos[1] > 1.55 ? 0.12 : 0.8), // from a stand, a bridge or a window one looks down from high up
@@ -116,12 +121,15 @@ export function fit(points, aspect, box, soft = 6, lean = null, starts = 16) {
 /** Some points are always wrong: a circle on the wrong thing, a guessed size. Averaged in, they turn the whole camera. So: the camera on which MOST points agree, and the names of the others.
  * Tries many small groups of points, keeps the camera with the most points closer than `close` %, and measures again with those alone. */
 export function agree(points, aspect, box, lean = null, close = 2.5, ms = 12000) {
+  points = points.filter(p => confidence(p) > 0)
+  if (points.length < 6) throw Error('Need six non-generated measurements to estimate a camera')
+  const total = points.reduce((t,p) => t + confidence(p),0)
   const all = fit(points, aspect, box, 4, lean), n = points.length, end = Date.now() + ms,
-    weigh = (r) => r.points.reduce((t, p) => t + Math.max(0, 1 - (p.error / close) ** 2), 0)
+    weigh = (r) => r.points.reduce((t, p) => t + confidence(p) * Math.max(0, 1 - (p.error / close) ** 2), 0)
   let best = all, value = weigh(all), seed = 7
   const dice = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646
   const see = (camera) => ({ camera, points: points.map((p) => { const q = project(camera, p.at, aspect); return { ...p, seen: q, error: q ? Math.hypot((q[0] - p.x) * Math.min(1, aspect), q[1] - p.y) : 99 } }) })
-  for (let k = 0; k < 400 && Date.now() < end && value < n * 0.9; k++) {
+  for (let k = 0; k < 400 && Date.now() < end && value < total * 0.9; k++) {
     const pick = points.map((p) => [dice(), p]).sort((a, b) => a[0] - b[0]).slice(0, Math.max(6, Math.round(n * 0.45))).map((v) => v[1])
     let r = see(fit(pick, aspect, box, 3, lean, 5).camera)
     for (let i = 0; i < 2; i++) { const good = r.points.filter((p) => p.error < close * 1.4); if (good.length < 6) break; r = see(fit(good, aspect, box, 3, lean, 6).camera) }

@@ -140,16 +140,17 @@ For a measured rectangle on the ground, read the four-corner instructions in SKI
 3. Give each its place in the photograph (x, y in %) and in your room in metres (x, height, z). The view goes towards -z. Start from things of known size: door 2.1 m, floor tile 0.3 to 0.6 m, table 0.72 m, counter 0.9 to 1.1 m, a person 1.6 to 1.7 m.
    npm run match -- grid --zoom=30,60    saves shots/match/${main}-zoom-30-60.jpg. Repeat for each landmark and open each named crop.
    The ground is height 0, a kerb 0.15. Never change a height only to make the numbers fit: change the distance.
-4. Write them into match.json and run  npm run match  . First it shows every point enlarged in shots/match/clicks.jpg: look at EACH one, move it exactly onto its thing and write what lies under the cross. This decides everything that follows: one point on the wrong net post turns the whole camera.
-5. Run it again: it finds the camera on which most points agree and names the others. Correct those (first the circle, then the size) and repeat until it says PASS, NEAR ENOUGH or ROUGH. Moving points about only to make it less strict makes the scene wrong.
+4. Write them into match.json. For every point specify basis (official, manufacturer, measured, estimated), source and region (e.g. west balcony). People and generated pictures cannot anchor the fit. Run npm run dimensions, npm run regions and npm run match. First it shows every point enlarged in shots/match/clicks.jpg: look at EACH one, move it exactly onto its thing and write what lies under the cross. This decides everything that follows: one point on the wrong net post turns the whole camera.
+5. Run it again: it finds the camera on which most points agree and names the others. Correct those (first the circle, then the size) and repeat until it says PASS, NEAR ENOUGH or ROUGH with no regional failure. Moving points about only to make it less strict makes the scene wrong.
 Use at least 60% of the image width and 45% of its height across all measured points. When improving a fixed layout, preserve its positions and measure against them. If the landmarks cluster on one plane, use independently supported features outside it. Do not write your own camera file, relax coverage or continue to approval without the official match. Report a blocker if the photograph lacks sufficient evidence.
 The photograph was chosen because it shows what the user wants. NEVER change to another one because this one is hard to measure.
-${match && !match.ok ? 'The last run did not pass: ' + match.errors.filter(e => e[1] > 5).map(e => `${e[0]} (${e[1]}%)`).join(', ') : ''}`)
+${match && !match.ok ? 'The last run did not pass. Run npm run regions. Largest errors: ' + match.errors.filter(e => e[1] > 5).map(e => `${e[0]} (${e[1]}%)`).join(', ') : ''}`)
 if (blanks(plan)) say('4 of 9, part C: where, when, what, who, how', `
 Fill in the upper part of BRIEF.md (${blanks(plan)} blanks left). Write whole sentences: they become pictures in the next part, and every later decision is taken from them.`)
 const panel = result('panel')
 if (!checkedPanel()) say('4 of 9, part D: see the whole scene before building it', `
 ${panel?.faults?.length ? 'BLOCKED: ' + panel.faults.join(' / ') : ''}
+For repeats and sloping structures read references/architecture.md in the skill. Use k.stadiumStand, k.stairFlight, k.bay or k.repeat. Run npm run orientation.
 Make a simple 3D model of the whole place and show it from four sides. All views come from this one model, so they cannot contradict each other. Never paint views one by one from words: each becomes a different place.
 ${changes}
 Put each required change in panel.json differs and BRIEF.md. Model it at full quality. Mark inferred placement guess: true.
@@ -160,13 +161,22 @@ Look at the finished example first: ${guide.replace(/references\/$/, '')}example
    A ROW OF EQUAL THINGS (seats, posts, lamps, taxis) is ONE line, as long as the row, not one line for each piece.
 2. "differs": go through the photograph again. Is every LARGE thing of it in your list, with its full length? Never replace or leave out a large thing (a bathtub, a counter, a stair) unless the user said so. In doubt ask now. SOMETHING WAS REPLACED? Then everything that served the old thing moves with the new one: mirror, lamp, shelf, tap, chair. What the photograph shows keeps its place; the NEW thing gets the place and the size that fit to it. Fitted furniture fills its niche from wall to wall or up to the next thing; it does not end with a gap in the middle of nowhere.
 3. rough.mjs: 3 to 20 simple shapes for each thing, so that everybody recognizes it at once. A curtain needs folds and a rail, a shower needs rail, head, hose and tap. Plain boxes are not accepted: nobody can judge them, and image models turn them into nonsense.
-4. npm run panel     (seconds) OPEN refs/invented/check.jpg. LEFT must show the subject from the measured camera. RIGHT is the original with outlines. Check visibility before comparing outlines. Inspect refs/invented/visibility.json. OPEN refs/invented/sheet.jpg: right walls, right sizes, everything recognizable, nothing twice? Then  npm run space  : it lists how much space is between each thing and its neighbours. Read every line: would you leave exactly this gap? A gap is closed, or somebody or something uses it. OPEN refs/invented/use.jpg: the same room through the eyes of those who use it. Would you hang it so at home? Repeat until all is right.
+4. npm run panel     (seconds) OPEN refs/invented/check.jpg. LEFT must show the subject from the measured camera. RIGHT is the original with outlines. Check visibility before comparing outlines. Inspect refs/invented/visibility.json. OPEN shots/inspect/panel.jpg and panel-edges.png. Compare each region independently. If blocked run npm run repair and address the first cause. OPEN refs/invented/sheet.jpg: right walls, right sizes, everything recognizable, nothing twice? Then  npm run space  : it lists how much space is between each thing and its neighbours. Read every line: would you leave exactly this gap? A gap is closed, or somebody or something uses it. OPEN refs/invented/use.jpg: the same room through the eyes of those who use it. Would you hang it so at home? Repeat until all is right.
 5. npm run panel -- --real     (about 4 minutes, long timeout; only if there is an image server or tool) makes the same four views with real materials: refs/invented/mood.jpg. Something wrong there comes from a bad shape in rough.mjs: improve the shape, not the words.
 The real photographs stay the measure; an invented picture is never shown as the real place.`)
+const regionalReview = read('REVIEW.md').split('## Regional review')[1]?.split(/^## /m)[0] ?? ''
+const incomplete = panel.metrics.filter(m => !regionalReview.split('\n').some(line =>
+  line.toLowerCase().startsWith('- '+m.name+':') && line.length>40 && !line.includes('___')))
+if (incomplete.length) say('4 of 9: review individual regions before approval', `
+OPEN shots/inspect/panel.jpg first, then panel-edges.png in the same folder. Review the original on the left and actual model on the right independently of the scores.
+Write ## Regional review in REVIEW.md. Missing: ${incomplete.map(m=>m.name).join(', ')}.
+One line per region, for example - left: <visible subject, model difference, correction or uncertainty>.
+No reliable calibration points in: ${match.regional.filter(g=>g.state==='UNVERIFIED').map(g=>g.name).join(', ') || 'none'}. Verify visually and disclose uncertainty. Do not make up dimensions.
+If the visible structure is wrong, repair the geometry, run npm run panel again and refresh these notes. See references/architecture.md.`)
 const planDecision = decision('plan')
 if (planDecision.state === 'revise') say('4 of 9: revise the plan', `Requested changes: ${planDecision.words}. Fix panel.json or rough.mjs, rerun npm run panel and show the revised views. Do not proceed on a rejection.`)
 if (open_(7) || planDecision.state === 'pending') say('4 of 9, part D: show the panel to the user', `
-Show the user ${process.cwd()}/refs/invented/sheet.jpg (the plan), use.jpg beside it if available (what the people in the room see) and, if you made it, mood.jpg beside it (the same with real materials). Say what differs from the photograph and which places are guessed. Ask in one message:
+Open shots/inspect/panel.jpg and note mismatches first, especially regions with no reliable landmarks. Show the user ${process.cwd()}/refs/invented/sheet.jpg (the plan), use.jpg beside it if available (what the people in the room see) and, if you made it, mood.jpg beside it (the same with real materials). Say what differs from the photograph and which places are guessed. Ask in one message:
   "This is how I imagine the whole place, seen from four sides. Is everything on the right wall? What is wrong or missing? What moves in it?" Name the things whose place you only guessed.
 ${ask}
 Write the answer into its line in CHOICE.md. Run npm run decide -- plan approved "exact answer" only for explicit approval. Use revise for requested changes or delegated with the explicit instruction to work independently. Never treat silence as consent.`)
@@ -620,7 +630,7 @@ if (!final?.done || !final.fresh) say('9 of 9: final test at full quality', `
 ${final ? `Not finished: round ${final.rounds} ended with faults.` : 'Not done yet.'}
 Run:  npm run verify     (use a timeout of 30 minutes or run it in the background)
 Something fails: repair ONLY that, everything in one go, and start it again; it reuses checks only for unchanged inputs. Persistent faults remain incomplete.
-No improvements now, no other changes: each one starts new tests. When it says PASS, open the pictures in shots/ and shots/around/ once.`)
+No improvements now, no other changes: each one starts new tests. When it says PASS, open shots/inspect/final.jpg, final-edges.png and the views in shots/ and shots/around/. Compare each region before claiming completion.`)
 console.log(`
 ALL STEPS DONE. Run "npm run report" and tell the user (also: the picture in the corner of the page is the reference, key M makes it large, a click on it stands there), copying these results and not writing them from memory:
 how to start it, the controls, what was tested, what still differs from the photographs (from your last round), what was not tested.

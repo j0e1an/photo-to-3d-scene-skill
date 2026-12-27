@@ -6,6 +6,8 @@ export { art, crowd, model, scan, sky, three } from './engine/models' // downloa
 export { facade, type Front } from './engine/facade' // fronts of buildings: windows with rooms, shops, signs, billboards
 export { simple } from './engine/rough' // the approved simple model, to build details on
 export { goods, stock } from './engine/goods' // packets, cups, bottles, trays, books: things that are sold or stored
+import { terraces, bay as buildBay, type Bay, type Terrace } from '../scripts/architecture.mjs'
+export { repeat } from '../scripts/architecture.mjs'
 import * as THREE from 'three'
 import { LIGHT, type Fixture } from './config'
 import type { Obstacle } from './scene'
@@ -48,6 +50,16 @@ function block(solid: Obstacle[] | undefined, x: number, z: number, ry: number, 
   const xs = s ? [x, x + X[1]] : [x + X[2], x + X[3]],
     zs = s ? [z + Z[2], z + Z[3]] : [z, z + Z[1]]
   solid.push({ x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) })
+}
+
+export function bay(b: Builder, spec: Bay) {
+  buildBay((w,h,d,color,x,y,z) => b.box(S(color), x,y+h/2,z,w,h,d),spec)
+}
+export function stadiumStand(b: Builder, spec: Terrace) {
+  terraces((w,h,d,color,x,y,z) => b.box(S(color), x,y+h/2,z,w,h,d),spec,true,true)
+}
+export function stairFlight(b: Builder, spec: Terrace) {
+  terraces((w,h,d,color,x,y,z) => b.box(S(color), x,y+h/2,z,w,h,d),spec,false)
 }
 
 /** A plain block that only marks where a large thing will stand, while the layout is being compared with the photograph. All must be gone at the end. */
