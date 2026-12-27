@@ -77,14 +77,27 @@ export async function findServer() {
 }
 /** Runs a workflow and returns the first file it makes. */
 export async function run(url, graph) {
-  const { prompt_id: id } = await json(url + '/prompt', { prompt: graph })
-  let told = false, lost = 0
+  let { prompt_id: id } = await json(url + '/prompt', { prompt: graph }),
+    told = false, lost = 0, gone = 0, again = false
   for (let end = Date.now() + 900000, round = 0; Date.now() < end; await new Promise((r) => setTimeout(r, 1000)), round++) {
     // waiting behind the work of others is not a failure: the time counts only from its own turn
     if (round % 10 === 5) {
       const q = await json(url + '/queue').catch(() => null),
         waits = q?.queue_pending?.some((x) => x[1] === id)
       if (waits) end = Date.now() + 900000
+      // a server that was started again has forgotten its work: neither waiting, nor running, nor done, three times in a row
+      if (q) {
+        const known = waits || q.queue_running?.some((x) => x[1] === id) || (await json(`${url}/history/${id}`).then((h) => !!h[id], () => true))
+        gone = known ? 0 : gone + 1
+        if (gone === 3) {
+          if (again) throw new Error('the image server lost the work twice (was it started again?)')
+          again = true
+          gone = 0
+          console.log('The image server was started again and lost the work. Sent once more.')
+          id = (await json(url + '/prompt', { prompt: graph })).prompt_id
+          end = Date.now() + 900000
+        }
+      }
       if (waits && !told) (told = true), console.log(`The image server is busy with other work (${q.queue_running.length + q.queue_pending.length} jobs). Waiting for its turn; do not start it twice.`)
     }
     // a short break of the network does not stop the work on the server: keep asking for 5 minutes
