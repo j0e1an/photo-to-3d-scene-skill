@@ -18,7 +18,7 @@ const form = `{
 }
 room    the same metres as match.json; the main photograph looks towards -z. Wall z[0] is in front of the photographer, z[1] behind, x[0] left, x[1] right.
 size    [along x, height, along z] as it stands in the room.   at = [middle x, height of its FOOT above the floor, middle z]
-A window or door in a wall is a thin block (0.05) in front of that wall. Leave out things thinner than 5 cm (curtain rails, wires); name them in the look of the thing they belong to.
+A window or door in a wall is a thin block (0.05) in front of that wall. A curtain or sliding door that is open: only the part that is there, a gathered curtain is 0.2 to 0.3 wide. Leave out things thinner than 5 cm (curtain rails, wires); name them in the look of the thing they belong to.
 colour  the REAL colour of the thing, never a signal colour: the image model keeps it.   guess = no photograph shows where it is`,
   stop = (m) => {
     console.error(`STOP: ${m}\n\nThe form of panel.json:\n${form}`)
@@ -78,7 +78,7 @@ await page.waitForFunction(() => window.T)
 const made = await page.evaluate(
   async ({ R, things, cam, src }) => {
     const T = window.T, N = 1024, W = R.x[1] - R.x[0], D = R.z[1] - R.z[0], cx = (R.x[0] + R.x[1]) / 2, cz = (R.z[0] + R.z[1]) / 2,
-      r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }), sc = new T.Scene(), line = new T.LineBasicMaterial({ color: 0x333333 }), edges = new T.Scene()
+      r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }), sc = new T.Scene(), line = new T.LineBasicMaterial({ color: 0x333333 }), edges = new T.Scene(), solid = [], hid = []
     sc.add(new T.HemisphereLight(0xffffff, 0x999999, 2.4))
     const sun = new T.DirectionalLight(0xffffff, 1)
     sun.position.set(1, 3, 2)
@@ -90,6 +90,7 @@ const made = await page.evaluate(
       const e = new T.LineSegments(new T.EdgesGeometry(g), line)
       e.position.copy(m.position)
       sc.add(e)
+      if (side === T.FrontSide) solid.push([m, e])
       const f = new T.LineSegments(e.geometry, new T.LineBasicMaterial({ color: 0xff2020 }))
       f.position.copy(m.position)
       edges.add(f)
@@ -112,7 +113,21 @@ const made = await page.evaluate(
       const c = new T.PerspectiveCamera(80, 1, 0.08, 400)
       c.position.set(best[0], eye, best[1])
       c.lookAt(best[0] + dx * 5, eye - 0.5, best[1] + dz * 5)
+      // a thing right before the camera that covers most of the view is left out of this view, or nothing of the wall is seen
+      c.updateMatrixWorld()
+      const ray = new T.Raycaster(), hits = new Map()
+      for (let u = 0; u < 20; u++) for (let v = 0; v < 20; v++) {
+        ray.setFromCamera(new T.Vector2((u + 0.5) / 10 - 1, (v + 0.5) / 10 - 1), c)
+        const h = ray.intersectObjects(solid.map((s) => s[0]))[0]
+        if (h && h.distance < 0.6 * (dx ? W : D)) hits.set(h.object, (hits.get(h.object) ?? 0) + 1 / 400)
+      }
+      const gone = solid.filter(([m]) => hits.get(m) > 0.4)
+      for (const s of gone) {
+        s.forEach((o) => (o.visible = false))
+        hid.push([things[solid.indexOf(s)].name, ['ahead', 'right', 'behind', 'left'][i]])
+      }
       r.render(sc, c)
+      for (const s of gone) s.forEach((o) => (o.visible = true))
       g.drawImage(r.domElement, (i % 2) * N, (i >> 1) * N)
     }
     // the photograph with the outlines of the blocks, from its measured camera
@@ -142,7 +157,7 @@ const made = await page.evaluate(
       q.fillStyle = '#ffe600'
       q.fillText(t.name, x, y)
     }
-    return { blocks: out.toDataURL('image/png'), check: o.toDataURL('image/jpeg', 0.9) }
+    return { blocks: out.toDataURL('image/png'), check: o.toDataURL('image/jpeg', 0.9), hid }
   },
   { R, things: T, cam, src: data(photo) },
 )
@@ -155,6 +170,7 @@ writeFileSync(
 )
 console.log(`refs/invented/check.jpg    OPEN IT: left the blocks, right refs/${main}.jpg with the same blocks as red outlines. Each outline must lie on its thing. If not, correct "at" and "size".
 refs/invented/blocks.png   OPEN IT: the four sides (ahead, right / behind, left). Each thing on the right wall?`)
+for (const [n, v] of made.hid) console.log(`HINT  ${n} covers most of the view "${v}", so it is left out there. Is it really so large? A curtain or sliding door that is open is a narrow block (a gathered curtain is 0.2 to 0.3 m wide), not the whole way it can move.`)
 const end = async (ok, data) => {
   await b.close()
   await vite.close()
@@ -174,7 +190,7 @@ const where = (t) => {
     const shape = h < 0.15 * Math.max(w, d) ? 'flat' : h > 2 * Math.max(w, d) ? 'tall narrow' : h < 0.5 * Math.max(w, d) ? 'low wide' : ''
     return `${shape} block ${near[0] < 0.25 ? near[1] : 'free in the room'}${y > 0.3 ? `, ${y.toFixed(1)} m up` : ''}`.trim()
   },
-  ask = `<Picture 1> is a drawing of plain blocks: four views of ONE room, two by two, from four camera positions. Top left looks ahead, top right looks to the right wall, bottom left looks to the wall behind, bottom right looks to the left wall. Turn it into four realistic photographs, two by two, of this one room. Keep the camera, the walls and the exact place and size of every block in each of the four pictures. Each block is only a stand-in for the size and place of a real thing; replace it completely by that thing: ${T.map((t) => `${where(t)} = ${t.look}`).join('; ')}. Nothing else is added; where there is no block, the wall is bare. A block that is bigger than its thing disappears; behind the thing is bare wall, never a slab, plate or board. A thing that is seen in two pictures looks the same in both. The place: ${p.style}. Materials, colours and light are those of <Picture 2>, a photograph of the place; its arrangement does not count. Realistic, no people, no words.`,
+  ask = `<Picture 1> is a drawing of plain blocks: four views of ONE room, two by two, from four camera positions. Top left looks ahead, top right looks to the right wall, bottom left looks to the wall behind, bottom right looks to the left wall. Turn it into four realistic photographs, two by two, of this one room. Keep the camera, the walls and the exact place and size of every block in each of the four pictures. Each block is only a stand-in for the size and place of a real thing; replace it completely by that thing: ${T.map((t) => `${where(t)} = ${t.look}`).join('; ')}. Nothing else is added; where there is no block, the wall is bare; a thing without a block in a picture is not seen in that picture. Never copy <Picture 2> as one of the four pictures. A block that is bigger than its thing disappears; behind the thing is bare wall, never a slab, plate or board. A thing that is seen in two pictures looks the same in both. The place: ${p.style}. Materials, colours and light are those of <Picture 2>, a photograph of the place; its arrangement does not count. Realistic, no people, no words.`,
   own = ['png', 'jpg', 'jpeg', 'webp'].map((e) => `refs/invented/mine/panel.${e}`).find(existsSync),
   server = own ? null : await findServer()
 let pic = own ? readFileSync(own) : null
@@ -218,6 +234,6 @@ const sheet = await page.evaluate(
 )
 save('refs/invented/sheet.jpg', sheet)
 const guess = T.filter((t) => t.guess).map((t) => t.name)
-console.log(`refs/invented/sheet.jpg    OPEN IT. Compare the four sides with the blocks: the same things on the same walls, nothing doubled, no plain block left?
+console.log(`refs/invented/sheet.jpg    OPEN IT. Compare the four sides with the blocks: the same things on the same walls, no plain block left? Count each thing in each view: nothing twice (taps, bars, towels). "right", "behind" and "left" must show other walls; a view that looks like the photograph again is a failure.
 If not, run  npm run panel  again (each run is a new picture), or correct "look" and "colour".${guess.length ? `\nPlaces that are only guessed, tell the user: ${guess.join(', ')}` : ''}`)
 await end(true, { realistic: !!pic })
