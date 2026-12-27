@@ -40,8 +40,8 @@ export function fit(points, aspect, box, soft = 6) {
           k = l > soft ? Math.sqrt((2 * soft * l - soft * soft) / (l * l)) : 1
         r.push(e[0] * k, e[1] * k)
       }
-      // weak wishes: a normal lens, eye height, level horizon. They decide only what the points leave open.
-      r.push((c.fov - 48) * 0.04, (c.pos[1] - 1.55) * 0.8, c.roll * 25, c.pitch * 1.5)
+      // weak wishes: a normal lens and eye height decide only what the points leave open. The horizon IS level: the camera of the scene cannot tilt, so a tilt here would only hide wrong sizes.
+      r.push((c.fov - 48) * 0.04, (c.pos[1] - 1.55) * 0.8, c.roll * 3000, c.pitch * 1.5)
       return r
     }
   const cost = (r) => r.reduce((t, e) => t + e * e, 0)
@@ -91,6 +91,7 @@ export function fit(points, aspect, box, soft = 6) {
         }
     }
   const camera = pack(best.v)
+  camera.roll = 0
   camera.yaw = Math.atan2(Math.sin(camera.yaw), Math.cos(camera.yaw))
   return {
     camera,

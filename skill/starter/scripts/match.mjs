@@ -5,7 +5,7 @@
 // npm run match -- scene                  after a build: is something standing at each point?
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { launch } from './browser.mjs'
-import { fit } from './fit.mjs'
+import { fit, project } from './fit.mjs'
 import { record, result } from './status.mjs'
 
 const stop = (m) => {
@@ -20,10 +20,10 @@ if (!main || !existsSync(`refs/${main}.jpg`)) stop('CHOICE.md does not name a ma
 mkdirSync('shots/match', { recursive: true })
 
 /** Draws on the photograph in a browser and saves the picture. */
-async function draw(file, marks) {
+async function draw(file, marks, sticks = []) {
   const b = await launch(),
     page = await b.newPage()
-  const r = await page.evaluate(async ([src, zoom, marks]) => {
+  const r = await page.evaluate(async ([src, zoom, marks, sticks]) => {
     const p = await createImageBitmap(await (await fetch(src)).blob()),
       part = zoom ? 0.3 : 1,
       x0 = zoom ? Math.min(1 - part, Math.max(0, zoom[0] / 100 - part / 2)) : 0,
@@ -78,8 +78,17 @@ async function draw(file, marks) {
         }
         word(String(i + 1), X(m.x) + 12, Y(m.y) - 8, '#3cff5a')
       }
+    for (const s of sticks) {
+      g.strokeStyle = '#ff40ff'
+      g.lineWidth = 4
+      g.beginPath()
+      g.moveTo(X(s.a[0]), Y(s.a[1]))
+      g.lineTo(X(s.b[0]), Y(s.b[1]))
+      g.stroke()
+      if (Y(s.a[1]) - Y(s.b[1]) > 14) word(s.text, X(s.b[0]) - 14, Y(s.b[1]) - 6, '#ff9cff')
+    }
     return { url: c.toDataURL('image/jpeg', 0.9), aspect: p.width / p.height }
-  }, [`data:image/jpeg;base64,${readFileSync(`refs/${main}.jpg`).toString('base64')}`, zoom, marks])
+  }, [`data:image/jpeg;base64,${readFileSync(`refs/${main}.jpg`).toString('base64')}`, zoom, marks, sticks])
   await b.close()
   writeFileSync(file, Buffer.from(r.url.split(',')[1], 'base64'))
   return r.aspect
@@ -152,13 +161,23 @@ if (mode === 'scene') {
   if (points.filter((p) => p.at[1] < 0.03).length < 3) few.push('at least 3 points must lie on the floor (height 0): they decide the distances')
   if (points.filter((p) => p.at[1] > 1.9).length < 2) few.push('at least 2 points must lie high up (ceiling, upper wall, door frame)')
   if (range((p) => p.at[2]) + range((p) => p.at[0]) < 4) few.push('take points that are near AND points that are far away')
+  // the easy way to make the numbers fit is to lift the ground: then the camera is wrong and everything after it
+  const lifted = points.filter((p) => /\b(base|foot|kerb|curb|sidewalk|pavement|asphalt|ground|road|floor)\b/i.test(p.name) && !/\b(top|above|over|upper|sign|lamp)\b/i.test(p.name) && p.at[1] > 0.4)
+  if (lifted.length > 1) few.push(`${lifted.length} points lie on the ground by their name, but you gave them a height: ${lifted.slice(0, 6).map((p) => `"${p.name}" ${p.at[1]} m`).join(', ')}. The ground is 0 (a kerb 0.15). Do not bend heights until the numbers fit: correct the DISTANCE (the third number) or x, y in the photograph`)
   if (few.length) stop('match.json:\n  ' + few.join('\n  '))
   const aspect = await draw('shots/match/points.jpg', points),
     box = { lo: [0, 1, 2].map((k) => (k === 1 ? 0.5 : Math.min(...points.map((p) => p.at[k])) - 3)), hi: [0, 1, 2].map((k) => (k === 1 ? 2.6 : Math.max(...points.map((p) => p.at[k])) + 6)) },
     r = fit(points, aspect, box),
     c = r.camera,
     n = (v) => +v.toFixed(3)
-  await draw('shots/match/points.jpg', r.points)
+  // measuring sticks as high as a person, standing on the ground of the room: people, cars and doors in the photograph must agree with them
+  const ahead = [-Math.sin(c.yaw), -Math.cos(c.yaw)], sticks = []
+  for (const [far, side] of [[4, -0.75], [6, 0.7], [9, -0.45], [14, 0.4], [22, -0.2], [35, 0.2], [60, 0]]) {
+    const x = c.pos[0] + ahead[0] * far - ahead[1] * far * side, z = c.pos[2] + ahead[1] * far + ahead[0] * far * side,
+      [a, b] = [0, 1.7].map((y) => project(c, [x, y, z], aspect))
+    if (a && b && [a, b].flat().every(Number.isFinite)) sticks.push({ a, b, text: far + ' m' })
+  }
+  await draw('shots/match/points.jpg', r.points, sticks)
   const errors = r.points.map((p) => p.error).sort((a, b) => a - b),
     middle = errors[Math.floor(errors.length / 2)],
     most = errors[Math.floor(errors.length * 0.8)],
@@ -179,7 +198,7 @@ if (mode === 'scene') {
     near
       ? `NEAR ENOUGH after ${tries} tries (${middle.toFixed(1)}% off). Written to src/match.ts. The lens of this photograph is not straight, or some sizes are guessed: the picture will be similar, not equal. Go on. Do NOT take another photograph because of this.`
       : ok
-      ? 'PASS. Written to src/match.ts. Still OPEN shots/match/points.jpg: is each green circle really on the thing that its name says?'
+      ? 'PASS. Written to src/match.ts. Still OPEN shots/match/points.jpg: is each green circle really on the thing that its name says? The pink sticks are 1.7 m high and stand on the ground, 4 to 64 m away: is a person beside one as high as the stick, a car a little lower, a door a little higher? If not, your sizes are wrong, although the numbers agree'
       : `FAIL. OPEN shots/match/points.jpg. Green circle = where you say it is, red cross = where it would be with your sizes.
 - A circle beside its thing: correct x, y (npm run match -- grid --zoom=x,y shows the place larger).
 - Circles right, crosses wrong: your sizes in "at" are wrong. Things of known size help: door 2.1 m high, floor tile 0.3 to 0.6 m, shelf of a shop 1.2 to 1.6 m high, counter 0.9 to 1.1 m.

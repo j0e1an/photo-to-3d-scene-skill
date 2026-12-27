@@ -118,6 +118,7 @@ Your room must be THIS place, not one of the same kind. So find out where the ph
 2. Choose 10 to 14 fixed points in it that you can also place in your room: where walls meet the floor or ceiling, corners of shelves, counters, door frames, lamps. Near and far, left and right, at least 3 on the floor and 2 high up. No people, no loose things.
 3. Give each its place in the photograph (x, y in %) and in your room in metres (x, height, z). The view goes towards -z. Start from things of known size: door 2.1 m, floor tile 0.3 to 0.6 m, table 0.72 m, counter 0.9 to 1.1 m, a person 1.6 to 1.7 m.
    npm run match -- grid --zoom=30,60    shows one place larger.
+   The ground is height 0, a kerb 0.15. Never change a height only to make the numbers fit: change the distance.
 4. Write them into match.json and run  npm run match  . It finds the camera and says which points do not fit. Correct and repeat until it says PASS or NEAR ENOUGH (it becomes less strict after three and after five tries).
 The photograph was chosen because it shows what the user wants. NEVER change to another one because this one is hard to measure.
 ${match && !match.ok ? 'The last run did not pass: ' + match.errors.filter(e => e[1] > 5).map(e => `${e[0]} (${e[1]}%)`).join(', ') : ''}`)

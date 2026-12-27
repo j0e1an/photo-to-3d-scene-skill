@@ -217,6 +217,32 @@ const made = await page.evaluate(
       const row = [...l].sort((a, b) => a - b)
       return l.map((v) => [v, row.indexOf(v) / 143])
     }
+    // places that are full of things in the photograph and one bare surface in the model
+    const busy = (img, x0, sw, sh) => {
+      const s = Object.assign(document.createElement('canvas'), { width: 320, height: 180 }), k = s.getContext('2d'), n = new Array(144).fill(0), sum = new Array(144 * 3).fill(0), sq = new Array(144 * 3).fill(0)
+      k.imageSmoothingQuality = 'high'
+      k.drawImage(img, x0, 0, sw, sh, 0, 0, 320, 180)
+      const d = k.getImageData(0, 0, 320, 180).data
+      for (let i = 0; i < 57600; i++) {
+        const t = Math.floor(i / 6400) * 16 + Math.floor((i % 320) / 20)
+        n[t]++
+        for (let q = 0; q < 3; q++) (sum[t * 3 + q] += d[i * 4 + q]), (sq[t * 3 + q] += d[i * 4 + q] ** 2)
+      }
+      return n.map((m, t) => Math.sqrt([0, 1, 2].reduce((a, q) => a + Math.max(0, sq[t * 3 + q] / m - (sum[t * 3 + q] / m) ** 2), 0)))
+    }
+    const vo = busy(o, 0, w, h), vr = busy(m, 0, m.width, m.height), flat = vr.map((v, i) => v > 45 && vo[i] < 12), seenT = new Set()
+    let empty = []
+    for (let i = 0; i < 144; i++) if (flat[i] && !seenT.has(i)) {
+      const st = [i], area = []
+      seenT.add(i)
+      while (st.length) {
+        const a = st.pop(), x = a % 16
+        area.push(a)
+        for (const b of [x < 15 ? a + 1 : -1, x > 0 ? a - 1 : -1, a + 16, a - 16]) if (b >= 0 && b < 144 && flat[b] && !seenT.has(b)) (seenT.add(b), st.push(b))
+      }
+      if (area.length > empty.length) empty = area
+    }
+    if (empty.length < 16) empty = []
     const own = tiles(0), real = tiles(w + 10), black = real.map((v, i) => (v[1] > 0.5 && v[0] > 70 && own[i][0] < 50 && own[i][1] < 0.5 ? i : -1)).filter((i) => i >= 0)
     r.setClearColor(0, 0)
     const r2 = new T.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true })
@@ -239,7 +265,9 @@ const made = await page.evaluate(
     q.lineWidth = 3
     q.strokeStyle = '#00e5ff'
     if (black.length >= 6) for (const i of black) for (const x of [0, w + 10]) q.strokeRect(x + (i % 16) * (w / 16) + 2, Math.floor(i / 16) * (h / 9) + 2, w / 16 - 4, h / 9 - 4)
-    return { black: black.length, blocks: out.toDataURL('image/png'), check: o.toDataURL('image/jpeg', 0.9), hid, use }
+    q.strokeStyle = '#ff40ff'
+    for (const i of empty) for (const x of [0, w + 10]) q.strokeRect(x + (i % 16) * (w / 16) + 5, Math.floor(i / 16) * (h / 9) + 5, w / 16 - 10, h / 9 - 10)
+    return { empty: empty.length, black: black.length, blocks: out.toDataURL('image/png'), check: o.toDataURL('image/jpeg', 0.9), hid, use }
   },
   { R, things: T, cam, src: data(photo), folk: people(T, R) },
 )
@@ -255,18 +283,21 @@ if (made.use) {
   console.log('OPEN refs/invented/use.jpg too: the room through the eyes of the people who use it. Would YOU hang it so? Is something in the way, out of reach, not where the hand or the eye expects it?')
 }
 // after three tries it goes on, and the user is told
-const dark = made.black >= 6, darkTries = dark ? (result('panel-dark')?.tries ?? 0) + 1 : 0
-record('panel-dark', !dark, { tries: darkTries, tiles: made.black })
+const dark = made.black >= 6 || made.empty > 0, darkTries = dark ? (result('panel-dark')?.tries ?? 0) + 1 : 0
+record('panel-dark', !dark, { tries: darkTries, tiles: made.black, empty: made.empty })
 if (dark && darkTries <= 3) {
   await b.close()
   await vite.close()
+  if (made.empty) stop(`one area of ${Math.round((made.empty / 144) * 100)} % of the picture is full of things in refs/${main}.jpg and a bare surface in your model. OPEN refs/invented/check.jpg: the pink frames, the same places left and right.
+  What stands or hangs there in the photograph? Count it. What people come to see (billboards, shelves, windows, pictures, a stand full of seats) is a thing of its own in panel.json, one for each large one, never "part of the wall".
+  Or does the camera look wrong: is the road, the floor, the nearest thing on the left at the same place and as large as on the right? Then npm run match has wrong sizes: OPEN shots/match/points.jpg.`)
   stop(`${Math.round((made.black / 144) * 100)} % of the picture shines in refs/${main}.jpg and is black in your model. OPEN refs/invented/check.jpg: the light blue frames, the same places left and right.
   What is it in the photograph: signs, lit windows, a tower, the bright end of a street? Then one of these is true:
   - it is not in panel.json yet, or its colour in rough.mjs is dark: things that shine get the colour they have in the photograph
   - something of yours stands before it: too wide, too near or at the wrong side. Compare left and right what is in front of what
   The end of a street or hall is often what the picture is about: build it, however far away it is.`)
 }
-if (dark) console.log(`TELL THE USER: ${Math.round((made.black / 144) * 100)} % of the picture shines in the photograph and is still black in the model (light blue frames in refs/invented/check.jpg).`)
+if (dark) console.log(`TELL THE USER: ${Math.round(((made.black + made.empty) / 144) * 100)} % of the picture is full of light or things in the photograph and still black or bare in the model (blue and pink frames in refs/invented/check.jpg).`)
 // the same places as lines for the construction plan
 writeFileSync(
   'refs/invented/layout.txt',
