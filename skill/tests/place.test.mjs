@@ -76,3 +76,18 @@ test('a comparison is true only as long as nothing was changed', (t) => {
   writeFileSync(join(cwd, 'src/room.ts'), 'a'); mkdirSync(join(cwd, 'shots')); writeFileSync(join(cwd, 'shots/01-hero-day.png'), 'x'); writeFileSync(join(cwd, 'refs/10.jpg'), 'x')
   assert.match(node(cwd, 'like.mjs', '01=10'), /changed after these pictures were taken: 01/)
 })
+test('a hanging sign is one board with two sides', (t) => {
+  const s = (name, text, at, o = {}) => ({ name, kit: 'sign', text, size: [2, 0.45, 0.12], at, hangs: true, drop: 0.4, ...o }), x = gate.at[0], z = gate.at[1] + (gate.at[1] > 0 ? -6 : 6), with2 = (...l) => check(t, (r) => { r.things = r.things.filter((q) => !(q.kit === 'sign' && q.hangs)); r.things.push(...l) })
+  assert.match(with2(s('a', ['To platforms'], [x, z], { arrow: 'down' })), /what the other side of THIS sign says/)
+  assert.match(with2(s('a', ['To platforms'], [x, z], { arrow: 'down', back: { text: ['Exit'], arrow: 'up' } })), /PASS/)
+  assert.match(with2(s('a', ['Exit'], [x, z]), s('b', ['Trains'], [x, z + 0.5])), /a and b hang behind each other .* ONE sign/)
+  assert.match(with2(s('a', ['Exit'], [x, z]), s('b', ['Trains'], [x + 2.5, z])), /a and b hang side by side/)
+})
+test('at the stairs each side of the sign faces the right people', (t) => {
+  const j = base.joins[0], d = j.to === 'back' ? -1 : 1, up = { text: ['To platforms'], arrow: 'down' }, off = { text: ['Exit'] }
+  const put = (front, back) => check(t, (r) => { r.things = r.things.filter((q) => !(q.kit === 'sign' && q.hangs)); r.things.push({ name: 'stair sign', kit: 'sign', ...front, back, size: [2, 0.45, 0.12], at: [j.at[0], j.at[1] - d * 1.5], hangs: true, drop: 0.4 }) })
+  // the front looks to +z: towards those who walk to -z
+  assert.match(d < 0 ? put(up, off) : put(off, up), /PASS/)
+  assert.match(d < 0 ? put(off, up) : put(up, off), /exchange front and back/)
+  assert.match(check(t, (r) => r.things.push({ name: 'low sign', kit: 'sign', ...up, back: false, level: 'below', size: [2, 0.45, 0.12], at: [0, 0], hangs: true, drop: 0.4 })), /no floor below this one/)
+})

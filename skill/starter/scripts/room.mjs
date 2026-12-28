@@ -312,6 +312,30 @@ if (fact('Real pictures') && !/^none\b/i.test(fact('Real pictures'))) {
   }
   for (const q of T) { const d = q.t.art && q.t.kit === 'picture' && list.find((d) => d.id === q.t.art && d.photo); if (d && Math.abs(Math.log(q.own[0] / q.own[1] / (d.size[0] / d.size[1]))) > 0.18) bad.push(`${q.name} is ${q.own[0]} x ${q.own[1]} m, the real picture ${d.size.join(' x ')} m: it would be stretched`) }
 }
+// hanging signs: one board has two sides
+{
+  const signs = T.filter((q) => q.t.kit === 'sign' && q.t.hangs), say = (q) => [q.t.text].flat().join(' / ')
+  for (const q of signs) {
+    const b = q.t.back, ok = b === undefined || b === false || (b && typeof b === 'object' && [b.text ?? []].flat().some((s) => String(s).trim()))
+    if (!ok) bad.push(`${q.name}: "back" is { "text": ["...", "..."], "arrow": "down" } or false`)
+    if (b === undefined && q.t.both !== false && ['up', 'down'].includes(q.t.arrow)) bad.push(`${q.name} ("${say(q)}", arrow ${q.t.arrow}): who comes from the other side reads the same words there, and they are wrong for them. Write "back": { "text": [...], "arrow": ... } = what the other side of THIS sign says (front "To platforms", back "Exit"), or "back": false`)
+  }
+  // at stairs and escalators: "up" faces those who are about to go up, "down" those who are about to go down
+  for (const q of signs) if (Math.abs(q.turn) !== 90) {
+    const n = Math.round(Math.cos((q.turn * Math.PI) / 180)), sides = [['front', q.t.arrow, q.t.text, n], ...(q.t.both === false || q.t.back === false ? [] : [['back', q.t.back ? q.t.back.arrow : q.t.arrow, q.t.back ? q.t.back.text : q.t.text, -n]])]
+    if (q.lv) for (const [side, arrow] of sides) if (arrow === 'down') bad.push(`${q.name}: its ${side} points down, but there is no floor below this one. Name the platform or line there with "left" or "right", or "back": false`)
+    const f = flights.find((f) => Math.abs(f.x - q.x) < f.w / 2 + 2.5 && Math.abs((q.lv ? f.z1 : f.z0) - q.z) < 4)
+    if (!f) continue
+    const want = q.lv ? 'up' : 'down', to = q.lv ? f.d : -f.d
+    for (const [side, arrow, text, m] of sides) if (arrow === want && m !== to) bad.push(`${q.name}: "${[text].flat().join(' / ')}" (${want}) is on the ${side}, and there only those read it who come off the ${f.kind}. Whoever wants to go ${want} stands on the other side: exchange front and back`)
+  }
+  for (const [i, a] of signs.entries()) for (const c of signs.slice(i + 1)) {
+    if (a.lv !== c.lv || Math.abs(Math.sin(((a.turn - c.turn) * Math.PI) / 180)) > 0.1) continue
+    const s = Math.abs(a.turn) === 90, across = Math.abs(s ? a.z - c.z : a.x - c.x) - (a.own[0] + c.own[0]) / 2, along = Math.abs(s ? a.x - c.x : a.z - c.z)
+    if (along < 3 && across < 0) bad.push(`${a.name} and ${c.name} hang behind each other (${along.toFixed(1)} m): that is ONE sign with two sides. Keep one: "${say(a)}" in front, "back": { "text": ${JSON.stringify([c.t.text].flat())} }`)
+    else if (along < 0.6 && across < 1.5) bad.push(`${a.name} and ${c.name} hang side by side (${Math.max(0, across).toFixed(1)} m between them). Are they for people who come from two directions? Then it is ONE sign: "${say(a)}" in front, "${say(c)}" as its "back". Otherwise one wider board`)
+  }
+}
 // what the real place never has, and what everybody knows it by (FACTS.md)
 for (const q of T) { const no = never(q.t, q.lv); if (no) bad.push(`${q.name}: FACTS.md says that such a place never has "${no}". Take it out, or put there what the real place has`) }
 if (fact('Unmistakable') && !T.some((q) => q.t.signature)) bad.push(`what makes this place unmistakable is missing: ${fact('Unmistakable').slice(0, 200)}. Build it (tiles, a huge name, an artwork in tiles: "kit": "mosaic"; walls in their real colour) and write "signature": true at that thing`)

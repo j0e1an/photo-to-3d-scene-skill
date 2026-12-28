@@ -243,7 +243,14 @@
     6.2
    ],
    "hangs": true,
-   "drop": 0.6
+   "drop": 0.6,
+   "back": {
+    "text": [
+     "出口",
+     "Exit"
+    ],
+    "arrow": "up"
+   }
   },
   {
    "name": "exit sign",
@@ -264,7 +271,14 @@
     15
    ],
    "hangs": true,
-   "drop": 0.6
+   "drop": 0.6,
+   "back": {
+    "text": [
+     "往月台",
+     "To Platforms"
+    ],
+    "arrow": "down"
+   }
   },
   {
    "name": "ticket sign",

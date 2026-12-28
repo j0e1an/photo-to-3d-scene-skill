@@ -2,7 +2,7 @@
 // Used by npm run room (which parts, what one cannot walk through) and by the scene (src/engine/rough.ts draws them with scripts/rough-kit.mjs).
 // Every kit is drawn with its front to +z in W (along its front) x H x D, foot at y = 0; "face" turns it.
 export const KITS = {
-  sign: '{ "text": ["出口 A", "Exit A"], "arrow": "left|right|up|down", "badge": "A", "colour": "#1c1e20", "ink": "#ffffff", "both": true }   lit sign, hanging ("hangs", "drop") or at a wall',
+  sign: '{ "text": ["出口 A", "Exit A"], "arrow": "left|right|up|down", "badge": "A", "colour": "#1c1e20", "ink": "#ffffff", "both": true, "back": { "text": ["往月台", "To platforms"], "arrow": "down" } }   lit sign, hanging ("hangs", "drop") or at a wall. A hanging sign is ONE board with two sides: "back" = what people read who come from the other side (false = blank). Never two signs for the two directions',
   picture: '{ "art": "<id of art.json>" }  or  { "text": ["headline", "second line", "more"], "colour": "#c8372d", "ink": "#ffffff" } , "glow": true = light box or screen   poster, map, screen, notice',
   mosaic: '{ "colour": "#b3262e", "accents": ["#8f1d25", "#d8574a"], "tile": 0.025, "text": ["中環", "Central"], "letters": "brush" (or "plain", as printed), "ink": "#f4efe4", "every": 12 }   wall of small glazed tiles, "against" a wall; text = the name in huge brushed letters on it; or "art": "<id of art.json, form mural>" = that picture laid in tiles',
   gates: '{ "colour": "#1b2548" (edges and top), "metal": "#e9e6dc" (sides), "reader": "#7a3f9a", "pad": "#e9c02f", "flap": "#a3283c" }   row of ticket or security gates with open lanes; its width is filled with lanes by itself',
@@ -74,6 +74,8 @@ export const signPicture = (o, w, h) => canvas(JSON.stringify(['sign', lines(o),
   const align = o.middle ? 'center' : o.arrow === 'right' ? 'right' : 'left'
   if (small) { fit(g, big, x0, H * 0.1, x1 - x0, H * 0.48, ink, 700, align); fit(g, small, x0, H * 0.62, x1 - x0, H * 0.26, ink, 500, align) } else if (big) fit(g, big, x0, H * 0.2, x1 - x0, H * 0.6, ink, 700, align)
 })
+/** the same sign for those who come from the other side: left is right there */
+const turned = (o, W, H) => signPicture({ ...o, arrow: { left: 'right', right: 'left' }[o.arrow] ?? o.arrow }, W, H)
 /** poster made of type and simple shapes; every text gives another one */
 export const poster = (o, w, h) => canvas(JSON.stringify(['poster', lines(o), o.colour, o.ink, (w / h).toFixed(2)]), 640 * Math.sqrt(w / h), 640 / Math.sqrt(w / h), (g, W, H) => {
   const t = lines(o), ink = o.ink ?? '#ffffff', n = [...t.join('')].reduce((s, c) => (s * 31 + c.codePointAt(0)) % 9973, 7), m = Math.min(W, H) * 0.08
@@ -134,7 +136,7 @@ export function drawKit(k, kit, [W, H, D], o = {}, part = '', art = null) {
     k.box(W, H, d, body, 0, 0, 0, { roughness: 0.5 })
     const pic = signPicture(o, W, H)
     k.picture(pic, W - 0.02, H - 0.02, 0, 0.01, d / 2 + 0.003, { glow: c('glow', 0.75) })
-    if (o.hung ? o.both !== false : o.both) k.picture(pic, W - 0.02, H - 0.02, 0, 0.01, -d / 2 - 0.003, { glow: c('glow', 0.75), back: true })
+    if (o.back !== false && (o.hung ? o.both !== false : o.both)) k.picture(o.back ? signPicture({ colour: o.colour, ink: o.ink, middle: o.middle, ...o.back }, W, H) : turned(o, W, H), W - 0.02, H - 0.02, 0, 0.01, -d / 2 - 0.003, { glow: c('glow', 0.75), back: true })
     if (o.hung) for (const s of [-1, 1]) k.bar([s * W * 0.36, H - 0.01, 0], [s * W * 0.36, H + o.hung, 0], 0.012, '#8d9194', steel)
   } else if (kit === 'picture') {
     const f = c('frame', '#2a2c2e'), d = Math.max(0.03, D), glow = o.glow ? (o.glow === true ? 0.75 : o.glow) : 0
