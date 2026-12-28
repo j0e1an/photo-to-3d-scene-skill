@@ -3,6 +3,7 @@ import { MeshBVH } from 'three-mesh-bvh'
 import { GRID, VIEWS } from '../src/config'
 import { buildMoving, buildStatic, floorAt } from '../src/scene'
 import { loadPrintAssets } from '../src/engine/draw'
+import { blocks } from '../src/engine/walker'
 import type { Builder } from '../src/engine/kit'
 
 const SIDES = ['+x (right on the plan)', '-x', '+z', '-z', 'up', 'down']
@@ -26,14 +27,14 @@ export async function walkaround() {
   const first = Object.values(VIEWS)[0].pos,
     queue = [[first[0], floorAt(first[0], first[2], first[1] - 1.6) ?? 0, first[2]]]
   const blocked = (x: number, y: number, z: number) =>
-    solid.some((s) => Math.abs((s.y ?? 0) - y) < 1.5 && x > s.x0 && x < s.x1 && z > s.z0 && z < s.z1)
+    solid.some((s) => blocks(s, y) && x > s.x0 && x < s.x1 && z > s.z0 && z < s.z1)
   // the first photograph may be taken from outside the floor or from above a thing: then begin at the free place nearest to it
   const stands = (x: number, z: number) => {
-    const y = floorAt(x, z, 0)
+    const y = floorAt(x, z, first[1] - 1.6)
     return y !== null && !blocked(x, y, z) && ![[0.24, 0], [-0.24, 0], [0, 0.24], [0, -0.24]].some(([dx, dz]) => floorAt(x + dx, z + dz, y) === null)
   }
   const free: number[][] = []
-  for (let x = origin.x + 0.1; x < origin.x + nx * pitch; x += step / 2) for (let z = origin.z + 0.1; z < origin.z + nz * pitch; z += step / 2) if (stands(x, z)) free.push([x, floorAt(x, z, 0)!, z])
+  for (let x = origin.x + 0.1; x < origin.x + nx * pitch; x += step / 2) for (let z = origin.z + 0.1; z < origin.z + nz * pitch; z += step / 2) if (stands(x, z)) free.push([x, floorAt(x, z, first[1] - 1.6)!, z])
   free.sort((a, c) => Math.hypot(a[0] - first[0], a[2] - first[2]) - Math.hypot(c[0] - first[0], c[2] - first[2]))
   if (free[0]) queue.push(free[0])
   while (queue.length && seen.size < 6000) {

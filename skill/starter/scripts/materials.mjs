@@ -75,6 +75,7 @@ list = list.filter((m) => !m.gone && seen.some((v) => v.key === m.on)) // things
 // the short way: room.json says already what everything is made of
 if (existsSync('room.json')) {
   const r = json('room.json', {}), house = {}, put = (o, or) => { const c = /^#[0-9a-f]{6}$/i.test(o?.colour ?? '') ? o.colour.toLowerCase() : or; if (c && o?.is) house[c] ??= o.is }
+  if (r.below) { put(r.below.floor, '#8d8a86'); put(r.below.walls, '#e4e2dc'); for (const s of ['back', 'front', 'left', 'right']) put(r.below.walls?.[s]); put(r.below.ceiling, '#dfe0df'); house['#6b6966'] ??= 'rough concrete'; house['#cfcbc2'] ??= 'granite' }
   put(r.floor, '#b08a5e'); put(r.walls, '#eeebe4'); put(r.ceiling, '#f7f6f3')
   for (const s of ['back', 'front', 'left', 'right']) put(r.walls?.[s])
   for (const o of r.openings ?? []) put(o, '#f1efe9')

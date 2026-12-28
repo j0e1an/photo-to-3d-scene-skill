@@ -129,6 +129,19 @@ export class Lighting {
     this.fog.color.setRGB(a[0], a[1], a[2]).lerp(new THREE.Color(b[0], b[1], b[2]), n)
     this.fog.density = a[3] + (b[3] - a[3]) * n
   }
+  private low = false
+  /** Two floors: reflections of the one the visitor is on. true = it changed, take them again. */
+  storey(y: number) {
+    const e = (ENV as { below?: { pos: THREE.Vector3; lo: THREE.Vector3; hi: THREE.Vector3 } | null }).below
+    if (!e || y < e.hi.y === this.low) return false
+    this.low = !this.low
+    const r = this.low ? e : ENV
+    envU.at.value.copy(r.pos)
+    envU.lo.value.copy(r.lo)
+    envU.hi.value.copy(r.hi)
+    this.cam.position.copy(r.pos)
+    return true
+  }
   /** Renders the lit scene to a cube and filters it; the result feeds specular only. */
   capture(night: number, hide: THREE.Object3D[]) {
     const vis = hide.map((o) => o.visible)

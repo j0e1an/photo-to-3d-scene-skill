@@ -1,0 +1,576 @@
+{
+ "style": "Hong Kong metro station",
+ "size": [
+  22,
+  3.8,
+  40
+ ],
+ "lights": "strips",
+ "downlights": 1,
+ "floor": {
+  "is": "polished granite",
+  "colour": "#a9a7a2"
+ },
+ "walls": {
+  "is": "white wall tiles",
+  "colour": "#e2e0d8"
+ },
+ "ceiling": {
+  "is": "paint",
+  "colour": "#e4e5e3"
+ },
+ "openings": [
+  {
+   "kind": "glass door",
+   "wall": "front",
+   "at": 0,
+   "width": 3,
+   "top": 2.6
+  }
+ ],
+ "below": {
+  "height": 3.8,
+  "slab": 0.8,
+  "floor": {
+   "is": "terrazzo",
+   "colour": "#8f8c87"
+  },
+  "walls": {
+   "is": "blue mosaic tiles",
+   "colour": "#3d6f9e"
+  },
+  "ceiling": {
+   "is": "paint",
+   "colour": "#dfe0df"
+  }
+ },
+ "joins": [
+  {
+   "kind": "escalator",
+   "at": [
+    -2.2,
+    1
+   ],
+   "to": "back",
+   "width": 1,
+   "runs": "down"
+  },
+  {
+   "kind": "escalator",
+   "at": [
+    -0.8,
+    1
+   ],
+   "to": "back",
+   "width": 1,
+   "runs": "up"
+  },
+  {
+   "kind": "stairs",
+   "at": [
+    1.2,
+    1
+   ],
+   "to": "back",
+   "width": 2
+  }
+ ],
+ "pits": [
+  {
+   "at": [
+    -8.6,
+    0
+   ],
+   "size": [
+    3.4,
+    40
+   ],
+   "deep": 1.1,
+   "rails": true,
+   "tunnel": true
+  },
+  {
+   "at": [
+    8.6,
+    0
+   ],
+   "size": [
+    3.4,
+    40
+   ],
+   "deep": 1.1,
+   "rails": true,
+   "tunnel": true
+  }
+ ],
+ "things": [
+  {
+   "name": "ticket gates",
+   "kit": "gates",
+   "at": [
+    0,
+    6
+   ],
+   "size": [
+    9,
+    1,
+    1.7
+   ]
+  },
+  {
+   "name": "railing left",
+   "kit": "railing",
+   "at": [
+    -7.75,
+    6
+   ],
+   "size": [
+    6.4,
+    1.1,
+    0.06
+   ]
+  },
+  {
+   "name": "railing right",
+   "kit": "railing",
+   "at": [
+    7.75,
+    6
+   ],
+   "size": [
+    6.4,
+    1.1,
+    0.06
+   ]
+  },
+  {
+   "name": "ticket machines",
+   "kit": "machines",
+   "text": [
+    "售票機",
+    "Tickets"
+   ],
+   "count": 5,
+   "size": [
+    0.7,
+    2.2,
+    5.5
+   ],
+   "against": "left",
+   "at": 13
+  },
+  {
+   "name": "service centre",
+   "kit": "booth",
+   "text": [
+    "客務中心",
+    "Customer Service"
+   ],
+   "size": [
+    4,
+    2.6,
+    1.8
+   ],
+   "at": [
+    -6.5,
+    8.5
+   ]
+  },
+  {
+   "name": "bakery",
+   "kit": "shop",
+   "text": [
+    "東海堂餅店",
+    "Bakery"
+   ],
+   "colour": "#a2482c",
+   "size": [
+    1.6,
+    3.2,
+    6
+   ],
+   "against": "right",
+   "at": 16.2
+  },
+  {
+   "name": "convenience shop",
+   "kit": "shop",
+   "text": [
+    "便利店",
+    "Convenience"
+   ],
+   "colour": "#2e6b46",
+   "size": [
+    1.6,
+    3.2,
+    6
+   ],
+   "against": "right",
+   "at": 9.8
+  },
+  {
+   "name": "pharmacy",
+   "kit": "shop",
+   "text": [
+    "藥房",
+    "Pharmacy"
+   ],
+   "closed": true,
+   "colour": "#2d6fb5",
+   "size": [
+    1.6,
+    3.2,
+    5
+   ],
+   "against": "left",
+   "at": 1.5
+  },
+  {
+   "name": "gate sign",
+   "kit": "sign",
+   "text": [
+    "入閘 往月台",
+    "To Platforms"
+   ],
+   "arrow": "up",
+   "size": [
+    4,
+    0.45,
+    0.14
+   ],
+   "at": [
+    0,
+    6.2
+   ],
+   "hangs": true,
+   "drop": 0.6
+  },
+  {
+   "name": "exit sign",
+   "kit": "sign",
+   "text": [
+    "出口",
+    "Exit"
+   ],
+   "badge": "A",
+   "arrow": "up",
+   "size": [
+    2.6,
+    0.45,
+    0.14
+   ],
+   "at": [
+    0,
+    15
+   ],
+   "hangs": true,
+   "drop": 0.6
+  },
+  {
+   "name": "ticket sign",
+   "kit": "sign",
+   "text": [
+    "車票",
+    "Tickets"
+   ],
+   "arrow": "left",
+   "size": [
+    2.6,
+    0.45,
+    0.14
+   ],
+   "at": [
+    -5.5,
+    13
+   ],
+   "hangs": true,
+   "drop": 0.6
+  },
+  {
+   "name": "hall column",
+   "kit": "column",
+   "text": [
+    "中環",
+    "Central"
+   ],
+   "size": [
+    0.8,
+    3.8,
+    0.8
+   ],
+   "at": [
+    [
+     -4,
+     12
+    ],
+    [
+     4,
+     12
+    ],
+    [
+     -4.5,
+     17
+    ],
+    [
+     4.5,
+     17
+    ],
+    [
+     -5,
+     -2
+    ],
+    [
+     5,
+     -2
+    ],
+    [
+     -5,
+     -10
+    ],
+    [
+     5,
+     -10
+    ],
+    [
+     -5,
+     -16
+    ],
+    [
+     5,
+     -16
+    ]
+   ]
+  },
+  {
+   "name": "advert",
+   "kit": "picture",
+   "text": [
+    "夏日優惠",
+    "Summer Offers",
+    "八達通卡 9 折"
+   ],
+   "colour": "#c8372d",
+   "glow": true,
+   "size": [
+    0.08,
+    1.8,
+    1.25
+   ],
+   "against": "right",
+   "y": 0.7,
+   "at": [
+    -3,
+    -7,
+    -11,
+    -15
+   ]
+  },
+  {
+   "name": "system map",
+   "kit": "picture",
+   "text": [
+    "港鐵路綫圖",
+    "System Map"
+   ],
+   "colour": "#f3f3ef",
+   "ink": "#1d3f78",
+   "size": [
+    0.08,
+    1.5,
+    2
+   ],
+   "against": "left",
+   "y": 0.9,
+   "at": [
+    -7,
+    -13
+   ]
+  },
+  {
+   "name": "line train west",
+   "kit": "train",
+   "doors": 8,
+   "at": [
+    -8.6,
+    0
+   ],
+   "size": [
+    2.9,
+    3.75,
+    36
+   ]
+  },
+  {
+   "name": "line train east",
+   "kit": "train",
+   "doors": 8,
+   "at": [
+    8.6,
+    0
+   ],
+   "size": [
+    2.9,
+    3.75,
+    36
+   ]
+  },
+  {
+   "name": "doors west",
+   "kit": "platform doors",
+   "with": "line train west",
+   "text": [
+    "中環",
+    "Central"
+   ]
+  },
+  {
+   "name": "doors east",
+   "kit": "platform doors",
+   "with": "line train east",
+   "text": [
+    "中環",
+    "Central"
+   ]
+  },
+  {
+   "name": "platform column",
+   "level": "below",
+   "kit": "column",
+   "text": [
+    "中環",
+    "Central"
+   ],
+   "size": [
+    0.8,
+    3.8,
+    0.8
+   ],
+   "at": [
+    [
+     0,
+     5
+    ],
+    [
+     0,
+     11
+    ],
+    [
+     0,
+     17
+    ],
+    [
+     0,
+     -14
+    ]
+   ]
+  },
+  {
+   "name": "platform sign",
+   "level": "below",
+   "kit": "sign",
+   "text": [
+    "1 荃灣綫",
+    "Tsuen Wan Line"
+   ],
+   "arrow": "left",
+   "colour": "#c8372d",
+   "size": [
+    3,
+    0.45,
+    0.14
+   ],
+   "at": [
+    [
+     0,
+     8
+    ],
+    [
+     0,
+     -11
+    ]
+   ],
+   "hangs": true,
+   "drop": 0.4
+  },
+  {
+   "name": "next train screen",
+   "level": "below",
+   "kit": "picture",
+   "text": [
+    "下一班列車 2 分鐘",
+    "Next train 2 min"
+   ],
+   "glow": true,
+   "colour": "#12345c",
+   "size": [
+    1.6,
+    0.8,
+    0.1
+   ],
+   "at": [
+    [
+     0,
+     14
+    ],
+    [
+     0,
+     2.4
+    ]
+   ],
+   "hangs": true,
+   "drop": 0.4
+  },
+  {
+   "name": "platform bench",
+   "level": "below",
+   "size": [
+    0.5,
+    0.45,
+    1.8
+   ],
+   "at": [
+    [
+     -2.6,
+     8
+    ],
+    [
+     2.6,
+     8
+    ],
+    [
+     -2.6,
+     14
+    ],
+    [
+     2.6,
+     14
+    ]
+   ],
+   "is": "brushed steel"
+  },
+  {
+   "name": "back advert",
+   "kit": "picture",
+   "text": [
+    "維港夜景",
+    "Harbour Nights",
+    "每晚八時"
+   ],
+   "colour": "#1f4f6b",
+   "glow": true,
+   "size": [
+    3,
+    1.6,
+    0.08
+   ],
+   "against": "back",
+   "y": 0.8,
+   "at": [
+    -8,
+    -3,
+    3,
+    8
+   ]
+  }
+ ]
+}

@@ -22,8 +22,8 @@ const Q = new URLSearchParams(location.search),
   ROWS = 96,
   // light pictures of the flat surfaces: pixels in metres, rays per pixel, at most so many pixels
   TEXEL = +(Q.get('texel') ?? 0.04),
-  RAYS = +(Q.get('rays') ?? 256),
   MOST = +(Q.get('most') ?? 520000)
+let RAYS = +(Q.get('rays') ?? 256)
 const lin = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
 
 function canvasMean(c: HTMLCanvasElement) {
@@ -615,9 +615,9 @@ function finish(straight: Float32Array, bounced: Float32Array, valid: Uint8Array
   const real = ok.slice(),
     dropped = new Set(drop)
   // lamps and windows keep their sharp shadows: only the grain goes
-  smooth(straight, [1, 1], 6)
+  smooth(straight, RAYS < 100 ? [1, 2, 1] : [1, 1], RAYS < 100 ? 1.5 : 6)
   // smooth the bounced light: near neighbours first, then wider rings
-  smooth(bounced, RAYS < 100 ? [1, 2, 4, 2, 1] : [1, 2, 3, 1], RAYS < 100 ? 1.5 : 4)
+  smooth(bounced, RAYS < 100 ? [1, 2, 4, 2, 1] : [1, 2, 3, 1], RAYS < 100 ? 0.4 : 4)
   function smooth(field: Float32Array, rings: number[], strict: number) {
   for (const reach of rings) {
     const from = field.slice()
@@ -704,6 +704,8 @@ async function bake() {
     const lo = GRID.origin,
       f = findCharts(b, TEXEL, MOST, lo, lo.clone().add(new THREE.Vector3(GRID.nx - 1, GRID.ny - 1, GRID.nz - 1).multiplyScalar(GRID.pitch)))
     if (f.charts.length) {
+      // a hall has large pixels: the grain of one shows as a cloud on the wall, so each gets more rays
+      if (!Q.get('rays') && f.texel > 0.08) RAYS = 768
       const pts = surfacePoints(b, S, f),
         seen = pts.on.reduce((a, v) => a + v, 0)
       console.log(`${f.charts.length} flat surfaces, light picture ${f.width} x ${f.height}, ${(f.texel * 100).toFixed(1)} cm per pixel, ${seen} pixels, ready in ${since()}`)

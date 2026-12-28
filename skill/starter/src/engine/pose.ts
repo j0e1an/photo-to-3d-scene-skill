@@ -43,6 +43,21 @@ function drive(m: Extract<Move, { kind: 'drive' }>, t: number) {
   }
   return null
 }
+/** How many seconds a drive still stands at the stop where it is now; 0 = it moves or is away. */
+export function waits(m: Extract<Move, { kind: 'drive' }>, t: number) {
+  t -= m.first ?? 0
+  if (t < 0) return 0
+  t %= Math.max(m.every, 1)
+  const marks = [0, ...(m.stops ?? []).map((s) => s.at)]
+  for (let i = 0; i + 1 < marks.length; i++) {
+    t -= seconds(marks[i + 1] - marks[i], m.speed, m.accel)
+    if (t < 0) return 0
+    const w = m.stops![i].seconds
+    if (t < w) return w - t
+    t -= w
+  }
+  return 0
+}
 /** Place of the thing: shift and turn about its pivot. u = 0 at rest, 1 = fully open. */
 export function pose(m: Move, p: Place, u: number, t: number): { x: number; y: number; z: number; ry: number; px: number; pz: number } | null {
   const rest = { x: 0, y: 0, z: 0, ry: 0, px: p.x, pz: p.z }
@@ -50,7 +65,7 @@ export function pose(m: Move, p: Place, u: number, t: number): { x: number; y: n
   if (m.kind === 'swing') return { ...rest, ry: m.angle * u, px: m.hinge[0], pz: m.hinge[1] }
   if (m.kind === 'spin') return { ...rest, ry: ((m.rpm * Math.PI) / 30) * t }
   const d = drive(m, t - (m.first ?? 0))
-  return d && t >= (m.first ?? 0) ? { x: d.x - p.x, y: 0, z: d.z - p.z, ry: d.ry - (p.ry ?? 0), px: p.x, pz: p.z } : null
+  return d && t >= (m.first ?? 0) ? { x: d.x - p.x, y: 0, z: d.z - p.z, ry: m.keeps ? 0 : d.ry - (p.ry ?? 0), px: p.x, pz: p.z } : null
 }
 /** The box on the floor that the thing takes up in this pose. */
 export function footprint(p: Place, q = { x: 0, y: 0, z: 0, ry: 0, px: p.x, pz: p.z }) {

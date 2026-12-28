@@ -15,6 +15,7 @@ export interface Obstacle {
   z0: number
   z1: number
   y?: number
+  h?: number // its height, default 1
 }
 /** Geometry that moves at run time. bake: include it, in its rest pose, when light is baked. */
 export interface Moving {

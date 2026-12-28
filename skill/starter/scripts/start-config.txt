@@ -3,9 +3,10 @@ import { Vector3 } from 'three'
 import { PLAN, SUN, CAMERAS } from './room' // written by npm run room from room.json
 
 /** Irradiance probe lattice: the room and half a metre around it. */
-const PITCH = Math.max(0.35, Math.cbrt((2 * PLAN.x + 1) * (2 * PLAN.z + 1) * (PLAN.h + 0.6) / 6000)),
+const DOWN = PLAN.levels ? PLAN.levels.depth + Math.max(0, ...PLAN.levels.pits.map((p) => p.deep)) : 0, // how far it goes below y = 0
+  PITCH = Math.max(0.35, Math.cbrt((2 * PLAN.x + 1) * (2 * PLAN.z + 1) * (PLAN.h + DOWN + 0.6) / 9000)),
   cells = (m: number) => Math.ceil(m / PITCH) + 1
-export const GRID = { nx: cells(2 * PLAN.x + 0.8), ny: cells(PLAN.h + 0.4), nz: cells(2 * PLAN.z + 0.8), pitch: PITCH, origin: new Vector3(-PLAN.x - 0.4, -0.2, -PLAN.z - 0.4) }
+export const GRID = { nx: cells(2 * PLAN.x + 0.8), ny: cells(PLAN.h + DOWN + 0.4), nz: cells(2 * PLAN.z + 0.8), pitch: PITCH, origin: new Vector3(-PLAN.x - 0.4, -DOWN - 0.2, -PLAN.z - 0.4) }
 /** Skip lattice cells that are solid rock (return false) to save bake time in L-shaped or multi-storey scenes. */
 export const bakeCell = (_x: number, _y: number, _z: number) => true
 
@@ -29,8 +30,8 @@ export interface LightConfig {
   hdr: boolean
 }
 /** The whole room once more with a light point every 10 to 15 cm: soft shadows in the corners and under things. */
-const FP = Math.max(0.09, Math.cbrt(((2 * PLAN.x + 0.3) * (2 * PLAN.z + 0.3) * (PLAN.h + 0.3)) / 70000)),
-  FINE = { lo: [-PLAN.x - 1.5 * FP, -1.5 * FP, -PLAN.z - 1.5 * FP], hi: [PLAN.x + 1.5 * FP, PLAN.h + 1.5 * FP, PLAN.z + 1.5 * FP], pitch: FP } as LightConfig['fine'][number]
+const FP = Math.max(0.09, Math.cbrt(((2 * PLAN.x + 0.3) * (2 * PLAN.z + 0.3) * (PLAN.h + DOWN + 0.3)) / (PLAN.levels ? 60000 : 70000))),
+  FINE = { lo: [-PLAN.x - 1.5 * FP, -DOWN - 1.5 * FP, -PLAN.z - 1.5 * FP], hi: [PLAN.x + 1.5 * FP, PLAN.h + 1.5 * FP, PLAN.z + 1.5 * FP], pitch: FP } as LightConfig['fine'][number]
 export const LIGHT: LightConfig = { fine: [FINE], sun: SUN, torch: false, adapt: true, hdr: false }
 
 // Lighting groups. [day mood, night mood], linear RGB multipliers on each group's emission. 0 = switched off for real.
@@ -72,15 +73,17 @@ export const LEVELS: Record<Fixture, [number[], number[]]> = {
 export const MOODS = ['10:30', '20:30'] // label of each mood
 
 /** Horizontal polished surfaces that get screen-space reflections. */
-export const REFLECTORS = [{ y: 0, x0: -PLAN.x, x1: PLAN.x, z0: -PLAN.z, z1: PLAN.z }]
+export const REFLECTORS = [{ y: 0, x0: -PLAN.x, x1: PLAN.x, z0: -PLAN.z, z1: PLAN.z }, ...(PLAN.levels ? [{ y: -PLAN.levels.depth, x0: -PLAN.x, x1: PLAN.x, z0: -PLAN.z, z1: PLAN.z }] : [])]
 /** Where the reflection cube is captured (eye height, open floor) and the box its reflections are projected on. */
 export const ENV = {
   pos: new Vector3(CAMERAS.middle[0], 1.5, CAMERAS.middle[1]),
   lo: new Vector3(-PLAN.x, 0, -PLAN.z),
   hi: new Vector3(PLAN.x, PLAN.h, PLAN.z),
+  // the same for the floor below
+  below: PLAN.levels ? { pos: new Vector3(CAMERAS.below[0], -PLAN.levels.depth + 1.5, CAMERAS.below[1]), lo: new Vector3(-PLAN.x, -PLAN.levels.depth, -PLAN.z), hi: new Vector3(PLAN.x, -PLAN.levels.depth + PLAN.levels.h, PLAN.z) } : null,
 }
 /** The one real-time shadow light: stands in for the ceiling luminaires. `cut` = height above which nothing casts (must be below beams and lamps). */
-export const KEY = { cut: 2.2, day: SUN ? [0, 0, 0] : [0.44, 0.44, 0.42], night: [0.2, 0.18, 0.15] }
+export const KEY = { cut: 2.2, day: SUN || PLAN.levels || PLAN.strips ? [0, 0, 0] : [0.44, 0.44, 0.42], night: PLAN.levels || PLAN.strips ? [0, 0, 0] : [0.2, 0.18, 0.15] }
 export const FOG = { day: [0.046, 0.047, 0.046, 0.001], night: [0.011, 0.012, 0.0135, 0.001] } // r, g, b, density
 /** The lens. blur = how large a point at the horizon becomes, as a part of the picture height (0 = everything sharp, 0.004 = natural, 0.012 = strong).
  *  focus = metres up to which all is sharp; farther things blur by themselves, more with distance. near: 0.004 would blur what is nearer than focus too (portrait). far = how far one can see, in metres (streets: 1500). */
@@ -104,9 +107,4 @@ export interface View {
 export const VIEWS: Record<string, View> = CAMERAS.views
 export const VIEW_KEYS = Object.keys(VIEWS)
 /** Fixed photographs taken by `npm run capture`: [file name, view, night]. Keep a day and a night shot from the same place. */
-export const SHOTS: [string, string, boolean][] = [
-  ['01-hero-day', 'hero', false],
-  ['02-other-day', 'other', false],
-  ['03-side-day', 'side', false],
-  ['04-hero-evening', 'hero', true],
-]
+export const SHOTS: [string, string, boolean][] = VIEW_KEYS.map((k, i): [string, string, boolean] => [`0${i + 1}-${k}-day`, k, false]).concat([[`0${VIEW_KEYS.length + 1}-hero-evening`, 'hero', true]])

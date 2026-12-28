@@ -3,7 +3,7 @@
 The user decides which photographs are right. Write here only what the user really answered. Never answer for them.
 
 - Pace (fast; or thorough, when the user wants the best and has many hours): fast
-- Start (assets = the normal, fast way for rooms: finished 3D things straight into a textured room; layout = the own simple 3D model first, then a picture painted over it, for places without finished things such as streets, stations and shops; photo = only when the user wants an exact copy of one photograph, slow): assets
+- Start (assets = the normal, fast way for everything indoors up to 48 m long, also shops, halls and stations with two floors: finished 3D things and ready kits straight into a textured room; layout = the own simple 3D model first, then a picture painted over it, for streets, gardens and other places outdoors; photo = only when the user wants an exact copy of one photograph, slow): assets
 - Shapes (cad; or sculta, when the user asks for Sculta): cad
 - Wishes (everything the user named = its trade name (numbers of the photographs that show it); the next one): ___
 - Asked for own photographs, a place, or a style. The user's answer, word for word: ___

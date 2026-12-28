@@ -28,8 +28,8 @@ if (!own && !existsSync('refs/sheet.jpg')) say('2 of 7: see how such a room look
 Run ONE search:  npm run refs -- "<kind and style of the room> interior"      and OPEN refs/sheet.jpg.
 Choose the picture you like best as an example for style, colours, materials and WHICH THINGS such a room has. Nothing is measured or copied from it.`)
 
-const found = result('find'), A = readAssets(), models = Object.keys(A.MODELS).length
-if (!found?.offline && ((found?.searches ?? []).filter((s) => s.startsWith('model')).length < 10 || models < 5)) say('3 of 7: take finished things', `
+const HALL = /station|metro|subway|mtr|airport|terminal|mall|shop|store|hall|lobby|concourse|platform|two (floors|levels|storeys)|駅|站/i.test(line('Wishes')), found = result('find'), A = readAssets(), models = Object.keys(A.MODELS).length
+if (!found?.offline && ((found?.searches ?? []).filter((s) => s.startsWith('model')).length < (HALL ? 6 : 10) || models < (HALL ? 2 : 5))) say('3 of 7: take finished things', `${HALL ? '\nA station, shop or hall: signs, posters, screens, ticket gates and machines, shop fronts, service counters, railings, columns, trains, platform doors, stairs and escalators are READY ("kit" in room.json, step 4). Do not search or draw those. Search here only for the rest: benches, bins, plants, extinguishers, clocks, trolleys, vending machines.\n' : ''}
 List the 12 to 25 things of this room: the large ones, the lamps, and what makes it lived in (plants, bowls, books, kitchen things, pictures). Search ALL of them, several in one command:
   npm run find -- model "bar stool" "dining table" "pendant light" "plant" "bowl" "kettle"      (one or two common words each; ${(found?.searches ?? []).filter((s) => s.startsWith('model')).length} searches so far, 10 or more are needed)
 OPEN downloads/sheet.jpg after each command. Take what fits together in ONE style and age; nothing worn or antique in a modern room. The size is printed: does it fit?
@@ -46,6 +46,9 @@ const plan = read('room.json'), shapes = read('rough.mjs'), digest = createHash(
 if (!room?.ok || room.digest !== digest) say('4 of 7: the room, in one file', `
 ${room && !room.ok ? 'The last run said: ' + String(room.why ?? '').slice(0, 900) + '\n' : ''}1. room.json: size, floor, walls, openings and ALL things. Its form:  npm run room  (without the file).
    Finished models by their id; they know their size. "against", "on" and "hangs" work out the places: do not calculate them.
+   Ready kits, nothing to draw: signs and posters with writing, screens, ticket gates, machines, shops, counters, railings, columns, trains, platform doors: "kit": "...". Everything with writing on it is a kit.
+   Two floors: "below", "joins" (stairs, moving escalators), "pits" (tracks). The form shows an example of each. Never draw stairs or gates yourself.
+   A hall is filled: columns, hanging signs, benches, shops, adverts on every wall. The check refuses large empty places and small things that lie on the floor.
    Leave ways of 0.8 m or more. Every wish: ${line('Wishes')}
    Say for every surface what it is MADE OF ("is"): floor, doors, worktops, fronts. Real materials make the room; "paint" only for smooth lacquer and walls.
 2. rough.mjs: only the things without a model.  export default { 'base cabinets': (k, [w, h, d]) => k.cabinets(w, h, d, { units: ['drawers', ['sink', 0.8], ['dishwasher', 0.6], ['hob', 0.6], 'doors'], front: '#dfe3dc', top: '#efeeea' }) }
@@ -60,10 +63,11 @@ if (rounds.length < 3) {
   if (!polish) writeFileSync('POLISH.md', '# What I saw in the pictures and changed\n\n- Round 1. Wrong or empty: ___ Changed: ___\n- Round 2. Wrong or empty: ___ Changed: ___\n- Round 3. Wrong or empty: ___ Changed: ___\n')
   const n = rounds.length + 1
   say(`5 of 7: look and improve, round ${n} of 3`, `
-${n === 1 ? 'OPEN shots/01-hero-day.png' : 'Run:  npm run try -- 01 02 03 04     and OPEN all four pictures in shots/'} as a strict stranger would. Look for ALL of these, then change everything in one go:
+${n === 1 ? 'OPEN shots/01-hero-day.png' : 'Run:  npm run try -- 01 02 03 04' + (/"below"/.test(plan) ? ' 05 06 07 08' : '') + '     and OPEN all these pictures in shots/'} as a strict stranger would. Look for ALL of these, then change everything in one go:
   - a thing that looks wrong: turned to the wrong side, too large, through another one, a plain box${n === 1 ? '   (a model shows its back? "turn" by 180)' : ''}
   - a drawn plant, fruit or cushion: it looks like a toy. Take a scanned one (npm run find) or build it out of a photograph (npm run photo3d, step 3)
   - a surface that looks false: wrong material, too large pattern, too dark, plastic. OPEN downloads/materials.jpg:  npm run materials -- --pick 3=B   or  --scale 3=0.5
+  - a sign or screen that is empty, or whose writing is wrong, cut off or mirrored
   - an empty place: bare worktops, bare walls, an empty corner, no plant, nothing on the table. People live here: add things (npm run find, "on": "...")
   - colours that do not belong together (quiet materials and ONE accent colour that comes back two or three times), light that is too dark or yellow ("downlights": 0 to 2), or a sunny room whose lamps wash out all shadows ("lamps": "evening")
   - a wish that one does not see: ${line('Wishes')}

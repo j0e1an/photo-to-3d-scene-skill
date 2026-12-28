@@ -12,12 +12,15 @@ interface Opens extends Common {
   radius?: number
   near?: [number, number] // x, z. Default: the thing itself
   hold?: number // seconds it stays open
+  with?: string // opens while this thing (a drive) stands at its stop: platform doors, train doors. Then trigger does not count
+  rides?: string // goes along with this thing
 }
 export type Move =
   | (Opens & { kind: 'slide'; by: [number, number, number] }) // moves by x, y, z: doors, lifts, drawers
   | (Opens & { kind: 'swing'; hinge: [number, number]; angle: number }) // turns about an upright axis at x, z
   // follows points [x, z] on the floor with its front (+z) ahead. stops: `at` = metres from the start of the path
-  | (Common & { kind: 'drive'; path: [number, number][]; speed: number; accel: number; every: number; first?: number; stops?: { at: number; seconds: number }[] })
+  // keeps: it does not turn into the direction of the path
+  | (Common & { kind: 'drive'; path: [number, number][]; speed: number; accel: number; every: number; first?: number; keeps?: boolean; stops?: { at: number; seconds: number }[] })
   | (Common & { kind: 'spin'; rpm: number }) // turns all the time about its own upright axis: fans, displays
 
 export const MOVES: Move[] = [

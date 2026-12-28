@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { MeshBVH } from 'three-mesh-bvh'
 import { VIEWS } from '../src/config'
 import { loadPrintAssets } from '../src/engine/draw'
-import type { Builder } from '../src/engine/kit'
+import { arts, type Builder } from '../src/engine/kit'
 import { LAYOUT } from '../src/layout'
 import { buildMoving, buildStatic, floorAt } from '../src/scene'
 
@@ -172,6 +172,23 @@ export async function stands() {
     ;[hid, all] = got[k]
     if (all && hid / all > 0.3) buried.push({ name: title(names[o]), part: hid / all, at })
   }
+  // signs and screens that glow and show nothing; pictures that were made and hang nowhere
+  const blank = new Map<string, number>(), hung = new Set<unknown>()
+  for (const q of all.flatMap((a) => [a, ...a.swarms.map((s) => s.b)])) for (const k of q.buckets.values()) {
+    if (k.surf.canvas) hung.add(k.surf.canvas)
+    if (!(k.surf.gain > 0) || k.surf.canvas || k.surf.nee || k.surf.sky) continue
+    let o = 0
+    for (let i = 0; i < k.idx.length; i += 3) {
+      while (o + 1 < k.own.length && k.own[o + 1][0] <= i) o++
+      A.fromArray(k.pos, k.idx[i] * 3); B.fromArray(k.pos, k.idx[i + 1] * 3); C.fromArray(k.pos, k.idx[i + 2] * 3)
+      N.crossVectors(B.clone().sub(A), C.clone().sub(A))
+      const s = N.length() / 2, n = title(k.own[o]?.[1] ?? '')
+      // the edge of a thin lamp is no screen: a panel is higher than 8 cm
+      if (n && s > 0.02 && Math.abs(N.y) < s * 0.6 && Math.max(A.y, B.y, C.y) - Math.min(A.y, B.y, C.y) > 0.08) blank.set(n, (blank.get(n) ?? 0) + s / 2)
+    }
+  }
+  const empty = [...blank].filter(([n, s]) => s > 0.12 && !/lamp|light|strip|tube|lantern|candle|fire|stove|window|sun|moon|neon|train|sconce|chandelier|pendant|bulb|oven|aquarium/i.test(n)).map(([name, area]) => ({ name, area })),
+    unhung = [...arts].filter(([id, c]) => !hung.has(c) && !LAYOUT.some((p) => p.opts?.art === id)).map(([id]) => id)
   // cameras: the first one belongs to the photograph and may stand outside
   const cameras: { name: string; at: number[]; why: string }[] = [],
     views = Object.values(VIEWS)
@@ -194,5 +211,5 @@ export async function stands() {
     if (back / n > 0.12) cameras.push({ name: w.name, at: w.pos as number[], why: 'stands inside something: one sees its inner side' })
     else if (close / n > 0.25) cameras.push({ name: w.name, at: w.pos as number[], why: `has something less than 0.7 m before it on ${Math.round((close / n) * 100)} % of the picture` })
   }
-  return { floats: [...floats.values()].sort((a, c) => Math.max(...c.size) * c.count - Math.max(...a.size) * a.count), cameras, buried, views: views.length, cell }
+  return { floats: [...floats.values()].sort((a, c) => Math.max(...c.size) * c.count - Math.max(...a.size) * a.count), cameras, buried, empty, unhung, views: views.length, cell }
 }

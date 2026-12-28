@@ -1,6 +1,7 @@
 // The shapes for rough.mjs: a simple but recognizable model of each thing, used by `npm run panel`. Metres. All coordinates are inside the thing:
 // x to the right, z towards you, both 0 in its middle; y = height above its FOOT. The directions are those of the room (a thing on the right wall reaches towards -x).
 import { repeat, terraces, bay } from './architecture.mjs'
+import { poster, signPicture } from './kits.mjs'
 import * as T from 'three'
 export const chrome = { metalness: 0.6, roughness: 0.25 }
 /** A padded body: rounded all round, and its faces bulge like stuffed cloth. It fills w x h x d exactly. puff 0 = flat faces, 0.3 = full cushion */
@@ -209,6 +210,22 @@ export function kit(group) {
     bay: spec => bay(k.box,spec),
     stadiumStand: spec => terraces(k.box,spec),
     stairFlight: spec => terraces(k.box,spec,false),
+    /** builds with the front to +z and turns it: facing('-x', (q) => q.box(...)) */
+    facing,
+    /** a flat picture, w x h, y = its lower edge, its front to +z. pic = a canvas, or  k.write(['出口 A', 'Exit A'], w, h, { colour, ink, arrow }) . glow = light behind it, back = seen from behind (-z) */
+    picture: (pic, w, h, x = 0, y = 0, z = 0, { glow = 0, back = false, turn = back ? Math.PI : 0, rough = 0.35 } = {}) => {
+      const t = pic ? new T.CanvasTexture(pic) : null
+      if (t) t.colorSpace = T.SRGBColorSpace
+      const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshStandardMaterial({ color: '#ffffff', map: t, roughness: rough, side: T.FrontSide, ...(glow ? { emissive: '#ffffff', emissiveMap: t, emissiveIntensity: glow } : {}) }))
+      m.position.set(x, y + h / 2, z)
+      m.rotation.y = turn
+      group.add(m)
+      return m
+    },
+    /** writing for k.picture: sign (default) or a poster with { poster: true } */
+    write: (text, w, h, o = {}) => (o.poster ? poster : signPicture)({ ...o, text }, w, h),
+    /** a printed box: packet, carton */
+    packet: (pic, w, h, d, x = 0, y = 0, z = 0) => { const t = pic ? new T.CanvasTexture(pic) : null; if (t) t.colorSpace = T.SRGBColorSpace; const m = new T.Mesh(new T.BoxGeometry(w, h, d), new T.MeshStandardMaterial({ color: '#ffffff', map: t, roughness: 0.5 })); m.position.set(x, y + h / 2, z); group.add(m); return m },
     T, group, chrome,
     /** width (x), height (y), depth (z), colour, middle x, height of its underside, middle z, material: {metalness, roughness, emissive, emissiveIntensity, opacity, transparent} */
     box: (w, h, d, c, x = 0, y = 0, z = 0, o) => put(new T.BoxGeometry(w, h, d), c, x, y + h / 2, z, o),

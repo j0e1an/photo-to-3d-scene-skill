@@ -82,6 +82,31 @@ export async function walk(notNeeded: string[]) {
       if (b.p.walkTo) bad.push(`nobody can walk up to ${b.n} at x ${b.p.x}, z ${b.p.z}`)
       else if ((b.p.y ?? 0) <= 0.4 && used(b.n) && !notNeeded.includes(b.n.toLowerCase()) && !boxes.some((o) => o !== b && o.n === b.n && near(o))) bad.push(`nobody can walk up to ${b.n} at x ${b.p.x}, z ${b.p.z}`)
     }
+  // from a to b in a straight line, with the real walker
+  const straight = (a: At, b: [number, number]) => {
+    w.view({ name: '', pos: [a[0], a[1] + 1.6, a[2]], look: [b[0], a[1] + 1.6, b[1]] } as never, true)
+    const far = Math.hypot(b[0] - a[0], b[1] - a[2])
+    key('keydown')
+    for (let t = 0; t < far / 1.5 + 6 && Math.hypot(w.pos.x - a[0], w.pos.z - a[2]) < far - 0.05; t += 1 / 30) w.update(1 / 30)
+    key('keyup')
+    run(0.2)
+    return Math.hypot(w.pos.x - b[0], w.pos.z - b[1]) < 0.6 ? foot() : null
+  }
+  // gates are there to be walked through, not round
+  for (const b of boxes.filter((q) => (q.p.kit === 'gates' || /\b(ticket|fare|security|entry) ?(gates?|barriers?)\b|\bturnstiles?\b/i.test(q.n)) && !/sign|poster/i.test(q.n))) {
+    const { x0, x1, z0, z1 } = b.f, long = x1 - x0 > z1 - z0, y = b.p.y ?? 0
+    let open = 0
+    for (let u = (long ? x0 : z0) + 0.3; u < (long ? x1 : z1) - 0.2; u += 0.12) if (straight(long ? [u, y, z1 + 0.6] : [x1 + 0.6, y, u], long ? [u, z0 - 0.6] : [x0 - 0.6, u]) !== null) open++
+    if (!open) bad.push(`nobody gets THROUGH ${b.n}: the whole row is one solid block. In room.json: "kit": "gates". Elsewhere: one line in src/layout.ts for every pedestal, 0.7 m free between them`)
+  }
+  // stairs and escalators: down and up again on each
+  const house = Object.values(import.meta.glob('../src/room.ts', { eager: true, import: 'PLAN' }))[0] as { levels?: { depth: number; flights: { kind: string; x: number; z0: number; z1: number; runs: string }[] } } | undefined
+  for (const f of house?.levels?.flights ?? []) {
+    const D = house!.levels!.depth, d = Math.sign(f.z1 - f.z0), top: At = [f.x, 0, f.z0 - d * 0.6], low: At = [f.x, -D, f.z1 + d * 0.6]
+    if (f.runs !== 'up' && Math.abs((straight(top, [low[0], low[2]]) ?? 9) + D) > 0.1) bad.push(`nobody gets DOWN the ${f.kind} at x ${f.x}`)
+    if (f.runs !== 'down' && Math.abs(straight(low, [top[0], top[2]]) ?? 9) > 0.1) bad.push(`nobody gets UP the ${f.kind} at x ${f.x}`)
+  }
+  if (house?.levels && !spots.some((s) => s[1] < -1)) bad.push('from the start nobody gets to the floor below')
   // the measured camera of the photograph may stand where nobody can walk, if visitors enter elsewhere
   for (const n of VIEW_KEYS.slice(1)) if (n !== Object.keys(VIEWS)[0] && flood(start(n), step, 6).length < 6) bad.push(`who chooses the view "${n}" is stuck there`)
   return { bad: [...new Set(bad)], m2, spots: spots.length, step }

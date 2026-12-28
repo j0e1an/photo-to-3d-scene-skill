@@ -155,6 +155,10 @@ export const envU = {
   avg: uniform(new THREE.Vector3(0.4, 0.4, 0.4)),
   gain: uniform(0.9),
   pos: ENV.pos,
+  // the room whose reflections are shown: with two floors the one the visitor is on
+  at: uniform(ENV.pos.clone()),
+  lo: uniform(ENV.lo.clone()),
+  hi: uniform(ENV.hi.clone()),
 }
 
 export async function loadProbes() {
@@ -196,7 +200,7 @@ export async function loadProbes() {
 export function probeMean(night: number) {
   const { nx, ny, nz, pitch, origin } = GRID,
     F = 2 + FRAMES,
-    c = envU.pos,
+    c = envU.at.value,
     out = new THREE.Vector3()
   let n = 0
   const at = [Math.round((c.x - origin.x) / pitch), Math.round((c.y - origin.y) / pitch), Math.round((c.z - origin.z) / pitch)]
@@ -332,12 +336,12 @@ class ProbeLight extends LightingNode {
       // mirror direction, bent to the normal on rough surfaces, parallax-corrected to the room box
       const v: N = (positionViewDirection as N).negate().reflect(normalView),
         r: N = (mix(v, normalView, pow(roughness, 4)) as N).normalize().transformDirection(TSL.cameraWorldMatrix)
-      const lo = vec3(ENV.lo.x, ENV.lo.y, ENV.lo.z),
-        hi = vec3(ENV.hi.x, ENV.hi.y, ENV.hi.z),
+      const lo: N = vec3(envU.lo as N),
+        hi: N = vec3(envU.hi as N),
         q: N = clamp(p, lo.add(0.02), hi.sub(0.02))
       const t: N = max(hi.sub(q).div(r), lo.sub(q).div(r)),
-        hit: N = q.add(r.mul(min(t.x, min(t.y, t.z)))).sub(vec3(envU.pos.x, envU.pos.y, envU.pos.z))
-      const dir: N = p.y.greaterThan(ENV.hi.y + 0.4).select(r, hit.normalize()) // other storeys: plain direction
+        hit: N = q.add(r.mul(min(t.x, min(t.y, t.z)))).sub(vec3(envU.at as N))
+      const dir: N = p.y.greaterThan(hi.y.add(0.4)).select(r, hit.normalize()) // other storeys: plain direction
       // localise: scale the single capture by how bright it really is here
       const local: N = clamp((base ?? e).div(envU.avg), vec3(0.02), vec3(3))
       let rad: N = pmremTexture(envU.tex, dir, roughness).mul(envU.gain).mul(local)

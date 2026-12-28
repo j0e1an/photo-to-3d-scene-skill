@@ -14,7 +14,7 @@ import type { Obstacle } from './scene'
 import { LAYOUT, type Place } from './layout'
 import { OBJECTS } from './objects'
 import { FLAT, blocks, footprint, moves } from './engine/motion'
-import { hasRough, rough } from './engine/rough'
+import { hasRough, kitPiece, rough } from './engine/rough'
 import { model } from './engine/models'
 import { P } from './engine/art'
 import { Builder, S, plan, print, type Surf } from './engine/kit'
@@ -94,13 +94,15 @@ export function placeAll(b: Builder, solid?: Obstacle[]) {
     if (p.model) {
       b.object(p.name, p.x, y, p.z, ry, () => model(b, p.model!, 0, 0, 0, 0, { height: p.size[1] }))
       lampLight(b, p, y)
-    } else if (p.ready) b.object(p.name, p.x, y, p.z, ry, () => make(b))
+    } else if (p.kit) b.at(p.x, y, p.z, ry, () => kitPiece(b, p))
+    else if (p.ready) b.object(p.name, p.x, y, p.z, ry, () => make(b))
     else {
       b.at(p.x, y, p.z, hasRough(p.shape ?? p.name) ? 0 : ry, () => rough(b, p.shape ?? p.name, p.size))
       lampLight(b, p, y)
     }
-    if (!solid || p.through || y > 1.9 || y + p.size[1] <= FLAT) continue // rugs, mats and lines are walked over
-    solid.push(footprint(p))
+    if (!solid || p.through || p.size[1] <= FLAT) continue // rugs, mats and lines are walked over
+    // each part has its own height: a sign over the way, a thing on the floor below
+    for (const q of p.blocks ?? [null]) solid.push({ ...(q ? { x0: p.x + q[0], x1: p.x + q[1], z0: p.z + q[2], z1: p.z + q[3] } : footprint(p)), y, h: p.size[1] })
   }
   b.owner = ''
   plan.placing = false

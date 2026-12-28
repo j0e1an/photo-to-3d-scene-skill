@@ -3,7 +3,10 @@ import * as THREE from 'three'
 import { VIEWS, VIEW_KEYS, type View } from '../config'
 import { stepIn } from './view'
 import { floorAt, type Obstacle } from '../scene'
+import { carry } from './levels'
 
+/** Does this box stand in the way of somebody whose feet are at the height y? */
+export const blocks = (o: Obstacle, y: number) => (o.h === undefined ? Math.abs((o.y ?? 0) - y) < 2 : (o.y ?? 0) < y + 1.7 && (o.y ?? 0) + o.h > y + 0.08)
 const EYE = 1.6,
   CROUCH = 1.05,
   R = 0.24
@@ -129,7 +132,7 @@ export class Walker {
     ])
       if (floorAt(x + dx, z + dz, this.floorY) === null) return null
     for (const o of this.solid)
-      if (Math.abs((o.y ?? 0) - y) < 2 && x > o.x0 - R && x < o.x1 + R && z > o.z0 - R && z < o.z1 + R) return null
+      if (blocks(o, y) && x > o.x0 - R && x < o.x1 + R && z > o.z0 - R && z < o.z1 + R) return null
     return y
   }
   update(dt: number) {
@@ -162,6 +165,15 @@ export class Walker {
       g = this.ground(this.pos.x, nz)
       if (g !== null) {
         this.pos.z = nz
+        this.floorY = g
+      }
+    }
+    // a moving stair takes the visitor along
+    const ride = carry(this.pos.x, this.pos.z, this.floorY) * dt
+    if (ride) {
+      const g = this.ground(this.pos.x, this.pos.z + ride)
+      if (g !== null) {
+        this.pos.z += ride
         this.floorY = g
       }
     }

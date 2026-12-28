@@ -215,7 +215,10 @@ export function crowd(b: Builder, name: string, places: { x: number; y: number; 
   ids.forEach((id, k) => b.many(`${name} ${id}`, groups[k], (c) => model(c, id, 0, 0, 0)))
 }
 
-const tiled = new Map<string, HTMLCanvasElement>()
+const tiled = new Map<string, HTMLCanvasElement>(),
+  canvasIds = new WeakMap<HTMLCanvasElement, string>()
+let canvasCount = 0
+const idOfCanvas = (c: HTMLCanvasElement) => canvasIds.get(c) ?? (canvasIds.set(c, 'canvas' + ++canvasCount), canvasIds.get(c)!)
 /** Has the surface a border? Then one can look behind it. */
 function isOpen(g: THREE.BufferGeometry) {
   const p = g.attributes.position,
@@ -306,7 +309,7 @@ export function three(b: Builder, root: THREE.Object3D, o: { height?: number; su
           nv = Math.min(6, Math.max(1, Math.ceil(v1 - 1e-3) - ov)),
           s = Math.min(1, 1024 / Math.max(pic.width, pic.height), 2048 / Math.max(nu * pic.width, nv * pic.height)),
           [w, h] = [Math.max(1, Math.round(pic.width * s)), Math.max(1, Math.round(pic.height * s))],
-          key = [m.map.uuid, nu, nv].join('|')
+          key = [pic instanceof HTMLCanvasElement ? idOfCanvas(pic) : m.map.uuid, nu, nv].join('|')
         let c = tiled.get(key)
         if (!c) {
           const [all, p] = paper(w * nu, h * nv)
@@ -314,7 +317,8 @@ export function three(b: Builder, root: THREE.Object3D, o: { height?: number; su
           tiled.set(key, (c = all))
         }
         for (let i = 0; i < uv.count; i++) uv.setXY(i, Math.min(1, Math.max(0, (uv.getX(i) - ou) / nu)), Math.min(1, Math.max(0, (uv.getY(i) - ov) / nv)))
-        surf = { ...print(c, rough), color: colour, metal, cut: m.alphaTest > 0 || m.transparent }
+        const shine = m.emissive && m.emissive.r + m.emissive.g + m.emissive.b > 0.1 ? Math.min(3, m.emissiveIntensity) : 0 // light box, screen, lit sign
+        surf = { ...print(c, rough, shine, shine ? 'sign' : undefined), color: colour, metal, cut: m.alphaTest > 0 || m.transparent }
       } else {
         const e = m.emissive && Math.max(m.emissive.r, m.emissive.g, m.emissive.b) > 0.05 ? m.emissiveIntensity : 0
         // a glowing globe or bulb is a real lamp: it lights the room and throws shadows

@@ -410,14 +410,14 @@ const judged = title => {
 Run:  npm run try -- 01     then     npm run judge
 It measures your room against the approved one and against what real things are like (hollows, mirrors, glass, round shapes, holes in walls, black places, wrong colours). It names each fault, the worst first.
 OPEN shots/judge/faults.jpg if there are faults. Then npm run next.`)
-  if (!j.ok && (j.still ?? 0) < (calm ? 8 : 3)) say(`${title}: repair what the judge found (${j.points} of 100 points)`, `
+  if (!j.ok && (j.still ?? 0) < 2) say(`${title}: repair what the judge found (${j.points} of 100 points)`, `
 ${j.faults.slice(0, 4).map((f, i) => `${i + 1}. ${f.kind.toUpperCase()}: ${f.thing}\n   ${f.text}`).join('\n')}${j.faults.length > 4 ? `\n(${j.faults.length - 4} more: npm run judge shows them)` : ''}
 
 Repair ALL of these in one go, THEN take one picture: a picture costs more time than a repair. Find the cause in the files, not in the test:
   shape, hollow, mirror, glass, too square -> ${sculta ? 'models/<name>.sculta , npm run sculta -- <name>     (npm run sculta -- --help-language shows the words)' : 'models/<name>.cad.mjs , npm run cad -- <name>     (npm run cad shows the words)'}
   place -> src/layout.ts     hole in the wall, black hole, building -> src/scene.ts     colour -> the lamps and walls first
 Then:  npm run try -- 01     npm run judge
-Worse than before?  npm run judge -- --back   puts the best state back. Nothing helps for one thing after three tries: ready: false in src/layout.ts, the approved simple model is better than a wrong one.
+Worse than before?  npm run judge -- --back   puts the best state back. Two tries without more points: npm run next goes on by itself, do not try a third time. Nothing helps for one thing: ready: false in src/layout.ts, the approved simple model is better than a wrong one.
 Only if a real photograph shows that the judge is wrong: write  ON PURPOSE: <photograph and why>  into the last column of the row of this thing in BRIEF.md. The user reads that in the report.`)
 }
 /** asked once at each of these points; the final test asks again */

@@ -149,6 +149,7 @@ async function start() {
   light.mood(night)
   // the room may be cut open for a camera behind the wall; mirrors must still see the whole room
   const capture = () => {
+    light.storey(cam.position.y)
     const cut = all.enabled
     all.enabled = false
     light.capture(night, hide)
@@ -234,7 +235,7 @@ async function start() {
       light.mood(night)
       if (evening) light.day((sunAt = sunSeen = night))
     }
-    if (night === target && captured !== target) {
+    if ((night === target && captured !== target) || light.storey(cam.position.y)) {
       captured = target
       capture()
     }

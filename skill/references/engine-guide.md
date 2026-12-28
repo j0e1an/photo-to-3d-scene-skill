@@ -169,6 +169,12 @@ For anything else (escalators, water wheels, a swinging sign) write it by hand:
 
 Example: `examples/station/src/ascent.ts`. Checklist: opening cut in slab and beams; `GRID.ny` covers both levels; `bakeCell` skips the solid parts; a second `REFLECTORS` entry with its `y`; `floorAt` uses the third argument; railings round the opening; `y` in the `solid` boxes upstairs.
 
+## Two floors and ready kits
+
+`src/engine/levels.ts` (written by `npm run room` from `below`, `joins`, `pits` in `room.json`): y = 0 is the upper floor, the lower one lies at `-PLAN.levels.depth`. `floorOf()` finds the floor under the visitor, `carry()` moves them along on an escalator. A solid may have a height: `{ x0, x1, z0, z1, y, h }`; it only blocks somebody whose body is between `y` and `y + h`.
+
+`scripts/kits.mjs` draws the kits. In `src/layout.ts` such a line has `kit`, `opts`, `part` and `blocks` (what one cannot walk through, for example each pedestal of the ticket gates). In `src/moves.ts` a door opens `with` a train and `rides` along with it.
+
 ## Downloaded assets
 
 `npm run find -- model|texture|sky "words"` searches these collections together (no account needed) and makes `downloads/sheet.jpg`. If one is down, the others still answer.

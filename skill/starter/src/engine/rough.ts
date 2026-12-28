@@ -1,6 +1,8 @@
 // The simple model of a thing (rough.mjs, approved with the panel) stands in the room until the finished one in src/objects.ts takes its place.
 import * as THREE from 'three'
-import { type Builder, S, studio, type Surf } from './kit'
+import { arts, type Builder, S, studio, type Surf } from './kit'
+import type { Place } from '../layout'
+import { KITS, drawKit } from '../../scripts/kits.mjs'
 import { three } from './models'
 
 type Make = (k: unknown, size?: [number, number, number]) => void
@@ -48,3 +50,14 @@ export function simple(b: Builder, name: string, surfaces: Record<string, Surf |
   for (const c of by.keys()) if (!met.has(c)) throw new Error(`K.simple: "${name}" has no piece in #${c.toString(16).padStart(6, '0')}. It has: ${[...met].map((c) => '#' + c.toString(16).padStart(6, '0')).join(', ')}`)
 }
 export const hasRough = (name: string) => !!shapes?.[list?.things?.find((t) => t.name === name)?.shape ?? name]
+
+export const isKit = (name?: string) => !!name && name in KITS
+/** A finished piece (scripts/kits.mjs): sign, gates, train ... Its size is given along its front. */
+export function kitPiece(b: Builder, p: Place) {
+  if (!kit) return
+  const g = new THREE.Group(),
+    id = p.opts?.art as string | undefined
+  if (id && !arts.has(id)) throw new Error(`${p.name}: picture "${id}" does not exist. Write it into art.json and run: npm run paint`)
+  drawKit(kit(g), p.kit!, p.size, p.opts ?? {}, p.part ?? '', id ? arts.get(id) : null)
+  three(b, g)
+}

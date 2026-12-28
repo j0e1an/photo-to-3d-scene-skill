@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { type Builder, S, type Surf } from './kit'
 import * as K from '../build'
 import type { Obstacle } from '../scene'
+import { type Levels, type Rect, storeys, strips, tunnelTop } from './levels'
 
 export type Side = 'back' | 'front' | 'left' | 'right'
 export interface RoomOpening { kind: 'window' | 'door' | 'glass door'; wall: Side; at: number; width: number; sill: number; top: number; colour: string; frame: string }
@@ -17,15 +18,20 @@ export interface RoomPlan {
   walls: Record<Side, string>
   openings: RoomOpening[]
   downlights: number // strength, 0 = none
+  strips?: boolean // rows of long lamps instead of round ones
+  levels?: Levels | null // a second floor below
+  below?: { floor: string; ceiling: string; walls: Record<Side, string>; pit: string }
   outside: string | null // panorama photograph seen through the windows
 }
 const hex = (c: string) => parseInt(c.slice(1), 16),
   OUT = 0.2
 
-export function shell(b: Builder, r: RoomPlan, _solid?: Obstacle[]) {
+export function shell(b: Builder, r: RoomPlan, solid: Obstacle[] = []) {
   const trim = S(hex(r.trim), 0.5),
     { x: W, z: L, h: H } = r
-  b.span(S(hex(r.floor), 0.32, 0, { kind: 'paint', floor: true }), -W, W, -0.06, 0, -L, L, 0)
+  const upper = S(hex(r.floor), 0.32, 0, { kind: 'paint', floor: true })
+  if (r.levels && r.below) lower(b, r, r.levels, r.below, upper, solid)
+  else b.span(upper, -W, W, -0.06, 0, -L, L, 0)
   const sides: [Side, 'x' | 'z', number, number, 1 | -1][] = [['back', 'x', -L, W, -1], ['front', 'x', L, W, 1], ['left', 'z', -W, L, -1], ['right', 'z', W, L, 1]]
   for (const [side, axis, at, half, out] of sides) {
     const mine = r.openings.filter((o) => o.wall === side),
@@ -54,10 +60,13 @@ export function shell(b: Builder, r: RoomPlan, _solid?: Obstacle[]) {
       b.portals.push({ c: V(o.at, (o.sill + o.top) / 2, at + out * 0.02), u: V(o.width / 2, 0, 0), v: V(0, (o.top - o.sill) / 2, 0), n: V(0, 0, -out) })
     }
   }
-  b.indoors.set(new THREE.Vector3(-W, 0, -L), new THREE.Vector3(W, H, L))
+  b.indoors.set(new THREE.Vector3(-W, r.levels ? -r.levels.depth : 0, -L), new THREE.Vector3(W, H, L))
   // the roof reaches over the walls, or the sun shines through the joint
   b.span(S(hex(r.ceiling), 0.9), -W - OUT, W + OUT, H, H + 0.2, -L - OUT, L + OUT, 0)
-  if (r.downlights > 0) {
+  if (r.downlights > 0 && r.strips) {
+    strips(b, W, L, H, r.downlights)
+    if (r.levels) strips(b, W, L, -r.levels.depth + r.levels.h, r.downlights, r.levels.holes)
+  } else if (r.downlights > 0) {
     const nx = Math.max(1, Math.round((2 * W) / 2.3)), nz = Math.max(1, Math.round((2 * L) / 2.3)) // few and strong: many weak ones wash out each other's shadows
     for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) K.downlight(b, -W + (2 * W * (i + 0.5)) / nx, -L + (2 * L * (j + 0.5)) / nz, H, 'alt', 0xffeedd, r.downlights)
   }
@@ -69,6 +78,27 @@ export function shell(b: Builder, r: RoomPlan, _solid?: Obstacle[]) {
     b.span(hedge, -R, R, -0.2, 1.75, s * R - 0.4, s * R + 0.4, 0.15)
     b.span(hedge, s * R - 0.4, s * R + 0.4, -0.2, 1.75, -R, R, 0.15)
   }
+}
+
+/** The lower floor: its walls with the mouths of the tunnels, and all that joins the two. */
+function lower(b: Builder, r: RoomPlan, v: Levels, c: NonNullable<RoomPlan['below']>, upper: Surf, solid: Obstacle[]) {
+  const { x: W, z: L } = r, D = v.depth, wallOf = (s: Side) => S(hex(c.walls[s]), 0.6), top = tunnelTop(r)
+  storeys(b, r, { floor: upper, low: S(hex(c.floor), 0.32, 0, { kind: 'paint', floor: true }), ceiling: S(hex(c.ceiling), 0.9), pit: S(hex(c.pit), 0.95) }, solid)
+  for (const [side, z, o] of [['back', -L, -1], ['front', L, 1]] as [Side, number, number][]) {
+    const mouths: Rect[] = v.pits.filter((p) => p.tunnel > 0 && Math.abs((o < 0 ? p.z0 : p.z1) - z) < 0.05).sort((p, q) => p.x0 - q.x0), z0 = Math.min(z, z + o * OUT), z1 = Math.max(z, z + o * OUT)
+    let from = -W - OUT
+    for (const m of mouths) {
+      b.span(wallOf(side), from, m.x0, -D, -0.06, z0, z1, 0)
+      b.span(wallOf(side), m.x0, m.x1, top, -0.06, z0, z1, 0)
+      from = m.x1
+    }
+    b.span(wallOf(side), from, W + OUT, -D, -0.06, z0, z1, 0)
+  }
+  b.span(wallOf('left'), -W - OUT, -W, -D, -0.06, -L, L, 0)
+  b.span(wallOf('right'), W, W + OUT, -D, -0.06, -L, L, 0)
+  // skirting, where no pit is
+  const trim = S(0x6d7173, 0.5)
+  for (const s of [-1, 1]) if (!v.pits.some((p) => (s < 0 ? p.x0 < -W + 0.05 : p.x1 > W - 0.05))) b.span(trim, s < 0 ? -W : W - 0.014, s < 0 ? -W + 0.014 : W, -D, -D + 0.12, -L, L)
 }
 
 function opening(b: Builder, o: RoomOpening, put: (s: Surf, a: number, c: number, y0: number, y1: number, i0: number, i1: number, bevel?: number) => void, axis: 'x' | 'z', mid: number) {

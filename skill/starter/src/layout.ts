@@ -13,6 +13,10 @@ export interface Place {
   shape?: string // the function in rough.mjs, when it has another name
   walkTo?: boolean // true: a visitor must get there. false: need not (behind a counter). Left out: decided by its name, furniture and doors must be reachable
   through?: boolean // one can walk through or under it (hanging signs, lamps, mats)
+  kit?: string // a finished piece of scripts/kits.mjs, with its options and, if it has several, the part
+  opts?: Record<string, unknown>
+  part?: string
+  blocks?: number[][] // what one cannot walk through, when it is not the whole box: [x0, x1, z0, z1] from its middle
   floats?: string // it hangs free on purpose: why (balloon, bird)
 }
 export const LAYOUT: Place[] = [
