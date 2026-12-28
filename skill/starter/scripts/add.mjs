@@ -40,7 +40,7 @@ if (kind === 'remove') {
   for (const id of ids) {
     try {
       const place = sourceOf(id),
-        v = place.kinds.includes(kind) && /^[\w-]+$/.test(id) && (await place.list(kind, id.slice(place.prefix.length))).find((x) => x.id === id)
+        v = place.kinds.includes(kind) && /^[\w-]+$/.test(id) && ((await place.list(kind, id.slice(place.prefix.length))).find((x) => x.id === id) ?? (await place.list(kind, id.slice(place.prefix.length).replace(/\d+\w*$/, ''))).find((x) => x.id === id))
       if (!v) throw new Error(`"${id}" does not exist. Copy the id exactly from "npm run find -- ${kind} ...".`)
       if (v.tris > 120000) throw new Error(`${id} has ${v.tris} triangles, more than a browser scene can afford (120000). Choose another.`)
       const got = await fetchAsset(kind, id)

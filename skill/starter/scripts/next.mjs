@@ -1,5 +1,5 @@
 // npm run next   Says what to do now, and only that. It reads the files and test results, so finished steps are recognised by themselves.
-import { LOCK, matched as currentMatch, checkedPanel, checkedRoute, layoutStamp, lockedStamp } from './gates.mjs'
+import { LOCK, matched as currentMatch, checkedPanel, checkedRoute, locked, lockedStamp, roomStamp } from './gates.mjs'
 import { decision } from './decision.mjs'
 import { layoutFirst, role, usable } from './evidence.mjs'
 import { existsSync, readFileSync, readdirSync, copyFileSync, mkdirSync, writeFileSync } from 'node:fs'
@@ -157,9 +157,9 @@ ${match && !match.ok ? 'The last run did not pass. Run npm run regions. Largest 
 if (blanks(plan)) say('4 of 9, part C: where, when, what, who, how', `
 Fill in the upper part of BRIEF.md (${blanks(plan)} blanks left). Write whole sentences: they become pictures in the next part, and every later decision is taken from them.`)
 const panel = result('panel')
-if (lockedStamp() && lockedStamp() !== layoutStamp()) say('back to the approved layout', `
-You changed places, sizes, shapes or colours in panel.json or rough.mjs. They are approved and painted, and the room is built after them: changing them now would mean to paint and build again.
-Run:  npm run panel -- --back     Then make the change you wanted in the ROOM: shapes in models/ and src/objects.ts, small things in src/layout.ts, colours and patterns with npm run materials.`)
+if (lockedStamp() && !locked()) say('back to the approved layout', `
+You changed places, sizes or colours in panel.json. They are approved and painted, and the room is built after them: changing them now would mean to paint and build again.
+Run:  npm run panel -- --back     Then make the change you wanted in the ROOM: shapes in rough.mjs (that is allowed), models/ and src/objects.ts, small things in src/layout.ts, colours and patterns with npm run materials.`)
 if (layoutFirst && !(checkedPanel() && matched)) {
   if (!checkedPanel() || !existsSync('refs/invented/main.png')) say('4 of 9, part B: design the whole place in 3D', `
 ${panel?.faults?.length ? 'Not yet: ' + panel.faults.join(' / ') : ''}
@@ -204,7 +204,7 @@ Write ## Regional review in REVIEW.md. Missing: ${incomplete.map(m=>m.name).join
 One line per region, for example - left: <visible subject, model difference, correction or uncertainty>.
 No reliable calibration points in: ${match.regional.filter(g=>g.state==='UNVERIFIED').map(g=>g.name).join(', ') || 'none'}. Verify visually and disclose uncertainty. Do not make up dimensions.
 If the visible structure is wrong, repair the geometry, run npm run panel again and refresh these notes. See references/architecture.md.`)
-const planDecision = decision('plan')
+const planDecision = decision('plan', locked())
 if (planDecision.state === 'revise') say('4 of 9: revise the plan', `Requested changes: ${planDecision.words}. Fix panel.json or rough.mjs, rerun npm run panel and show the revised views. Do not proceed on a rejection.`)
 if (open_(7) || planDecision.state === 'pending') say('4 of 9, part D: show the panel to the user', `
 ${layoutFirst ? `Show the user ${process.cwd()}/refs/invented/painted.jpg (the layout and the GENERATED picture made from it) and` : 'Open shots/inspect/panel.jpg and note mismatches first, especially regions with no reliable landmarks. Show the user'} ${process.cwd()}/refs/invented/sheet.jpg (the plan), use.jpg beside it if available (what the people in the room see) and, if you made it, mood.jpg beside it (the same with real materials). Say what differs from the photograph and which places are guessed. Ask in one message:
@@ -266,8 +266,14 @@ if (calm) printed('4 of 9, part G')
 // from here on the room is built after the approved layout
 if (layoutFirst && checkedPanel() && !lockedStamp()) {
   mkdirSync(LOCK, { recursive: true })
-  for (const f of ['panel.json', 'rough.mjs']) copyFileSync(f, `${LOCK}/${f}`)
-  writeFileSync(LOCK + '/stamp', layoutStamp())
+  for (const f of ['panel.json', 'rough.mjs']) if (existsSync(f)) copyFileSync(f, `${LOCK}/${f}`)
+  writeFileSync(LOCK + '/stamp', roomStamp())
+  // the places are known already: nobody types them again
+  const rowsReady = read('refs/invented/layout.txt'), file = read('src/layout.ts')
+  if (rowsReady.trim() && !/^\s*\{ *name:/m.test(file)) {
+    writeFileSync('src/layout.ts', file.replace(/(export const LAYOUT: Place\[\] = \[\n)/, (m) => m + rowsReady.trimEnd() + '\n'))
+    console.log('src/layout.ts is written: every thing of the approved layout stands at its place. Do not type it again; only add what is missing.')
+  }
 }
 
 // 5 ---------------------------------------------------------------- empty building with light
@@ -278,7 +284,7 @@ const inScene = n => new RegExp(`b\\.object\\((['"\`])${n.replace(/[.*+?^${}()|[
 if (homeless.length) say('5 of 9, part A: the construction plan', `
 Decide where every thing stands BEFORE building any of it. Write one line for each in src/layout.ts: place (x, z), height of its foot (y), turn (ry), size, ready: false.
 Missing: ${homeless.map(r => r[0]).join(', ')}
-Start with refs/invented/layout.txt if it exists: the approved places of the panel, ready to copy (use the names of the table in BRIEF.md). The measured points in match.json say where the large things are. A thing that repeats gets one line for each place, all with the same name.
+The approved things of the panel are in src/layout.ts already: leave their lines as they are and add only what is missing. Architecture (ceiling, skirting, cornice) needs no line here and no row in BRIEF.md: it is built in src/scene.ts. The measured points in match.json say where the large things are. A thing that repeats gets one line for each place, all with the same name.
 First correct GRID and ENV in src/config.ts, because the plan uses them: the edges of the room in the metres of match.json and panel.json. Do not move the room to put 0 in its middle. Then run  npm run plan  and OPEN shots/plan.jpg.`)
 if (!checkedRoute()) say('5 of 9, part A: the construction plan', `
 Mark each visitor destination walkTo: true. Keep the measured first VIEWS camera. If needed put a separate walkable entry first in VIEW_KEYS. Model real openings with separate solid sections. Never set through: true on solid obstacles.

@@ -16,9 +16,10 @@ function fingerprint(stage) {
   }
   return h.digest('hex')
 }
-export function decision(stage) {
+/** kept = the approved layout is locked: a repaired shape does not ask the user again */
+export function decision(stage, kept = false) {
   const record = JSON.parse(read(file(stage)).toString() || 'null')
-  return record && record.hash === fingerprint(stage) ? record : { state: 'pending' }
+  return record && (record.hash === fingerprint(stage) || (kept && record.state !== 'revise')) ? record : { state: 'pending' }
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [stage, state, ...words] = process.argv.slice(2)

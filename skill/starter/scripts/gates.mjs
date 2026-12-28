@@ -24,9 +24,13 @@ export const panelStamp = () => seenPlan(['rough.mjs','src/match.ts','match.json
 export const routeStamp = () => digest(['src/config.ts','src/layout.ts','src/moves.ts','src/match.ts'])
 /** the layout that a painted main picture belongs to */
 export const layoutStamp = () => seenPlan(['rough.mjs'])
+/** what is approved for good: the room, the camera, and the place, size and colour of each thing. NOT its shape in rough.mjs: a table leg may still be repaired */
+export const roomStamp = () => seenPlan([])
 /** once the room is being built, the approved layout is kept here and does not change any more */
 export const LOCK = 'status/locked'
 export const lockedStamp = () => (layoutFirst && existsSync(LOCK + '/stamp') ? readFileSync(LOCK + '/stamp', 'utf8') : null)
+/** true while the room is built after the approved layout and nobody moved anything in panel.json */
+export const locked = () => !!lockedStamp() && lockedStamp() === roomStamp()
 /** "I am away, decide yourself" is no wish for a certain change */
 export const vague = t => /not available|(i am|i'm) (away|busy)|every (design )?(choice|decision)|(choose|decide|choice|work)[^.;]{0,20}(your ?self|on your own)|on your own|keep going|you decide|up to you|as you like/i.test(t)
 export function matched(id) {
@@ -36,6 +40,7 @@ export function matched(id) {
 }
 export function checkedPanel() {
   const panel = result('panel')
+  if (locked() && panel?.ok) return true
   return panel?.ok && (layoutFirst || panel.metrics?.length) && panel.model && !!panel.signature && panel.signature === panelStamp()
 }
 export function checkedRoute() {

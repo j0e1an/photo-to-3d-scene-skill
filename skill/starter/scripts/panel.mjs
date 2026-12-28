@@ -2,7 +2,7 @@
 // npm run panel -- --real    afterwards, if wanted: an image model gives these four views real materials: refs/invented/mood.jpg. Only a mood; it decides nothing.
 // npm run panel -- --paint   only with "Start: layout" in CHOICE.md: paints the main view of the layout as a photograph. It becomes the main picture, refs/NN.jpg. --use=NN goes back to an earlier one.
 // Reads panel.json (what stands where, in metres) and rough.mjs (a simple, recognizable shape for each thing). All views come from one model, so they show ONE place.
-import { LOCK, cameraStamp, layoutStamp, lockedStamp, panelStamp, matched, vague } from './gates.mjs'
+import { LOCK, cameraStamp, layoutStamp, locked, lockedStamp, panelStamp, matched, vague } from './gates.mjs'
 import { inspect } from './inspection.mjs'
 import { viewFaults } from './visibility.mjs'
 import { layoutFirst, requirePhoto, role } from './evidence.mjs'
@@ -60,12 +60,17 @@ Also: k.cyl  k.tube  k.ball  k.lathe  k.cloth (curtains)  k.vessel (bathtub, sin
 // the approved layout is locked while the room is built: changing it again and again costs a new picture each time
 if (process.argv.includes('--back')) {
   if (!lockedStamp()) (console.error('STOP: no layout is locked yet.'), process.exit(1))
-  for (const f of ['panel.json', 'rough.mjs']) copyFileSync(`${LOCK}/${f}`, f)
-  console.log('panel.json and rough.mjs are the approved ones again. Now repair the ROOM (src/, models/), not the plan.')
+  copyFileSync(`${LOCK}/panel.json`, 'panel.json') // repaired shapes in rough.mjs stay
+  console.log('panel.json is the approved one again. Now repair the ROOM (src/, models/), not the plan.')
 }
-if (lockedStamp() && lockedStamp() !== layoutStamp()) {
+if (locked()) {
+  // painting or checking again would only put the finished approval in doubt
+  console.log('The layout is approved, painted and locked. Nothing is painted again. A repaired shape in rough.mjs shows in the room:  npm run try -- 01     Go on with npm run next.')
+  process.exit(0)
+}
+if (lockedStamp()) {
   const words = existsSync('CHOICE.md') ? (readFileSync('CHOICE.md', 'utf8').match(/^- Layout change[^:\n]*: *(.+)$/m)?.[1] ?? '').trim() : ''
-  if (words.length < 12 || vague(words)) (console.error('STOP: the approved layout is locked, because its picture is painted and the room is being built after it. Places, sizes, shapes and colours in panel.json and rough.mjs stay.\n  npm run panel -- --back     brings the approved ones back. Then repair the room: src/layout.ts, src/objects.ts, models/, materials.\nOnly the user can order another layout. Then write their words into CHOICE.md:  - Layout change: "<what they want changed>"   ("decide yourself" is no such order)'), process.exit(1))
+  if (words.length < 12 || vague(words)) (console.error('STOP: the approved layout is locked, because its picture is painted and the room is being built after it. Places, sizes and colours in panel.json stay; shapes in rough.mjs may be repaired.\n  npm run panel -- --back     brings the approved one back. Then repair the room: src/layout.ts, src/objects.ts, models/, materials.\nOnly the user can order another layout. Then write their words into CHOICE.md:  - Layout change: "<what they want changed>"   ("decide yourself" is no such order)'), process.exit(1))
   rmSync(LOCK, { recursive: true, force: true })
   writeFileSync('CHOICE.md', readFileSync('CHOICE.md', 'utf8').replace(/^- Layout change/m, '- Layout changed'))
   console.log('The user ordered another layout: it is open again. Paint it anew when it is right.')
