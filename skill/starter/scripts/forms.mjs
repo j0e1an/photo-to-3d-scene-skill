@@ -16,5 +16,6 @@ export const FORMS = {
   },
   poster: { w: 832, h: 1184, ask: (d) => `${FLAT}Poster. ${d.look}.${d.text ? ` Large headline "${d.text}".` : ''} Clear layout with a few small lines.` },
   banner: { w: 1408, h: 512, ask: (d) => `${FLAT}Wide banner. ${d.look}.${d.text ? ` Large headline "${d.text}".` : ''}` },
+  mural: { w: 1408, h: 704, ask: (d) => `${FLAT}Artwork for a wall mosaic of a public building, large clear shapes, strong flat colours, no small detail, no letters. ${d.look}.` },
   picture: { w: 1024, h: 768, ask: (d) => `${d.look}. Fills the whole image, no frame.` },
 }

@@ -66,7 +66,7 @@ const server = rest.length ? await findServer() : null,
   how = server?.painter
 if (server && !how) console.log(`There is an image server, but no model on it that this script knows. Export a workflow in API format as comfy-workflow.json with "%PROMPT%", "%WIDTH%", "%HEIGHT%", "%SEED%" in place of the values.`)
 if (how) {
-  console.log(`Painting ${rest.length} pictures with ${how.name}. About 15 s each. If this is stopped, start it again: finished ones are kept.`)
+  console.log(`Painting ${rest.length} pictures with ${how.name}. About 15 s to 1 minute each, the first one up to 2 minutes (the model is loaded): wait. If this is stopped, start it again: finished ones are kept.`)
   for (const [i, d] of rest.entries())
     try {
       const t = Date.now()

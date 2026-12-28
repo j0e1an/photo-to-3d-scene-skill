@@ -6,6 +6,7 @@ import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { readAssets } from './asset-list.mjs'
+import { fact, never } from './known.mjs'
 import { KITS, LEAF, PARTS, doorsOf, lanes } from './kits.mjs'
 import { modelSize } from './model-size.mjs'
 import { record } from './status.mjs'
@@ -33,6 +34,7 @@ Smooth walls of a home are "paint"; "plaster" is rough. Light woods: colour #c9a
 The room: x to the right, z towards you, 0,0 = its middle. back = the wall far ahead (-z), front = behind you (+z), left (-x), right (+x).
 openings  kind: window, door, glass door. at = middle along its wall. The sun shines through the first window.
 lamps     "evening" = off by day: only the windows light the room, deep natural shadows (needs large windows). Left out: on by day too.
+signature the ONE thing by which everybody knows this place (its wall, its artwork) says "signature": true ; see FACTS.md
 things    model  = a downloaded thing (npm run add); its real size is known: give no size. "height": 0.9 only to correct it.
           no model = a function with the SAME name in rough.mjs draws it. size = [along x, height, along z] as it stands in the room.
           at     = [x, z] of its middle; several places: a list of them. against a wall: one number, the place along that wall (a kit: also several, [-6, 0, 6])
@@ -131,6 +133,7 @@ for (const t of r.things ?? []) {
   if (t.kit) {
     if (!KITS[t.kit]) { bad.push(`${n}: there is no kit "${t.kit}". There are: ${Object.keys(KITS).join(', ')}`); continue }
     if (/^(sign|picture|machines|shop|booth)$/.test(t.kit) && !t.art && !(Array.isArray(t.text) && t.text.some((s) => String(s).trim()))) { bad.push(`${n}: a ${t.kit} without writing is a blank board. "text": ["...", "..."]`); continue }
+    if (t.kit === 'mosaic' && !walls.length) { bad.push(`${n}: tiles need a wall: "against": "left"`); continue }
     if (t.kit === 'platform doors') {
       // everything follows from its train
       const v = r.things.find((q) => q.name === t.with && q.kit === 'train'), pit = v && pits.find((p) => v.at?.[0] > p.x0 && v.at[0] < p.x1)
@@ -144,6 +147,7 @@ for (const t of r.things ?? []) {
     const across = t.kit !== 'column' && t.size[0] < t.size[2] && !(t.kit === 'gates' && t.size[0] >= 1.1 && t.size[2] <= 2.2)
     if (t.kit === 'train' && !across) t.size = [t.size[2], t.size[1], t.size[0]]
     if (t.kit === 'train') {
+      if (t.size[1] < 3.5) { hint.push(`${n}: ${t.size[1]} m is too low to stand in, 3.6 m is taken (from the rails)`); t.size[1] = 3.6 }
       const pit = pits.find((p) => t.at?.[0] > p.x0 && t.at[0] < p.x1)
       if (!pit) { bad.push(`${n}: a train stands in a pit: "level": "below", "pits": [{ "rails": true, "tunnel": true, ... }] and "at": [the x of the pit, 0]`); continue }
       if (t.size[2] > 2 * L - 1) { bad.push(`${n}: longer than the platform (${(2 * L).toFixed(0)} m)`); continue }
@@ -159,7 +163,7 @@ for (const t of r.things ?? []) {
     const side = Math.abs(turn) === 90
     own = across || t.kit === 'train' ? [t.size[2], t.size[1], t.size[0]] : t.size
     foot = side ? [own[2], own[1], own[0]] : own
-    const { name: _n, kit: _k, at: _a, size: _s, face: _f, level: _l, against: _g, on: _o, y: _y, hangs: _h, drop: _d, is: _i, reach: _r, with: _w, doorsAt, every: _e, stay: _t, ...rest } = t
+    const { name: _n, kit: _k, at: _a, size: _s, face: _f, level: _l, against: _g, on: _o, y: _y, hangs: _h, drop: _d, is: _i, reach: _r, signature: _q, with: _w, doorsAt, every: _e, stay: _t, ...rest } = t
     opts = { ...rest, ...(doorsAt ? { at: doorsAt } : {}), ...(t.hangs ? { hung: t.drop ?? 0.001, both: t.both ?? true } : {}) }
     if (t.kit === 'gates') {
       if (own[0] < 1.1) { bad.push(`${n}: ${own[0]} m along its front is too short for one lane (1.2 m)`); continue }
@@ -227,7 +231,7 @@ for (const q of T) {
   if (!q.t.on && b.y0 - floor < 0.05 && Math.max(...q.foot) < 0.45 && q.foot[1] > 0.02 && !TINY.test(q.name)) bad.push(`${q.name} lies on the floor. Small things stand on something: "on": "<shelf, counter, table>"`)
   if (!q.lv) for (const h of holes) if (b.y0 < 2 && over(b, { ...h }, -0.05)) bad.push(`${q.name} stands over the opening for the stairs (x ${h.x0.toFixed(1)} to ${h.x1.toFixed(1)}, z ${h.z0.toFixed(1)} to ${h.z1.toFixed(1)})`)
   if (q.lv) for (const f of flights) if (over(b, { x0: f.x - f.w / 2 - SIDE, x1: f.x + f.w / 2 + SIDE, z0: Math.min(f.z0, f.z1), z1: Math.max(f.z0, f.z1) }, -0.02)) bad.push(`${q.name} stands in the ${f.kind} (x ${(f.x - f.w / 2).toFixed(1)} to ${(f.x + f.w / 2).toFixed(1)}, z ${Math.min(f.z0, f.z1).toFixed(1)} to ${Math.max(f.z0, f.z1).toFixed(1)})`)
-  if (pit && b.y0 - floor > -0.3 && b.y0 - floor < 0.3) bad.push(`${q.name} stands over the pit at x ${pit.x0} to ${pit.x1}`)
+  if (pit && q.t.kit !== 'mosaic' && b.y0 - floor > -0.3 && b.y0 - floor < 0.3) bad.push(`${q.name} stands over the pit at x ${pit.x0} to ${pit.x1}`)
   if (b.x0 < -W - e || b.x1 > W + e || b.z0 < -L - e || b.z1 > L + e) bad.push(`${q.name} stands through a wall: it reaches x ${b.x0.toFixed(2)} to ${b.x1.toFixed(2)}, z ${b.z0.toFixed(2)} to ${b.z1.toFixed(2)}; the room x ${-W} to ${W}, z ${-L} to ${L}`)
   if (b.y1 > top + e) bad.push(`${q.name} reaches ${(b.y1 - floor).toFixed(2)} m high, the room ${(top - floor).toFixed(2)}`)
   const wall = Math.min(b.x0 + W, W - b.x1, b.z0 + L, L - b.z1) < 0.06
@@ -242,6 +246,7 @@ for (const q of T) {
 }
 for (const [i, a] of T.entries()) for (const b of T.slice(i + 1)) {
   const p = box(a), q = box(b)
+  if (a.t.kit === 'mosaic' || b.t.kit === 'mosaic') continue // tiles lie behind whatever hangs or stands at the wall
   if (Math.min(p.y1, q.y1) - Math.max(p.y0, q.y0) < 0.015 || flat(a) || flat(b) || a.t.on === b.name || b.t.on === a.name) continue
   // a stool pushed under a counter: its box is mostly air, what lies on the counter is not in its way
   if ((tucks.test(a.name) && b.t.on && desk.test(b.t.on)) || (tucks.test(b.name) && a.t.on && desk.test(a.t.on))) continue
@@ -249,6 +254,9 @@ for (const [i, a] of T.entries()) for (const b of T.slice(i + 1)) {
   const g = (tucks.test(a.name) && desk.test(b.name)) || (tucks.test(b.name) && desk.test(a.name)) ? 0.36 : 0.025
   if (over(p, q, g)) bad.push(`${a.name} (x ${a.x.toFixed(2)}, z ${a.z.toFixed(2)}) and ${b.name} (x ${b.x.toFixed(2)}, z ${b.z.toFixed(2)}) stand in each other`)
 }
+// what the real place never has, and what everybody knows it by (FACTS.md)
+for (const q of T) { const no = never(q.t, q.lv); if (no) bad.push(`${q.name}: FACTS.md says that such a place never has "${no}". Take it out, or put there what the real place has`) }
+if (fact('Unmistakable') && !T.some((q) => q.t.signature)) bad.push(`what makes this place unmistakable is missing: ${fact('Unmistakable').slice(0, 200)}. Build it (tiles, a huge name, an artwork in tiles: "kit": "mosaic"; walls in their real colour) and write "signature": true at that thing`)
 // ---------------------------------------------------------------- can one walk, and from where does one see most?
 const boxesOf = (lv) => T.filter((q) => q.lv === lv && q.t.kit !== 'train').flatMap((q) => {
     const b = box(q), up = baseOf(lv), must = /^no\b/i.test(q.t.reach ?? '') || tucks.test(q.name) || q.t.kit === 'platform doors' ? false : undefined
@@ -301,10 +309,10 @@ if (bad.length) {
 const viewsOf = (lv, first) => {
   const w = gos[lv], up = baseOf(lv), free = []
   for (let j = 0; j < w.nz; j += 3) for (let i = 0; i < w.nx; i += 3) if (w.free[j * w.nx + i] === 2) free.push([-W + (i + 0.5) * w.g, -L + (j + 0.5) * w.g])
-  const big = T.filter((q) => !flat(q) && q.lv === lv), mass = big.map((q) => Math.cbrt(q.foot[0] * q.foot[1] * q.foot[2])), deg = 180 / Math.PI, large = 4 * W * L > 150,
+  const big = T.filter((q) => !flat(q) && q.lv === lv && q.t.kit !== 'mosaic'), mass = big.map((q) => Math.min(2.2, Math.cbrt(q.foot[0] * q.foot[1] * q.foot[2]))), deg = 180 / Math.PI, large = 4 * W * L > 150,
     // how much of the furniture stands before a camera here, not nearer than 0.9 m, and what blocks the view
     // how much of the picture is hidden behind tall things close by, 0 to 1
-    tall = big.map(box).filter((b) => b.y1 - up > 1.5 && b.y0 - up < 1.4),
+    tall = big.map(box).filter((b) => b.y1 - up > 1.5 && b.y0 - up < 1.4).concat(lv ? flights.map((f) => ({ x0: f.x - f.w / 2 - SIDE, x1: f.x + f.w / 2 + SIDE, z0: Math.min(f.z0, f.z1), z1: Math.max(f.z0, f.z1) })) : []),
     hidden = (p, a) => {
       let n = 0
       for (let k = -4; k <= 4; k++) {
@@ -328,7 +336,7 @@ const viewsOf = (lv, first) => {
     seen = some.map(aim).sort((a, b) => b.s - a.s),
     view = (name, q) => ({ name, pos: [+q.p[0].toFixed(2), +(up + 1.5).toFixed(2), +q.p[1].toFixed(2)], look: [+q.look[0].toFixed(2), +(up + (large ? 1.25 : 0.95)).toFixed(2), +q.look[1].toFixed(2)], fov: large ? 56 : 50 }),
     // the camera stays where it was, or one cannot compare two pictures
-    was = (() => { try { const s = readFileSync('src/room.ts', 'utf8'), c = JSON.parse(s.match(/^\/\/ camera (.*)$/m)[1]); return !lv && c.size === JSON.stringify(r.size) && !first && worth([c.hero.pos[0], c.hero.pos[2]], [c.hero.look[0], c.hero.look[2]]) > seen[0].s * 0.8 && free.some((p) => Math.hypot(p[0] - c.hero.pos[0], p[1] - c.hero.pos[2]) < 0.2) ? c.hero : null } catch { return null } })(),
+    was = (() => { try { const s = readFileSync('src/room.ts', 'utf8'), c = JSON.parse(s.match(/^\/\/ camera (.*)$/m)[1]); return !lv && !(r.things ?? []).some((t) => t.kit === 'gates') && c.size === JSON.stringify(r.size) && !first && worth([c.hero.pos[0], c.hero.pos[2]], [c.hero.look[0], c.hero.look[2]]) > seen[0].s * 0.8 && free.some((p) => Math.hypot(p[0] - c.hero.pos[0], p[1] - c.hero.pos[2]) < 0.2) ? c.hero : null } catch { return null } })(),
     hero = first ? { name: 'Room', fov: 50, ...first } : was ?? view(lv ? 'Floor below' : 'Room', seen[0]),
     apart = (list) => seen.map((q) => ({ ...q, s: q.s * Math.min(1, Math.min(...list.map((v) => Math.hypot(v.pos[0] - q.p[0], v.pos[2] - q.p[1]) + 1.2 * Math.hypot(...[0, 2].map((k, i) => (v.look[k] - v.pos[k]) / 3 - (q.look[i] - q.p[i]) / 3)))) / (large ? 9 : 3.2)) })).sort((a, b) => b.s - a.s)[0],
     other = view(lv ? 'Floor below, other side' : 'Other side', apart([hero])), side = view('From the side', apart([hero, other]))
@@ -347,6 +355,8 @@ if (gate) {
   const side = Math.abs(gate.turn) === 90, s = side ? Math.sign(start[0] - gate.x) || 1 : Math.sign(start[1] - gate.z) || 1
   for (let d = 6; d > 1.5; d -= 0.5) { const p = side ? [gate.x + s * d, gate.z] : [gate.x, gate.z + s * d]; if (at(go, ...p) || d < 2.1) { views.gates.pos = [+p[0].toFixed(2), 1.5, +p[1].toFixed(2)]; break } }
 }
+// the gates are what one recognizes a station by: the first picture
+if (gate && !r.camera) { const g = views.gates; views.gates = { ...views.hero, name: 'Hall' }; views.hero = { ...g, name: 'Room' } }
 if (f0 && low && !at(gos[1], f0.x, f0.z1 + f0.d * 3)) delete views.up
 if (process.argv.includes('--check')) { record('roomcheck', true); console.log(`PASS  ${T.length} things, one walks over ${gos.map((g) => g.reached.toFixed(1)).join(' + ')} m2. Camera at ${hero.pos.join(', ')}`); process.exit(0) }
 // ---------------------------------------------------------------- write

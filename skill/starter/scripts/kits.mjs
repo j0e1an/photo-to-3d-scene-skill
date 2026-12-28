@@ -4,12 +4,13 @@
 export const KITS = {
   sign: '{ "text": ["出口 A", "Exit A"], "arrow": "left|right|up|down", "badge": "A", "colour": "#1c1e20", "ink": "#ffffff", "both": true }   lit sign, hanging ("hangs", "drop") or at a wall',
   picture: '{ "art": "<id of art.json>" }  or  { "text": ["headline", "second line", "more"], "colour": "#c8372d", "ink": "#ffffff" } , "glow": true = light box or screen   poster, map, screen, notice',
+  mosaic: '{ "colour": "#b3262e", "accents": ["#8f1d25", "#d8574a"], "tile": 0.05, "text": ["中環"], "ink": "#f4efe4", "every": 12 }   wall of small glazed tiles, "against" a wall; text = the name in huge brushed letters on it; or "art": "<id of art.json, form mural>" = that picture laid in tiles',
   gates: '{ "colour": "#2c4a7c", "metal": "#c3c6c8" }   row of ticket or security gates with open lanes; its width is filled with lanes by itself',
   railing: '{ "metal": "#b4b7b9" }   glass railing, closes what gates leave open',
   machines: '{ "count": 5, "text": ["售票機", "Tickets"], "colour": "#23406e" }   row of machines with screens: tickets, cash, drinks',
   shop: '{ "text": ["餅店", "Bakery"], "colour": "#2e6b46", "closed": false }   shop front with sign, lit inside, shelves full of goods (depth 1.2 or more); closed = roller shutter',
   booth: '{ "text": ["客務中心", "Customer Service"], "colour": "#1d3f78" }   service counter with glass, sign, screens',
-  column: '{ "colour": "#e8e4d6", "text": ["中環", "Central"] }   column up to the ceiling with a band of text',
+  column: '{ "colour": "#e8e4d6", "mosaic": true (small tiles in this colour), "text": ["中環", "Central"] }   column up to the ceiling with a band of text',
   train: '{ "doors": 6, "colour": "#d9dcde", "stripe": "#c8372d" }   train along z in a pit; it comes, opens its doors and leaves',
   'platform doors': '{ "with": "train", "text": ["中環", "Central"], "colour": "#c8372d" }   glass doors along the edge of the platform; they open with the train',
 }
@@ -27,10 +28,11 @@ export const DOOR = 1.4, LEAF = 0.7
 
 // ---------------------------------------------------------------- pictures with writing
 const FONT = '"Noto Sans JP", "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", "Noto Sans CJK TC", Arial, sans-serif', seen = new Map()
-function canvas(key, w, h, draw) {
+const BRUSH = '"DFKai-SB", "BiauKai", "Kaiti TC", "STKaiti", "KaiTi", ' + FONT
+function canvas(key, w, h, draw, most = 1024) {
   if (typeof document === 'undefined') return null
   if (seen.has(key)) return seen.get(key)
-  const k = Math.min(1, 1024 / Math.max(w, h)), c = document.createElement('canvas')
+  const k = Math.min(1, most / Math.max(w, h)), c = document.createElement('canvas')
   c.width = Math.max(8, Math.round(w * k)); c.height = Math.max(8, Math.round(h * k))
   const g = c.getContext('2d')
   g.scale(c.width / w, c.height / h)
@@ -80,6 +82,23 @@ export const poster = (o, w, h) => canvas(JSON.stringify(['poster', lines(o), o.
   if (t[1]) fit(g, t[1], m, H * (wide ? 0.46 : 0.24), tw, H * (wide ? 0.14 : 0.07), ink, 500)
   t.slice(2, 6).forEach((s, i) => fit(g, s, m, H * (wide ? 0.66 + i * 0.1 : 0.83 + i * 0.045), tw, H * (wide ? 0.07 : 0.035), ink, 400))
 })
+/** w x h metres of small tiles. art = a picture to be laid in tiles; text = brushed letters over the tiles; n = another chance for the shades */
+const tiles = (o, w, h, n, art, text) => canvas(JSON.stringify(['tiles', o.colour, o.accents, o.tile, o.ink, text, art ? o.art : 0, n, w.toFixed(2), h.toFixed(2)]), w * 420, h * 420, (g, W, H) => {
+  const cols = Math.max(4, Math.round(w / (o.tile ?? 0.05))), rows = Math.max(4, Math.round(h / (o.tile ?? 0.05))), a = W / cols, b = H / rows, small = document.createElement('canvas')
+  small.width = cols; small.height = rows
+  const s = small.getContext('2d'); let q = 9 + n * 101
+  const rnd = () => (q = (q * 16807) % 2147483647) / 2147483647, shades = [o.colour ?? '#3d6f9e', o.colour ?? '#3d6f9e', o.colour ?? '#3d6f9e', ...(o.accents ?? [])]
+  if (art) { s.imageSmoothingQuality = 'high'; const k = Math.max(cols / art.width, rows / art.height); s.drawImage(art, (cols - art.width * k) / 2, (rows - art.height * k) / 2, art.width * k, art.height * k) }
+  else for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) { s.fillStyle = shades[Math.floor(rnd() * shades.length)]; s.fillRect(x, y, 1, 1) }
+  g.fillStyle = '#b9b6ae'; g.fillRect(0, 0, W, H) // the joints
+  const d = s.getImageData(0, 0, cols, rows).data, j = Math.max(0.8, a * 0.09)
+  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+    const i = (y * cols + x) * 4, f = 0.9 + rnd() * 0.2, c = [0, 1, 2].map((e) => Math.min(255, Math.round(d[i + e] * f)))
+    g.fillStyle = `rgb(${c})`; g.fillRect(x * a + j / 2, y * b + j / 2, a - j, b - j)
+    g.fillStyle = 'rgba(255,255,255,0.13)'; g.fillRect(x * a + j / 2, y * b + j / 2, a - j, Math.max(0.7, b * 0.1))
+  }
+  if (text) { let z = H * 0.82; g.font = `700 ${z}px ${BRUSH}`; z = Math.min(z, (z * W * 0.94) / g.measureText(text).width); g.font = `700 ${z}px ${BRUSH}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillText(text, W / 2 + z * 0.012, H / 2 + z * 0.02); g.fillStyle = o.ink ?? '#f4efe4'; g.fillText(text, W / 2, H / 2) }
+}, 2048)
 const goods = (i, colour) => canvas('goods' + i + colour, 96, 128, (g, W, H) => {
   g.fillStyle = colour; g.fillRect(0, 0, W, H); g.fillStyle = i % 2 ? '#fbf6e8' : '#ffffff'
   if (i % 3 === 0) g.fillRect(0, H * 0.3, W, H * 0.3); else if (i % 3 === 1) { g.beginPath(); g.arc(W / 2, H * 0.45, W * 0.34, 0, 7); g.fill() } else g.fillRect(W * 0.12, H * 0.1, W * 0.76, H * 0.36)
@@ -170,10 +189,21 @@ export function drawKit(k, kit, [W, H, D], o = {}, part = '', art = null) {
     k.box(W - 0.3, 0.02, 0.2, '#fff8ea', 0, H - top - 0.021, 0, { emissive: '#fff3dc', emissiveIntensity: 2 })
     const n = Math.max(1, Math.round(W / 1.6))
     for (let i = 0; i < n; i++) { const x = -W / 2 + (W / n) * (i + 0.5); k.box(0.46, 0.3, 0.035, '#1b1e21', x, 1.03, 0); k.box(0.06, 0.13, 0.05, '#1b1e21', x, 0.9, -0.01); k.picture(screen('Service'), 0.42, 0.26, x, 1.05, -0.021, { glow: 0.9, back: true }); k.box(0.3, 0.06, 0.24, '#eceae4', x + 0.42, 0.905, 0.02) }
+  } else if (kit === 'mosaic') {
+    k.box(W, H, Math.max(0.01, D - 0.004), '#8d8a84', 0, 0, -0.002, { roughness: 0.7 })
+    const put = (pic, x, w) => k.picture(pic, w, H, x, 0, D / 2 + 0.001, { rough: 0.22 }), name = lines(o)[0]
+    // plain field: three different pieces in turn, so that no repeat shows
+    const field = (x0, x1) => { const m = Math.max(1, Math.round((x1 - x0) / 2.4)), w = (x1 - x0) / m; for (let i = 0; i < m; i++) put(tiles(o, w, H, i % 3, null, ''), x0 + w * (i + 0.5), w) }
+    if (art || name) {
+      const wide = art ? (W < H * (art.width / art.height) * 1.4 ? W : H * (art.width / art.height)) /* nearly the same shape: cut a little instead of strips at the sides */ : Math.min(W, H * 0.95 * Math.max(1.4, [...name].reduce((s, c) => s + (c.codePointAt(0) > 0x2e80 ? 1 : 0.55), 0))),
+        m = Math.max(1, Math.round(W / Math.max(wide, o.every ?? (art ? W : 12)))), p = W / m
+      for (let i = 0; i < m; i++) { const x = -W / 2 + p * (i + 0.5); put(art ? tiles(o, wide, H, 0, art, '') : tiles(o, wide, H, 0, null, name), x, wide); if (p - wide > 0.05) { field(x - p / 2, x - wide / 2); field(x + wide / 2, x + p / 2) } }
+    } else field(-W / 2, W / 2)
   } else if (kit === 'column') {
     const col = c('colour', '#e8e4d6'), r = Math.min(W, D) / 2, t = lines(o)
     k.box(W, H, D, col, 0, 0, 0, { roughness: 0.35 }); k.box(W + 0.024, 0.16, D + 0.024, '#44474a', 0, 0, 0, steel)
     for (const s of [-1, 1]) for (const q of [-1, 1]) k.box(0.03, H - 0.16, 0.03, '#b4b7b9', s * (W / 2 - 0.006), 0.16, q * (D / 2 - 0.006), steel)
+    if (o.mosaic) for (const q of [1, -1]) { k.picture(tiles(o, W - 0.06, H - 0.16, 0, null, ''), W - 0.06, H - 0.16, 0, 0.16, q * (D / 2 + 0.002), { back: q < 0, rough: 0.22 }); k.picture(tiles(o, D - 0.06, H - 0.16, 1, null, ''), D - 0.06, H - 0.16, q * (W / 2 + 0.002), 0.16, 0, { turn: q * Math.PI / 2, rough: 0.22 }) }
     if (t.length) { const p = signPicture({ ...o, colour: o.band ?? '#c8372d', middle: true, arrow: null }, W, 0.36); for (const s of [1, -1]) { k.picture(p, W - 0.08, 0.36, 0, 2.05, s * (D / 2 + 0.004), { back: s < 0 }); k.picture(p, D - 0.08, 0.36, s * (W / 2 + 0.004), 2.05, 0, { turn: s * Math.PI / 2 }) } }
     void r
   } else if (kit === 'train') {

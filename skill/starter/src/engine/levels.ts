@@ -199,7 +199,7 @@ function flight(b: Builder, f: Flight, D: number, m: Record<string, Surf>, solid
     band = (a: number, c: number, lo: number, hi: number) => poly([[Z(a), Y(a) + lo], [Z(c), Y(c) + lo], [Z(c), Y(c) + hi], [Z(a), Y(a) + hi]]),
     moving = f.kind === 'escalator',
     // the body below it, closed down to the floor
-    under = moving ? 0.42 : 0.26, body = moving ? S(0xc6c9ca, 0.4, 0.6) : S(0xcfcbc2, 0.7), far = run - (run * under) / D
+    under = moving ? 0.42 : 0.26, body = moving ? S(0xc6c9ca, 0.4, 0.6) : S(0xd9dad8, 0.45), far = run - (run * under) / D
   b.profileZY(body, poly([[Z(0), -D], [Z(far), -D], [Z(0), -under]]), x0 - SIDE + 0.004, x1 + SIDE - 0.004)
   if (!moving) {
     const n = Math.round(D / 0.165), rise = D / n, deep = run / n, tread = S(0xb7b2a8, 0.55), nose = S(0x34383a, 0.8)

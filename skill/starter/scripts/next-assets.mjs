@@ -3,6 +3,7 @@
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { readAssets } from './asset-list.mjs'
+import { FORM, fact, items } from './known.mjs'
 import { result } from './status.mjs'
 import { changedTools } from './tools.mjs'
 
@@ -28,6 +29,25 @@ if (!own && !existsSync('refs/sheet.jpg')) say('2 of 7: see how such a room look
 Run ONE search:  npm run refs -- "<kind and style of the room> interior"      and OPEN refs/sheet.jpg.
 Choose the picture you like best as an example for style, colours, materials and WHICH THINGS such a room has. Nothing is measured or copied from it.`)
 
+const PUBLIC = /(?<!(coffee|cooking|work|docking|charging|drinks|tea)[ -]?)\bstations?\b|\b(metro|subway|mtr|airport|terminal|mall|shops?|stores?|supermarket|hotel lobby|lobby|concourse|school|classroom|hospital|temple|shrine|church|museum|library|restaurant|caf[eé]|pub|gym|gymnasium|office|theat(re|er)|cinema|hotel|bank)\b|駅|站/i.test(line('Wishes'))
+if (PUBLIC) {
+  if (!existsSync('FACTS.md')) writeFileSync('FACTS.md', FORM)
+  const lack = [...['Real example', 'Always there', 'Never there', 'Unmistakable', 'How I build that'].filter((k) => !fact(k)), ...(fact('Always there') && items('Always there').length < 6 ? ['Always there: 6 things or more'] : []), ...(fact('Never there') && items('Never there').length < 3 ? ['Never there: 3 things or more'] : []), ...(fact('Unmistakable') && !/\[(S?\d+|user)/i.test(fact('Unmistakable')) ? ['Unmistakable: its source, [S3] or [04]'] : [])]
+  if (lack.length || !existsSync('refs/facts.txt')) say('2 of 7: look up the real place', `
+People know this kind of place. What it does not have in reality looks wrong at once, and what makes it unmistakable must be there. Do not write from memory: look it up.
+1. Choose ONE real example (the user named one? that one). Search words AND pictures, several times:
+   npm run learn -- "<kind or name of the place> wall design art" "<name> interior what is where" "<name> typical equipment signs"        reads web pages, writes refs/facts.txt
+   npm run refs -- "<name of the real example> <its special wall, artwork or colour>"        OPEN refs/sheet.jpg, then the best photographs one by one
+2. Fill in FACTS.md:
+   Real example      its name, and why this one
+   Always there      6 things or more that every such place has, with their floor
+   Never there       3 things or more that somebody might invent but that do not exist there. For one floor only:  below: vending machines
+                     npm run room refuses these. What the user said about it comes first, marked [user]
+   Unmistakable      the feature by which people know THIS place: colour and material of its walls, huge lettering, an artwork. Say what one sees: colours, shapes, size, where it is
+   How I build that  tiles, a huge name, a picture laid in tiles: "kit": "mosaic" (npm run room shows its form). An artwork: describe what you SEE in the photograph (shapes, colours, order) as "look" of a line in art.json, form "mural", npm run paint, then "kit": "mosaic", "art": "<id>"
+Names on signs (lines, directions, exits) must be true for the real example: look them up too.
+Missing: ${lack.join(' | ') || 'npm run learn was never used'}`)
+}
 const HALL = /station|metro|subway|mtr|airport|terminal|mall|shop|store|hall|lobby|concourse|platform|two (floors|levels|storeys)|駅|站/i.test(line('Wishes')), found = result('find'), A = readAssets(), models = Object.keys(A.MODELS).length
 if (!found?.offline && ((found?.searches ?? []).filter((s) => s.startsWith('model')).length < (HALL ? 6 : 10) || models < (HALL ? 2 : 5))) say('3 of 7: take finished things', `${HALL ? '\nA station, shop or hall: signs, posters, screens, ticket gates and machines, shop fronts, service counters, railings, columns, trains, platform doors, stairs and escalators are READY ("kit" in room.json, step 4). Do not search or draw those. Search here only for the rest: benches, bins, plants, extinguishers, clocks, trolleys, vending machines. Visitors: run once  npm run people -- stand 8  and write "people": { "here": 8, "below": 10 } into room.json, they are placed by themselves.\n' : ''}
 List the 12 to 25 things of this room: the large ones, the lamps, and what makes it lived in (plants, bowls, books, kitchen things, pictures). Search ALL of them, several in one command:
@@ -68,7 +88,7 @@ ${n === 1 ? 'OPEN shots/01-hero-day.png' : 'Run:  npm run try -- 01 02 03 04' + 
   - a thing that looks wrong: turned to the wrong side, too large, through another one, a plain box${n === 1 ? '   (a model shows its back? "turn" by 180)' : ''}
   - a drawn plant, fruit or cushion: it looks like a toy. Take a scanned one (npm run find) or build it out of a photograph (npm run photo3d, step 3)
   - a surface that looks false: wrong material, too large pattern, too dark, plastic. OPEN downloads/materials.jpg:  npm run materials -- --pick 3=B   or  --scale 3=0.5
-  - a sign or screen that is empty, or whose writing is wrong, cut off or mirrored
+${fact('Unmistakable') ? `  - does everybody recognize it at once? ${fact('Unmistakable').slice(0, 260)}  Compare with the photograph of it, side by side: colour, size, place\n  - one of these that you do not see: ${fact('Always there').slice(0, 300)}\n  - something that a real place of this kind does not have, or a sign whose line, direction or exit is not true (refs/facts.txt)\n` : ''}  - a sign or screen that is empty, or whose writing is wrong, cut off or mirrored
   - an empty place: bare worktops, bare walls, an empty corner, no plant, nothing on the table. People live here: add things (npm run find, "on": "...")
   - colours that do not belong together (quiet materials and ONE accent colour that comes back two or three times), light that is too dark or yellow ("downlights": 0 to 2), or a sunny room whose lamps wash out all shadows ("lamps": "evening")
   - a wish that one does not see: ${line('Wishes')}

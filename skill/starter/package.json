@@ -28,6 +28,7 @@
     "verify": "node scripts/verify.mjs",
     "next": "node scripts/next.mjs",
     "refs": "node scripts/refs.mjs",
+    "learn": "node scripts/learn.mjs",
     "find": "node scripts/find.mjs",
     "add": "node scripts/add.mjs",
     "paint": "node scripts/paint.mjs",
