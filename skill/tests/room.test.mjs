@@ -40,6 +40,7 @@ test('faults of the plan are named', (t) => {
   assert.match(check((r) => (thing(r, 'sofa').against = ['front', 'right']), t), /sofa stands in the way of the door/)
   assert.match(check((r) => (thing(r, 'shelf').against = 'left'), t), /shelf covers the window/)
   assert.match(check((r) => r.openings.pop(), t), /no door/)
+  assert.match(check((r) => (thing(r, 'shelf').name = 'blackboard', thing(r, 'blackboard').size[1] = 1.1), t), /blackboard: hangs on the wall but has no "y"/)
   assert.match(check((r) => (thing(r, 'jug').name = 'fig tree'), t), /drawn plant looks like a toy/)
   assert.match(check((r) => (thing(r, 'jug').name = 'kettle'), t), /no model and no function 'kettle'/)
   assert.match(check((r) => (thing(r, 'jug').model = 'abo_none'), t), /is not downloaded/)

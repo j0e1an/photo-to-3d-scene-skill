@@ -74,6 +74,8 @@ for (const t of r.things ?? []) {
   if (!n) { bad.push('a thing without a name'); continue }
   const walls = [t.against ?? []].flat()
   if (walls.some((w) => !sides.includes(w))) { bad.push(`${n}: against is back, front, left or right`); continue }
+  // things that hang on a wall: without a height they would stand on the floor
+  if (walls.length && t.y === undefined && !t.on && !t.hangs && (t.size?.[1] ?? 1) < 1.7 && /\b(black|white|chalk|green|notice|bulletin|pin|cork|score|writing)\s?boards?\b|\b(clock|poster|painting|picture|framed|wall art|calendar|timetable|wall lamp|sconce|loudspeaker)\b/i.test(n) && !/\b(stand|easel|cabinet|table|alarm|floor|grandfather)\b/i.test(n)) { bad.push(`${n}: hangs on the wall but has no "y", it would stand on the floor. "y" = height of its lower edge: a writing board 0.9, a picture 1.3, a clock 2.2. Writing on a board belongs onto this board, not beside or above it`); continue }
   let own, foot, turn = 0
   if (t.model) {
     if (!A.MODELS[t.model]) { bad.push(`${n}: model "${t.model}" is not downloaded. npm run add -- model ${t.model}`); continue }
