@@ -70,14 +70,21 @@ export function strips(b: Builder, W: number, L: number, y: number, strength: nu
 }
 
 /** What makes a ceiling of a station or shop look built: metal panels with joints, air slots beside the lamps, loudspeakers, sprinklers, cameras. y = its underside. */
-export function fittings(b: Builder, W: number, L: number, y: number, not: Rect[] = []) {
+export function fittings(b: Builder, W: number, L: number, y: number, not: Rect[] = [], slats = '') {
   const nx = Math.max(1, Math.round((2 * W) / 3.2)), nz = Math.max(1, Math.round((2 * L) / 3.6)), px = (2 * W) / nx, pz = (2 * L) / nz,
     joint = S(0x4d5052, 0.9), slot = S(0x24282a, 0.7), white = S(0xeceded, 0.45), steel = S(0xb4b6b4, 0.3, 0.88), dome = S(0x15191b, 0.08),
     free = (x: number, z: number, e = 0.2) => !not.some((r) => inside(r, x, z, e))
   // joints: thin dark lines, cut where the ceiling is open
   const line = (r: Rect) => { for (const q of cut(r, not)) b.span(joint, q.x0, q.x1, y - 0.003, y + 0.001, q.z0, q.z1, 0) }
-  for (let i = 0, n = nx * 4; i <= n; i++) if (i % 4 !== 2) { const x = -W + (2 * W * i) / n; line({ x0: Math.max(-W, x - 0.006), x1: Math.min(W, x + 0.006), z0: -L, z1: L }) }
-  for (let j = 0, n = nz * 2; j <= n; j++) { const z = -L + (2 * L * j) / n; line({ x0: -W, x1: W, z0: Math.max(-L, z - 0.006), z1: Math.min(L, z + 0.006) }) }
+  // slats: rounded bars with dark gaps, drawn, because hundreds of real ones would make the light picture huge
+  if (slats) {
+    for (const r of cut({ x0: -W + 0.02, x1: W - 0.02, z0: -L + 0.02, z1: L - 0.02 }, not)) {
+      const m = Math.max(1, Math.round((r.x1 - r.x0) / 2.4)), w = (r.x1 - r.x0) / m, n = Math.max(1, Math.round(w / 0.15))
+      for (let i = 0; i < m; i++) for (let z = r.z0; z < r.z1 - 1e-3; z += 4) { const l = Math.min(4, r.z1 - z); b.panel(print(slatted(n, slats), 0.6), r.x0 + w * (i + 0.5), y - 0.003, z + l / 2, w, l, 0, Math.PI / 2) }
+    }
+  }
+  if (!slats) for (let i = 0, n = nx * 4; i <= n; i++) if (i % 4 !== 2) { const x = -W + (2 * W * i) / n; line({ x0: Math.max(-W, x - 0.006), x1: Math.min(W, x + 0.006), z0: -L, z1: L }) }
+  if (!slats) for (let j = 0, n = nz * 2; j <= n; j++) { const z = -L + (2 * L * j) / n; line({ x0: -W, x1: W, z0: Math.max(-L, z - 0.006), z1: Math.min(L, z + 0.006) }) }
   for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
     const x = -W + px * (i + 0.5), z = -L + pz * (j + 0.5), k = i * 7 + j * 3
     if (free(x + px * 0.32, z, 1.3) && k % 2 === 0) for (const e of [-0.05, 0, 0.05]) b.box(slot, x + px * 0.32 + e, y - 0.004, z, 0.024, 0.008, Math.min(2.4, pz - 0.8), 0)
@@ -89,6 +96,27 @@ export function fittings(b: Builder, W: number, L: number, y: number, not: Rect[
   }
 }
 
+const drawn = new Map<string, HTMLCanvasElement>()
+function slatted(n: number, colour: string) {
+  const key = n + colour, old = drawn.get(key)
+  if (old) return old
+  const c = document.createElement('canvas')
+  c.width = n * 48
+  c.height = 16
+  const g = c.getContext('2d')!
+  g.fillStyle = '#16171a'
+  g.fillRect(0, 0, c.width, 16)
+  for (let i = 0; i < n; i++) {
+    g.fillStyle = colour
+    g.fillRect(i * 48 + 8, 0, 32, 16)
+    const s = g.createLinearGradient(i * 48 + 8, 0, i * 48 + 40, 0)
+    s.addColorStop(0, 'rgba(0,0,0,0.62)'); s.addColorStop(0.3, 'rgba(0,0,0,0.08)'); s.addColorStop(0.5, 'rgba(255,255,255,0.12)'); s.addColorStop(0.7, 'rgba(0,0,0,0.08)'); s.addColorStop(1, 'rgba(0,0,0,0.62)')
+    g.fillStyle = s
+    g.fillRect(i * 48 + 8, 0, 32, 16)
+  }
+  drawn.set(key, c)
+  return c
+}
 const ribs = () => {
   const c = document.createElement('canvas')
   c.width = 256

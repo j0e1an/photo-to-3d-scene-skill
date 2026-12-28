@@ -66,6 +66,7 @@ The agent runs `npm run next`. It names one small step, checks the result, and t
 **Two other ways**
 
 - **Stations, shops and halls:** two floors with stairs and moving escalators, ticket gates, signs, shop fronts, trains with opening doors are ready parts. The agent names them in one file; checks walk through every gate and up and down every stair.
+- **A real place** ("Mong Kok station"): the agent collects photographs of only this place, looks at its official map, and measures the photographs: one picture gives a plan in metres, with the real size of gates, columns and signs. Then it lays its own pictures beside the real ones.
 - **Places without finished models,** such as streets and gardens: the agent first designs the place as a simple 3D model, and an image generator paints a photograph over it as the goal ([example of such a plan](skill/examples/bathroom)).
 - **An exact copy of one photograph:** ask for it. The camera of the picture is then measured, which takes much longer.
 

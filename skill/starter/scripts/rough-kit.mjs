@@ -212,6 +212,13 @@ export function kit(group) {
     stairFlight: spec => terraces(k.box,spec,false),
     /** builds with the front to +z and turns it: facing('-x', (q) => q.box(...)) */
     facing,
+    /** a board of width w cut to an outline: points [[z, y], ...] of its side view, x = its middle. For gates, counters, seats, ramps, stair cheeks */
+    outline: (points, w, c, x = 0, o = {}) => {
+      const s = new T.Shape(points.map(([z, y]) => new T.Vector2(z, y))), g = new T.ExtrudeGeometry(s, { depth: w, bevelEnabled: false })
+      g.rotateY(-Math.PI / 2)
+      g.translate(w / 2, 0, 0)
+      return put(g, c, x, 0, 0, o)
+    },
     /** a flat picture, w x h, y = its lower edge, its front to +z. pic = a canvas, or  k.write(['出口 A', 'Exit A'], w, h, { colour, ink, arrow }) . glow = light behind it, back = seen from behind (-z) */
     picture: (pic, w, h, x = 0, y = 0, z = 0, { glow = 0, back = false, turn = back ? Math.PI : 0, rough = 0.35 } = {}) => {
       const t = pic ? new T.CanvasTexture(pic) : null

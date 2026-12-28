@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { readAssets } from './asset-list.mjs'
-import { fact, never } from './known.mjs'
+import { fact, measured, never } from './known.mjs'
 import { KITS, LEAF, PARTS, doorsOf, lanes } from './kits.mjs'
 import { modelSize } from './model-size.mjs'
 import { record } from './status.mjs'
@@ -44,6 +44,9 @@ things    model  = a downloaded thing (npm run add); its real size is known: giv
           is     = only without a model: what it is made of, words for the whole thing or { "#colour": "words" } for each colour; "paint" = smooth lacquer
           reach  = "no" when nobody has to walk up to it
 camera    not needed: chosen by itself. Another one: "camera": { "pos": [x, 1.5, z], "look": [x, 1, z], "fov": 50 }   50 = as in a magazine; more than 58 looks like a computer game
+views     your own cameras for the other pictures, to lay them beside photographs (npm run like):  "views": { "below": { "at": [x, z], "look": [x, z], "eye": 1.5, "lookAt": 1.4, "fov": 75, "level": "below" } }
+          names: hero (01) other side gates down below belowother up. Stand where the photographer stood: distances to walls and columns from refs/measure/NN.jpg, eye = the camera height, fov = the angle printed there
+measured  "measured": "07 gate" = this thing has the size that npm run measure found; it is compared
 kit       a finished piece instead of a model, nothing to draw:  { "name": "exit sign", "kit": "sign", "text": ["出口 A", "Exit A"], "arrow": "left", "size": [2.4, 0.4, 0.12], "at": [0, 3], "hangs": true, "drop": 0.5 }
           size of a KIT = [how wide its front is, how high, how deep], the same at every wall: a shop 4 m wide is [4, 2.6, 1.4] at the back wall and at the left wall
           "face" = "front" | "back" | "left" | "right": where its front looks (against a wall: by itself)
@@ -53,7 +56,7 @@ people    "people": { "here": 8, "below": 10 }   visitors who stand about and wa
 moves     { "slide": [0.9, 0, 0], "when": "near" }   opens when somebody comes, or with "when": "<name of a train>" ;  { "spin": 20 } turns about itself
 lights    "strips" = rows of long lamps: stations, shops, offices, halls     "downlights": 0 to 2 = how strong
 A SECOND FLOOR BELOW (station, cellar, mall). Things on it say  "level": "below" ; their heights begin at its floor.
-"below":  { "height": 3.6, "slab": 0.8, "floor": { "is": "granite", "colour": "#8d8a86" }, "walls": { ... }, "ceiling": { ... } }     same width and length as above
+"below":  { "height": 3.6, "slab": 0.8, "floor": { "is": "granite", "colour": "#8d8a86" }, "walls": { ... }, "ceiling": { "is": "paint", "colour": "#d8c9b0", "slats": true } }     slats = bars with dark gaps, also for the ceiling above;  same width and length as above
 "joins":  [ { "kind": "escalator", "at": [-1.4, 2], "to": "back", "width": 1, "runs": "down" }, { "kind": "escalator", "at": [0, 2], "to": "back", "width": 1, "runs": "up" }, { "kind": "stairs", "at": [2, 2], "to": "back", "width": 2 } ]
           at = [x, z] of the UPPER end, "to" = the way it goes down. The opening in the floor and its glass come by themselves. 4.4 m down needs 7.6 m of length, and 1.6 m before both ends
 "pits":   [ { "at": [-8, 0], "size": [4, 40], "deep": 1.1, "rails": true, "tunnel": true } ]     hollows in the lowest floor: tracks, a pool. tunnel = it goes on behind the end walls (its length must be the length of the room)
@@ -163,7 +166,7 @@ for (const t of r.things ?? []) {
     const side = Math.abs(turn) === 90
     own = across || t.kit === 'train' ? [t.size[2], t.size[1], t.size[0]] : t.size
     foot = side ? [own[2], own[1], own[0]] : own
-    const { name: _n, kit: _k, at: _a, size: _s, face: _f, level: _l, against: _g, on: _o, y: _y, hangs: _h, drop: _d, is: _i, reach: _r, signature: _q, with: _w, doorsAt, every: _e, stay: _t, ...rest } = t
+    const { name: _n, kit: _k, at: _a, size: _s, face: _f, level: _l, against: _g, on: _o, y: _y, hangs: _h, drop: _d, is: _i, reach: _r, signature: _q, measured: _m, with: _w, doorsAt, every: _e, stay: _t, ...rest } = t
     opts = { ...rest, ...(doorsAt ? { at: doorsAt } : {}), ...(t.hangs ? { hung: t.drop ?? 0.001, both: t.both ?? true } : {}) }
     if (t.kit === 'gates') {
       if (own[0] < 1.1) { bad.push(`${n}: ${own[0]} m along its front is too short for one lane (1.2 m)`); continue }
@@ -253,6 +256,31 @@ for (const [i, a] of T.entries()) for (const b of T.slice(i + 1)) {
   // a chair may be pushed under a table
   const g = (tucks.test(a.name) && desk.test(b.name)) || (tucks.test(b.name) && desk.test(a.name)) ? 0.36 : 0.025
   if (over(p, q, g)) bad.push(`${a.name} (x ${a.x.toFixed(2)}, z ${a.z.toFixed(2)}) and ${b.name} (x ${b.x.toFixed(2)}, z ${b.z.toFixed(2)}) stand in each other`)
+}
+// the sizes of the real place, and what stands wrong
+{
+  const M = measured(), names = Object.keys(M.things), linked = T.filter((q) => q.t.measured)
+  for (const q of linked) {
+    const m = M.things[q.t.measured]
+    if (!m) { bad.push(`${q.name}: "measured": "${q.t.measured}" is not in refs/measure/measured.json. There are: ${names.join(', ')}`); continue }
+    const h = q.own?.[1], w = q.t.kit === 'gates' ? null : q.own?.[0], off = (a, b) => a && b && Math.max(a / b, b / a) > 1.3
+    if (off(h, m.height) && !m.foot) bad.push(`${q.name} is ${h.toFixed(2)} m high, in the photograph it is ${m.height} m`)
+    if (off(w, m.width) && off(q.own?.[2], m.width)) bad.push(`${q.name} is ${w.toFixed(2)} m wide, in the photograph one sees ${m.width} m`)
+  }
+  if (names.length >= 5 && linked.length < 5) bad.push(`only ${linked.length} things say "measured": 5 or more are needed, so that the room has the sizes of the real place. Measured are: ${names.slice(0, 16).join(', ')}`)
+  const c = M.ceilings.map((v) => v[1])
+  if (c.length >= 2 && !c.some((v) => Math.abs(v - H) < 0.45)) bad.push(`the ceiling is ${H} m high; measured were ${M.ceilings.map(([n, v]) => `${v} m [${n}]`).join(', ')}`)
+  if (B && c.length >= 2 && !c.some((v) => Math.abs(v - lowH) < 0.45)) bad.push(`the ceiling below is ${lowH} m high; measured were ${M.ceilings.map(([n, v]) => `${v} m [${n}]`).join(', ')}`)
+  // the way to and from stairs is free, and nothing is there again and again
+  for (const f of flights) for (const q of T) {
+    const lv = !!q.lv, z = lv ? f.z1 : f.z0, d = lv ? f.d : -f.d, b = box(q), base = lv ? -D : 0
+    if (q.t.hangs || q.t.kit === 'mosaic' || b.y0 - base > 2 || b.y1 - base < 0.25) continue
+    const a = z + d * 0.1, e = z + d * 2.6
+    if (b.x1 > f.x - f.w / 2 && b.x0 < f.x + f.w / 2 && b.z1 > Math.min(a, e) && b.z0 < Math.max(a, e)) bad.push(`${q.name} stands in the way at the ${lv ? 'lower' : 'upper'} end of ${f.n}: 2.6 m must stay free`)
+  }
+  const same = new Map(); for (const q of T) if (q.t.kit === 'machines') { const k = [q.t.text].flat().join(' '); same.set(k, [...(same.get(k) ?? []), q.name]) }
+  for (const [k, l] of same) if (l.length > 2) bad.push(`${l.length} times the same machines "${k}" (${l.join(', ')}): two groups at most, or what the real place has`)
+  for (const q of T) if (/\b(back ?pack|rucksack|hand ?bag|suitcase|luggage)\b/i.test([q.name, q.t.model].join(' ').replace(/_/g, ' ')) && !q.t.on && !q.t.hangs && !T.some((o) => o !== q && /bench|seat|chair|counter/i.test([o.name, o.t.model].join(' ')) && o.lv === q.lv && Math.hypot(o.x - q.x, o.z - q.z) < 1)) bad.push(`${q.name} lies alone on the floor: nobody leaves that. Put it "on" a bench, or take it out`)
 }
 // what the real place never has, and what everybody knows it by (FACTS.md)
 for (const q of T) { const no = never(q.t, q.lv); if (no) bad.push(`${q.name}: FACTS.md says that such a place never has "${no}". Take it out, or put there what the real place has`) }
@@ -358,6 +386,16 @@ if (gate) {
 // the gates are what one recognizes a station by: the first picture
 if (gate && !r.camera) { const g = views.gates; views.gates = { ...views.hero, name: 'Hall' }; views.hero = { ...g, name: 'Room' } }
 if (f0 && low && !at(gos[1], f0.x, f0.z1 + f0.d * 3)) delete views.up
+for (const [k, v] of Object.entries(r.views ?? {})) {
+  const lv = v.level === 'below' && B, up = lv ? -D : 0, was = views[k] ?? views.hero
+  if (![v.at, v.look].every((q) => Array.isArray(q) && q.length === 2 && q.every(num))) { stop(`views "${k}": needs "at": [x, z] and "look": [x, z]`) }
+  if (Math.abs(v.at[0]) > W - 0.15 || Math.abs(v.at[1]) > L - 0.15) stop(`views "${k}": the camera stands outside of the room`)
+  const inside = T.find((q) => !!q.lv === !!lv && q.t.kit !== 'mosaic' && (([b, h]) => v.at[0] > b.x0 && v.at[0] < b.x1 && v.at[1] > b.z0 && v.at[1] < b.z1 && b.y0 - h < (v.eye ?? 1.5) && b.y1 - h > (v.eye ?? 1.5))([box(q), up]))
+  if (inside) stop(`views "${k}": the camera stands inside of ${inside.name}`)
+  const own = { name: was.name, pos: [v.at[0], +(up + (v.eye ?? 1.5)).toFixed(2), v.at[1]], look: [v.look[0], +(up + (v.lookAt ?? 1.3)).toFixed(2), v.look[1]], fov: Math.min(80, v.fov ?? 60) }
+  views[k] = own
+  if (k === 'hero') Object.assign(hero, own)
+}
 if (process.argv.includes('--check')) { record('roomcheck', true); console.log(`PASS  ${T.length} things, one walks over ${gos.map((g) => g.reached.toFixed(1)).join(' + ')} m2. Camera at ${hero.pos.join(', ')}`); process.exit(0) }
 // ---------------------------------------------------------------- write
 // the view out of the windows: a panorama photograph, fetched once
@@ -370,8 +408,8 @@ const lamp = r.downlights === false ? 0 : num(r.downlights) ? r.downlights : r.t
   win = openings.find((o) => o.kind !== 'door'),
   sun = win ? { path: [[{ back: 28, front: 208, left: 298, right: 118 }[win.wall] % 360, r.sunHeight ?? 34], [300, -5]], evening: true, strength: 5, sky: 4, ...(r.lamps === 'evening' ? { lamps: false } : {}) } : null,
   wallCol = Object.fromEntries(sides.map((s) => [s, col(r.walls?.[s], col(r.walls, '#eeebe4'))])),
-  plan = { x: W, z: L, h: H, floor: col(r.floor, '#b08a5e'), ceiling: col(r.ceiling, '#f7f6f3'), trim: HEX.test(r.trim ?? '') ? r.trim : '#f3f2ee', outside, walls: wallCol, openings, downlights: lamp, ...(r.lights === 'strips' ? { strips: true } : {}),
-    ...(B ? { levels: { depth: D, h: lowH, flights: flights.map(({ d, n, ...f }) => f), holes, pits }, below: { floor: col(B.floor, '#8d8a86'), ceiling: col(B.ceiling, '#dfe0df'), walls: Object.fromEntries(sides.map((s) => [s, col(B.walls?.[s], col(B.walls, '#e4e2dc'))])), pit: col(B.pit, '#6b6966') } } : {}) }
+  plan = { x: W, z: L, h: H, floor: col(r.floor, '#b08a5e'), ceiling: col(r.ceiling, '#f7f6f3'), ...(r.ceiling?.slats ? { slats: true } : {}), trim: HEX.test(r.trim ?? '') ? r.trim : '#f3f2ee', outside, walls: wallCol, openings, downlights: lamp, ...(r.lights === 'strips' ? { strips: true } : {}),
+    ...(B ? { levels: { depth: D, h: lowH, flights: flights.map(({ d, n, ...f }) => f), holes, pits }, below: { floor: col(B.floor, '#8d8a86'), ceiling: col(B.ceiling, '#dfe0df'), ...(B.ceiling?.slats ? { slats: true } : {}), walls: Object.fromEntries(sides.map((s) => [s, col(B.walls?.[s], col(B.walls, '#e4e2dc'))])), pit: col(B.pit, '#6b6966') } } : {}) }
 const js = (v) => JSON.stringify(v).replace(/"(\w+)":/g, '$1: ')
 writeFileSync('src/room.ts', `// Written by npm run room from room.json. Do not edit: change room.json.
 // camera ${JSON.stringify({ size: JSON.stringify(r.size), hero })}

@@ -20,7 +20,9 @@ for (const q of words) {
       json(`https://en.wikipedia.org/w/api.php?${new URLSearchParams({ action: 'query', list: 'search', srsearch: q, srlimit: '3', format: 'json', origin: '*' })}`),
     ]),
     pages = [...(web?.results ?? []).slice(0, 6).map((r) => ({ url: r.url, title: r.title, snippet: r.content })), ...(wiki?.query?.search ?? []).map((r) => ({ url: 'https://en.wikipedia.org/wiki/' + encodeURIComponent(r.title.replace(/ /g, '_')), title: r.title, snippet: plain(r.snippet) }))].filter((p, i, all) => /^https?:/.test(p.url) && !/\.pdf($|\?)|youtube|facebook|instagram|tiktok|pinterest/i.test(p.url) && all.findIndex((o) => o.url === p.url) === i),
+    maps = (web?.results ?? []).filter((r) => /\.pdf($|\?)/i.test(r.url) || /\b(layout|floor ?plan|station map|street map)\b/i.test(r.title ?? '')).slice(0, 5),
     keys = [...new Set(q.toLowerCase().match(/[\p{L}\d]{3,}/gu) ?? [])].filter((w) => !/^(the|and|for|with|what|are|hong|kong)$/.test(w))
+  for (const m of maps) console.log(`MAP?  ${m.title}   ->  npm run refs -- --plan=${m.url}`)
   if (!pages.length) { console.log(`nothing found${searx ? '' : ' (no SearXNG server: only Wikipedia was asked)'}. Use fewer or other words.`); continue }
   const read = await Promise.all(pages.map(async (p) => {
     const r = await get(p.url), body = r && /html|text/.test(r.headers.get('content-type') ?? '') ? plain(await r.text().catch(() => '')) : '',

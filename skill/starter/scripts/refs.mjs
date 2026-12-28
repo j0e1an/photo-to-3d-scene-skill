@@ -1,6 +1,8 @@
 // npm run refs -- "tiled swimming hall interior" "public bath Budapest"
 // npm run refs -- "gymnasium bleachers" "basketball gym bleachers" --must=bleachers      photographs that name this come first, and the word is never given up
 // npm run refs -- --to=07 "--add=retractable bleachers pulled out along both long walls"      puts what the user asked for into a photograph (image generator); --like=03 = a photograph that shows how it looks
+// npm run refs -- --place="Mong Kok Station"      photographs of ONE real place, sorted by its parts (hall, platforms, stairs ...), from Wikimedia Commons: they fit together, so one can measure them (npm run measure)
+// npm run refs -- --plan=<address of a map or floor plan, pdf or picture>      becomes refs/plan.jpg
 // Searches SearXNG images, specialist web sources, then Commons and Openverse, saves up to 6 per search into refs/, and makes refs/sheet.jpg with a number on each.
 // Photographs from the USER come first: put them (jpg, png, webp) into refs/mine/ and run "npm run refs" without a search.
 // With a SearXNG server (SEARXNG_URL) the whole web is searched as well: much better for unusual wishes.
@@ -16,7 +18,8 @@ const searches = process.argv.slice(2).filter((a) => !a.startsWith('--'))
 const headers = { 'User-Agent': 'reference-fetcher/1.0' }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 const given = existsSync('refs/mine') ? readdirSync('refs/mine').filter((f) => !f.startsWith('.') && !f.startsWith('edit-')) : []
-if (!searches.length && !existsSync('refs')) {
+const place = process.argv.find((a) => a.startsWith('--place='))?.slice(8).trim(), planFrom = process.argv.find((a) => a.startsWith('--plan='))?.slice(7)
+if (!searches.length && !place && !planFrom && !existsSync('refs')) {
   console.error('Give one to four searches in quotes, for example: npm run refs -- "hotel lobby interior" "hotel reception desk"')
   process.exit(1)
 }
@@ -157,6 +160,51 @@ for (const search of searches) {
     writeFileSync('refs/sources.txt',log)
   }
   console.log(search + ': ' + selected.length + ' new candidates. Inspect original images and source pages before review.')
+}
+// all photographs of one real place: its category on Wikimedia Commons and the parts of it
+if (place) {
+  const wiki = (o) => ask('https://commons.wikimedia.org/w/api.php?' + new URLSearchParams({ action: 'query', format: 'json', ...o })),
+    norm = (t) => t.toLowerCase().replace(/[^\p{L}\d]+/gu, ' ').trim(), want = norm(place),
+    found = (await wiki({ list: 'search', srnamespace: '14', srlimit: '20', srsearch: place })).query?.search?.map((s) => s.title) ?? [],
+    main = found.map((t) => t.replace('Category:', '')).filter((t) => norm(t).includes(want)).sort((a, b) => a.length - b.length)[0]
+  if (!main) console.log(`Commons has no category for "${place}". Use its full English name with its kind ("... Station"), or search:  npm run refs -- "${place} interior" --must=${place.split(' ')[0].toLowerCase()}`)
+  else {
+    const subs = (await wiki({ list: 'categorymembers', cmtitle: 'Category:' + main, cmtype: 'subcat', cmlimit: '100' })).query?.categorymembers?.map((m) => m.title.replace('Category:', '')) ?? [],
+      rank = (t) => [/panorama/i, /interior|inside|hall|concourse|lobby/i, /platform/i, /fare|gate|ticket/i, /escalator|stair|lift/i, /passage|corridor/i, /shop|artwork|art\b|mural/i].findIndex((r) => r.test(t.replace(main, ''))),
+      parts = subs.filter((t) => !/\b(in|of) \d{4}|\d{4} in|by year|exterior|entrance|exits|map|logo|midnight|construction|train.* at|people/i.test(t) && rank(t) >= 0).sort((a, b) => rank(a) - rank(b)).slice(0, 7), taken = new Set()
+    console.log(`${main}: ${parts.map((t) => t.replace(main, '').trim()).join(', ') || 'no parts'}`)
+    for (const part of [...parts, main]) {
+      const a = await wiki({ generator: 'categorymembers', gcmtitle: 'Category:' + part, gcmtype: 'file', gcmlimit: '100', prop: 'imageinfo', iiprop: 'url|size|mime|extmetadata', iiurlwidth: '2000' }), pano = /panorama/i.test(part),
+        year = (t) => Math.max(0, ...(t.match(/\b20[0-4]\d\b/g) ?? []).map(Number)), series = (t) => norm(t).replace(/\d+/g, '').slice(0, 60),
+        list = Object.values(a.query?.pages ?? {}).filter((p) => p.imageinfo?.[0]?.mime === 'image/jpeg' && p.imageinfo[0].width >= 1200 && !/notice|poster|sign(?!al)|table|map|close.?up|escalator plate/i.test(p.title.replace(main, ''))).sort((p, q) => year(q.title) - year(p.title))
+      // different series first: ten pictures of one corner teach less than five of five corners
+      const seenSeries = new Map(), order = list.map((p) => { const s = series(p.title), n = seenSeries.get(s) ?? 0; seenSeries.set(s, n + 1); return [n, p] }).sort((x, y) => x[0] - y[0]).map((x) => x[1])
+      let n = 0
+      for (const p of order) {
+        if (n >= (pano ? 3 : part === main ? 4 : 5) || count >= 99) break
+        const m = p.imageinfo[0]
+        if (taken.has(p.title) || log.includes(`| ${clean(p.title)} |`)) continue
+        taken.add(p.title)
+        const f = await download({ url: m.thumburl ?? m.url })
+        if (!f || f.clipped > 0.35) continue
+        const name = String(++count).padStart(2, '0') + '.jpg'
+        writeFileSync('refs/' + name, f.bytes)
+        log += name + ' | ' + [p.title, m.extmetadata?.LicenseShortName?.value ?? 'licence unknown', 'place: ' + place, 'part: ' + part.replace(main, '').trim(), 'provider: Wikimedia Commons', 'original: ' + m.width + 'x' + m.height, 'image: ' + m.url].map(clean).join(' | ') + '\n'
+        writeFileSync('refs/sources.txt', log)
+        console.log(`  ${name}  ${(part.replace(main, '').trim() || 'other').padEnd(14)} ${p.title.slice(5, 95)}`)
+        n++
+        await wait(300)
+      }
+    }
+  }
+}
+if (planFrom) {
+  const { spawnSync } = await import('node:child_process'), raw = /^https?:/.test(planFrom) ? Buffer.from(await (await fetch(planFrom, { headers, signal: AbortSignal.timeout(30000) })).arrayBuffer()) : readFileSync(planFrom)
+  if (raw.subarray(0, 5).toString() === '%PDF-') {
+    writeFileSync('refs/plan.pdf', raw)
+    const r = spawnSync('uv', ['run', '-q', '--no-project', '--with', 'pypdfium2', '--with', 'pillow', 'python', '-c', "import pypdfium2 as p; d=p.PdfDocument('refs/plan.pdf')[0]; s=1900/max(d.get_size()); d.render(scale=s).to_pil().convert('RGB').save('refs/plan.jpg',quality=92)"], { encoding: 'utf8' })
+    console.log(r.status === 0 ? 'OPEN refs/plan.jpg: the map. It says what lies where; write it into FACTS.md.' : `The pdf is in refs/plan.pdf but could not be made a picture (${(r.stderr || 'uv is missing').trim().split('\n').at(-1).slice(0, 160)}).`)
+  } else if (/^(\xff\xd8|\x89PNG|RIFF)/.test(raw.subarray(0, 4).toString('latin1'))) { writeFileSync('refs/plan.jpg', raw); console.log('OPEN refs/plan.jpg: the map.') } else console.log('That address is neither a pdf nor a picture.')
 }
 if (shop) await (await shop).b.close()
 

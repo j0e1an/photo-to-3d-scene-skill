@@ -29,6 +29,8 @@
     "next": "node scripts/next.mjs",
     "refs": "node scripts/refs.mjs",
     "learn": "node scripts/learn.mjs",
+    "measure": "node scripts/measure.mjs",
+    "like": "node scripts/like.mjs",
     "find": "node scripts/find.mjs",
     "add": "node scripts/add.mjs",
     "paint": "node scripts/paint.mjs",

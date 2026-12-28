@@ -20,7 +20,8 @@ export interface RoomPlan {
   downlights: number // strength, 0 = none
   strips?: boolean // rows of long lamps instead of round ones
   levels?: Levels | null // a second floor below
-  below?: { floor: string; ceiling: string; walls: Record<Side, string>; pit: string }
+  slats?: boolean // the ceiling is made of bars with dark gaps
+  below?: { slats?: boolean; floor: string; ceiling: string; walls: Record<Side, string>; pit: string }
   outside: string | null // panorama photograph seen through the windows
 }
 const hex = (c: string) => parseInt(c.slice(1), 16),
@@ -65,8 +66,8 @@ export function shell(b: Builder, r: RoomPlan, solid: Obstacle[] = []) {
   b.span(S(hex(r.ceiling), 0.9), -W - OUT, W + OUT, H, H + 0.2, -L - OUT, L + OUT, 0)
   if (r.downlights > 0 && r.strips) {
     strips(b, W, L, H, r.downlights)
-    fittings(b, W, L, H)
-    if (r.levels) fittings(b, W, L, -r.levels.depth + r.levels.h, r.levels.holes)
+    fittings(b, W, L, H, [], r.slats ? r.ceiling : '')
+    if (r.levels) fittings(b, W, L, -r.levels.depth + r.levels.h, r.levels.holes, r.below?.slats ? r.below.ceiling : '')
     if (r.levels) strips(b, W, L, -r.levels.depth + r.levels.h, r.downlights, r.levels.holes)
   } else if (r.downlights > 0) {
     const nx = Math.max(1, Math.round((2 * W) / 2.3)), nz = Math.max(1, Math.round((2 * L) / 2.3)) // few and strong: many weak ones wash out each other's shadows

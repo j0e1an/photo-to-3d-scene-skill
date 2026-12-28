@@ -4,13 +4,13 @@
 export const KITS = {
   sign: '{ "text": ["出口 A", "Exit A"], "arrow": "left|right|up|down", "badge": "A", "colour": "#1c1e20", "ink": "#ffffff", "both": true }   lit sign, hanging ("hangs", "drop") or at a wall',
   picture: '{ "art": "<id of art.json>" }  or  { "text": ["headline", "second line", "more"], "colour": "#c8372d", "ink": "#ffffff" } , "glow": true = light box or screen   poster, map, screen, notice',
-  mosaic: '{ "colour": "#b3262e", "accents": ["#8f1d25", "#d8574a"], "tile": 0.05, "text": ["中環"], "ink": "#f4efe4", "every": 12 }   wall of small glazed tiles, "against" a wall; text = the name in huge brushed letters on it; or "art": "<id of art.json, form mural>" = that picture laid in tiles',
-  gates: '{ "colour": "#2c4a7c", "metal": "#c3c6c8" }   row of ticket or security gates with open lanes; its width is filled with lanes by itself',
+  mosaic: '{ "colour": "#b3262e", "accents": ["#8f1d25", "#d8574a"], "tile": 0.025, "text": ["中環", "Central"], "letters": "brush" (or "plain", as printed), "ink": "#f4efe4", "every": 12 }   wall of small glazed tiles, "against" a wall; text = the name in huge brushed letters on it; or "art": "<id of art.json, form mural>" = that picture laid in tiles',
+  gates: '{ "colour": "#1b2548" (edges and top), "metal": "#e9e6dc" (sides), "reader": "#7a3f9a", "pad": "#e9c02f", "flap": "#a3283c" }   row of ticket or security gates with open lanes; its width is filled with lanes by itself',
   railing: '{ "metal": "#b4b7b9" }   glass railing, closes what gates leave open',
   machines: '{ "count": 5, "text": ["售票機", "Tickets"], "colour": "#23406e" }   row of machines with screens: tickets, cash, drinks',
   shop: '{ "text": ["餅店", "Bakery"], "colour": "#2e6b46", "closed": false }   shop front with sign, lit inside, shelves full of goods (depth 1.2 or more); closed = roller shutter',
   booth: '{ "text": ["客務中心", "Customer Service"], "colour": "#1d3f78" }   service counter with glass, sign, screens',
-  column: '{ "colour": "#e8e4d6", "mosaic": true (small tiles in this colour), "text": ["中環", "Central"] }   column up to the ceiling with a band of text',
+  column: '{ "colour": "#e8e4d6", "mosaic": true (small tiles in this colour, "tile": 0.025; its "text" stands smooth on the tiles, "ink": "#f6f3ea", "textAt": 1.75 = height of its middle), "text": ["中環", "Central"] }   column up to the ceiling with a band of text',
   train: '{ "doors": 6, "colour": "#d9dcde", "stripe": "#c8372d" }   train along z in a pit; it comes, opens its doors and leaves',
   'platform doors': '{ "with": "train", "text": ["中環", "Central"], "colour": "#c8372d" }   glass doors along the edge of the platform; they open with the train',
 }
@@ -28,6 +28,13 @@ export const DOOR = 1.4, LEAF = 0.7
 
 // ---------------------------------------------------------------- pictures with writing
 const FONT = '"Noto Sans JP", "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", "Noto Sans CJK TC", Arial, sans-serif', seen = new Map()
+/** name standing on tiles: first line large, second line below it, smooth letters as in the real place */
+const name2 = (o, w, h) => canvas(JSON.stringify(['name', lines(o), o.ink, o.colour, o.accents, o.tile, w.toFixed(2), h.toFixed(2)]), w * 420, h * 420, (g, W, H) => {
+  g.drawImage(tiles({ ...o, text: null }, w, h, 0, null, ''), 0, 0, W, H)
+  const [a, b] = lines(o), ink = o.ink ?? '#f6f3ea', y = H * (1 - ((o.textAt ?? 1.75) - 0.16) / h), z = Math.min(420 * 0.34, (W * 0.8) / Math.max(1, [...a].reduce((s, q) => s + (q.codePointAt(0) > 0x2e80 ? 1 : 0.58), 0)))
+  fit(g, a, W * 0.08, y - z * 0.5 - (b ? z * 0.3 : 0), W * 0.84, z, ink, 600, 'center')
+  if (b) fit(g, b, W * 0.08, y + z * 0.32, W * 0.84, z * 0.44, ink, 700, 'center')
+}, 2048)
 const BRUSH = '"DFKai-SB", "BiauKai", "Kaiti TC", "STKaiti", "KaiTi", ' + FONT
 function canvas(key, w, h, draw, most = 1024) {
   if (typeof document === 'undefined') return null
@@ -84,7 +91,7 @@ export const poster = (o, w, h) => canvas(JSON.stringify(['poster', lines(o), o.
 })
 /** w x h metres of small tiles. art = a picture to be laid in tiles; text = brushed letters over the tiles; n = another chance for the shades */
 const tiles = (o, w, h, n, art, text) => canvas(JSON.stringify(['tiles', o.colour, o.accents, o.tile, o.ink, text, art ? o.art : 0, n, w.toFixed(2), h.toFixed(2)]), w * 420, h * 420, (g, W, H) => {
-  const cols = Math.max(4, Math.round(w / (o.tile ?? 0.05))), rows = Math.max(4, Math.round(h / (o.tile ?? 0.05))), a = W / cols, b = H / rows, small = document.createElement('canvas')
+  const cols = Math.max(4, Math.round(w / (o.tile ?? 0.025))), rows = Math.max(4, Math.round(h / (o.tile ?? 0.025))), a = W / cols, b = H / rows, small = document.createElement('canvas')
   small.width = cols; small.height = rows
   const s = small.getContext('2d'); let q = 9 + n * 101
   const rnd = () => (q = (q * 16807) % 2147483647) / 2147483647, shades = [o.colour ?? '#3d6f9e', o.colour ?? '#3d6f9e', o.colour ?? '#3d6f9e', ...(o.accents ?? [])]
@@ -97,7 +104,14 @@ const tiles = (o, w, h, n, art, text) => canvas(JSON.stringify(['tiles', o.colou
     g.fillStyle = `rgb(${c})`; g.fillRect(x * a + j / 2, y * b + j / 2, a - j, b - j)
     g.fillStyle = 'rgba(255,255,255,0.13)'; g.fillRect(x * a + j / 2, y * b + j / 2, a - j, Math.max(0.7, b * 0.1))
   }
-  if (text) { let z = H * 0.82; g.font = `700 ${z}px ${BRUSH}`; z = Math.min(z, (z * W * 0.94) / g.measureText(text).width); g.font = `700 ${z}px ${BRUSH}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillText(text, W / 2 + z * 0.012, H / 2 + z * 0.02); g.fillStyle = o.ink ?? '#f4efe4'; g.fillText(text, W / 2, H / 2) }
+  if (text) {
+    const [big, small] = text.split('\n'), face = o.letters === 'plain' ? FONT : BRUSH, weight = o.letters === 'plain' ? 600 : 700, ink = o.ink ?? '#f4efe4'
+    let z = H * (small ? 0.56 : 0.82); g.font = `${weight} ${z}px ${face}`; z = Math.min(z, (z * W * 0.94) / g.measureText(big).width); g.font = `${weight} ${z}px ${face}`; g.textAlign = 'center'; g.textBaseline = 'middle'
+    const y = small ? H * 0.42 : H / 2
+    if (o.letters !== 'plain') { g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillText(big, W / 2 + z * 0.012, y + z * 0.02) }
+    g.fillStyle = ink; g.fillText(big, W / 2, y)
+    if (small) fit(g, small, W * 0.06, y + z * 0.56, W * 0.88, Math.min(z * 0.36, H * 0.2), ink, 600, 'center')
+  }
 }, 2048)
 const goods = (i, colour) => canvas('goods' + i + colour, 96, 128, (g, W, H) => {
   g.fillStyle = colour; g.fillRect(0, 0, W, H); g.fillStyle = i % 2 ? '#fbf6e8' : '#ffffff'
@@ -128,20 +142,26 @@ export function drawKit(k, kit, [W, H, D], o = {}, part = '', art = null) {
     if (o.both) k.picture(art ?? poster(o, W, H), W - 0.05, H - 0.05, 0, 0.025, -d / 2 - 0.003, { glow, back: true })
     if (o.hung) for (const s of [-1, 1]) k.bar([s * W * 0.36, H - 0.01, 0], [s * W * 0.36, H + o.hung, 0], 0.012, '#8d9194', steel)
   } else if (kit === 'gates') {
-    const { posts, gaps } = lanes(W), m = c('metal', '#c3c6c8'), col = c('colour', '#2c4a7c')
+    const { posts, gaps } = lanes(W), m = c('metal', '#e9e6dc'), col = c('colour', '#1b2548'), e = D / 2, r = Math.min(0.55, D * 0.36), low = H * 0.74
+    // side view: upright ends, sloping up to the reader, a flat back between them
+    const side = (q) => [[-e + q, 0.05 + q], [e - q, 0.05 + q], [e - q, low - q], [e - q - 0.05, low + 0.03 - q], [e - r, H - 0.02 - q], [e - r - 0.07, H - q], [-e + r + 0.07, H - q], [-e + r, H - 0.02 - q], [-e + q + 0.05, low + 0.03 - q], [-e + q, low - q]],
+      tilt = Math.atan2(H - 0.05 - low, r - 0.05), reader = c('reader', col)
     posts.forEach(([x, w], i) => {
-      k.soft(w, H - 0.1, D, m, x, 0, 0, { round: 0.05, puff: 0, ...{} }).material.metalness = 0.75
-      k.soft(w + 0.012, 0.11, D + 0.012, col, x, H - 0.11, 0, { round: 0.04, puff: 0 })
-      k.box(w + 0.004, 0.05, D - 0.16, '#26282a', x, 0.0, 0)
+      k.outline(side(0), w, col, x, { roughness: 0.28, side: 0 })
+      for (const s of [-1, 1]) k.outline(side(0.045), 0.006, m, x + s * (w / 2 + 0.001), { roughness: 0.4, side: 0 })
+      k.box(w + 0.03, 0.05, D - 0.3, '#8f9396', x, 0, 0, { roughness: 0.35, metalness: 0.8 })
       for (const s of [-1, 1]) {
-        k.box(w * 0.66, 0.008, 0.2, '#101418', x, H - 0.004, s * (D / 2 - 0.24), { roughness: 0.1 })
-        k.box(w * 0.4, 0.004, 0.11, '#3d8fe0', x, H + 0.004, s * (D / 2 - 0.24), { emissive: '#3d8fe0', emissiveIntensity: 1.4 })
+        // on the slope: the flat reader for cards, above it a small screen
+        const slope = (d, h, len, colour, o) => { const a = k.box(w * 0.74, 0.012, len, colour, x, low + 0.03 + Math.sin(tilt) * d - 0.006 + h, s * (e - 0.05 - Math.cos(tilt) * d), o); a.rotation.x = s * tilt; return a }
+        slope(0.15, 0.004, 0.17, c('pad', '#e9c02f'), { roughness: 0.35 })
+        slope(0.36, 0.004, 0.13, '#0d1726', { roughness: 0.1, emissive: '#2f6fb0', emissiveIntensity: 0.5 })
+        k.box(w - 0.02, 0.26, 0.02, reader, x, H * 0.4, s * (e + 0.004), { roughness: 0.4 })
         const open = s > 0 ? i % 3 !== 1 : i % 3 === 1
-        k.picture(canvas('gate' + open, 96, 96, (g) => { g.fillStyle = '#0b0d0e'; g.fillRect(0, 0, 96, 96); if (open) arrow(g, 12, 12, 72, 'up', '#48d67a'); else { g.strokeStyle = '#e5483a'; g.lineWidth = 13; g.beginPath(); g.moveTo(24, 24); g.lineTo(72, 72); g.moveTo(72, 24); g.lineTo(24, 72); g.stroke() } }), w * 0.78, w * 0.78, x, H * 0.52, s * (D / 2 + 0.004), { glow: 1.3, back: s < 0 })
+        k.picture(canvas('gate' + open, 96, 96, (g) => { g.fillStyle = '#0b0d0e'; g.fillRect(0, 0, 96, 96); if (open) arrow(g, 12, 12, 72, 'up', '#48d67a'); else { g.strokeStyle = '#e5483a'; g.lineWidth = 13; g.beginPath(); g.moveTo(24, 24); g.lineTo(72, 72); g.moveTo(72, 24); g.lineTo(24, 72); g.stroke() } }), w * 0.66, w * 0.66, x, H * 0.42, s * (e + 0.0155), { glow: 1.3, back: s < 0 })
       }
     })
-    // the flaps stand open, drawn back into the pedestals
-    for (const [x, w] of gaps) for (const s of [-1, 1]) k.box(0.05, 0.62, 0.012, '#d3564b', x + s * (w / 2 - 0.02), 0.24, 0, { roughness: 0.2 })
+    // the flaps stand open, drawn back into the pedestals: only their edge shows
+    for (const [x, w] of gaps) for (const s of [-1, 1]) k.outline([[-0.16, H * 0.42], [0.02, H * 0.36], [0.16, H * 0.8], [-0.1, H * 0.84]], 0.02, c('flap', '#a3283c'), x + s * (w / 2 - 0.012), { roughness: 0.35, side: 0 })
   } else if (kit === 'railing') {
     const m = c('metal', '#b4b7b9'), n = Math.max(1, Math.round(W / 1.4))
     k.box(W, 0.1, 0.06, m, 0, 0, 0, steel)
@@ -191,20 +211,20 @@ export function drawKit(k, kit, [W, H, D], o = {}, part = '', art = null) {
     for (let i = 0; i < n; i++) { const x = -W / 2 + (W / n) * (i + 0.5); k.box(0.46, 0.3, 0.035, '#1b1e21', x, 1.03, 0); k.box(0.06, 0.13, 0.05, '#1b1e21', x, 0.9, -0.01); k.picture(screen('Service'), 0.42, 0.26, x, 1.05, -0.021, { glow: 0.9, back: true }); k.box(0.3, 0.06, 0.24, '#eceae4', x + 0.42, 0.905, 0.02) }
   } else if (kit === 'mosaic') {
     k.box(W, H, Math.max(0.01, D - 0.004), '#8d8a84', 0, 0, -0.002, { roughness: 0.7 })
-    const put = (pic, x, w) => k.picture(pic, w, H, x, 0, D / 2 + 0.001, { rough: 0.22 }), name = lines(o)[0]
+    const put = (pic, x, w) => k.picture(pic, w, H, x, 0, D / 2 + 0.001, { rough: 0.22 }), name = lines(o)[0], both = lines(o).slice(0, 2).join('\n')
     // plain field: three different pieces in turn, so that no repeat shows
     const field = (x0, x1) => { const m = Math.max(1, Math.round((x1 - x0) / 2.4)), w = (x1 - x0) / m; for (let i = 0; i < m; i++) put(tiles(o, w, H, i % 3, null, ''), x0 + w * (i + 0.5), w) }
     if (art || name) {
       const wide = art ? (W < H * (art.width / art.height) * 1.4 ? W : H * (art.width / art.height)) /* nearly the same shape: cut a little instead of strips at the sides */ : Math.min(W, H * 0.95 * Math.max(1.4, [...name].reduce((s, c) => s + (c.codePointAt(0) > 0x2e80 ? 1 : 0.55), 0))),
         m = Math.max(1, Math.round(W / Math.max(wide, o.every ?? (art ? W : 12)))), p = W / m
-      for (let i = 0; i < m; i++) { const x = -W / 2 + p * (i + 0.5); put(art ? tiles(o, wide, H, 0, art, '') : tiles(o, wide, H, 0, null, name), x, wide); if (p - wide > 0.05) { field(x - p / 2, x - wide / 2); field(x + wide / 2, x + p / 2) } }
+      for (let i = 0; i < m; i++) { const x = -W / 2 + p * (i + 0.5); put(art ? tiles(o, wide, H, 0, art, '') : tiles(o, wide, H, 0, null, both), x, wide); if (p - wide > 0.05) { field(x - p / 2, x - wide / 2); field(x + wide / 2, x + p / 2) } }
     } else field(-W / 2, W / 2)
   } else if (kit === 'column') {
     const col = c('colour', '#e8e4d6'), r = Math.min(W, D) / 2, t = lines(o)
     k.box(W, H, D, col, 0, 0, 0, { roughness: 0.35 }); k.box(W + 0.024, 0.16, D + 0.024, '#44474a', 0, 0, 0, steel)
     for (const s of [-1, 1]) for (const q of [-1, 1]) k.box(0.03, H - 0.16, 0.03, '#b4b7b9', s * (W / 2 - 0.006), 0.16, q * (D / 2 - 0.006), steel)
-    if (o.mosaic) for (const q of [1, -1]) { k.picture(tiles(o, W - 0.06, H - 0.16, 0, null, ''), W - 0.06, H - 0.16, 0, 0.16, q * (D / 2 + 0.002), { back: q < 0, rough: 0.22 }); k.picture(tiles(o, D - 0.06, H - 0.16, 1, null, ''), D - 0.06, H - 0.16, q * (W / 2 + 0.002), 0.16, 0, { turn: q * Math.PI / 2, rough: 0.22 }) }
-    if (t.length) { const p = signPicture({ ...o, colour: o.band ?? '#c8372d', middle: true, arrow: null }, W, 0.36); for (const s of [1, -1]) { k.picture(p, W - 0.08, 0.36, 0, 2.05, s * (D / 2 + 0.004), { back: s < 0 }); k.picture(p, D - 0.08, 0.36, s * (W / 2 + 0.004), 2.05, 0, { turn: s * Math.PI / 2 }) } }
+    if (o.mosaic) { const face = (w, h) => (t.length ? name2(o, w, h) : tiles(o, w, h, 0, null, '')); for (const q of [1, -1]) { k.picture(face(W - 0.06, H - 0.16), W - 0.06, H - 0.16, 0, 0.16, q * (D / 2 + 0.002), { back: q < 0, rough: 0.22 }); k.picture(face(D - 0.06, H - 0.16), D - 0.06, H - 0.16, q * (W / 2 + 0.002), 0.16, 0, { turn: q * Math.PI / 2, rough: 0.22 }) } }
+    if (t.length && !o.mosaic) { const p = signPicture({ ...o, colour: o.band ?? '#c8372d', middle: true, arrow: null }, W, 0.36); for (const s of [1, -1]) { k.picture(p, W - 0.08, 0.36, 0, 2.05, s * (D / 2 + 0.004), { back: s < 0 }); k.picture(p, D - 0.08, 0.36, s * (W / 2 + 0.004), 2.05, 0, { turn: s * Math.PI / 2 }) } }
     void r
   } else if (kit === 'train') {
     // W = length here: the front of the kit is the side of the train; doors on the +z side open, the others stay closed
