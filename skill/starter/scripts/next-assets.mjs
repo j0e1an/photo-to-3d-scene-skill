@@ -56,9 +56,10 @@ if (rounds.length < 3) {
   say(`5 of 7: look and improve, round ${n} of 3`, `
 ${n === 1 ? 'OPEN shots/01-hero-day.png' : 'Run:  npm run try -- 01 02 03 04     and OPEN all four pictures in shots/'} as a strict stranger would. Look for ALL of these, then change everything in one go:
   - a thing that looks wrong: turned to the wrong side, too large, through another one, a plain box${n === 1 ? '   (a model shows its back? "turn" by 180)' : ''}
+  - a drawn plant, fruit or cushion: it looks like a toy. Take scanned ones (npm run find -- model "potted plant"), rather several small ones
   - a surface that looks false: wrong material, too large pattern, too dark, plastic. OPEN downloads/materials.jpg:  npm run materials -- --pick 3=B   or  --scale 3=0.5
   - an empty place: bare worktops, bare walls, an empty corner, no plant, nothing on the table. People live here: add things (npm run find, "on": "...")
-  - colours that do not belong together, light that is too dark or yellow ("downlights": 0 to 2)
+  - colours that do not belong together (quiet materials and ONE accent colour that comes back two or three times), light that is too dark or yellow ("downlights": 0 to 2)
   - a wish that one does not see: ${line('Wishes')}
 Correct room.json / rough.mjs, npm run room. Then write into POLISH.md, line "Round ${n}", in plain words what was wrong and what you changed.`)
 }
