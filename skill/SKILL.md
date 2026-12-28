@@ -1,15 +1,19 @@
 ---
 name: photoreal-threejs-architect
-description: Turn any picture of a place, or only a wish in words, into a walkable 3D room. Build walkable, photorealistic, real-time 3D interiors and architecture in the browser (stations, shops, lobbies, corridors, offices, garages, streets) with Three.js WebGPU/TSL and WebGL2 fallback, path-traced baked light, reflections, film look, sound and automated picture checks. Starts from photographs of the real place, ships a tested starter project, and leads step by step with a command that says what to do next and checks the result. It contains its own planning and approval steps with the user, so open it FIRST, instead of a general brainstorming or planning skill. Use when somebody gives a photograph and wants to walk in it, or asks for a realistic, photoreal or walkable 3D scene, room, station, shop or building in Three.js.
+description: Turn what the user wishes for, in words or with a picture, into a walkable 3D scene with realistic objects and a real feel. Build walkable, photorealistic, real-time 3D interiors and architecture in the browser (stations, shops, lobbies, corridors, offices, garages, streets) with Three.js WebGPU/TSL and WebGL2 fallback, path-traced baked light, reflections, film look, sound and automated picture checks. Starts from photographs of the real place, ships a tested starter project, and leads step by step with a command that says what to do next and checks the result. It contains its own planning and approval steps with the user, so open it FIRST, instead of a general brainstorming or planning skill. Use when somebody gives a photograph and wants to walk in it, or asks for a realistic, photoreal or walkable 3D scene, room, station, shop or building in Three.js.
 ---
 
-# Any picture into a walkable 3D room
+# What the user wishes for becomes a scene one can walk in
+
+The result is judged by two things: is everything the user wished for there, and do the objects, materials and light feel real when one walks among them?
+
+**The normal way is layout first** (`Start: layout` in CHOICE.md). You design the room as a simple 3D model with real sizes, choose the camera in it, and an image generator paints a photograph over that view (`npm run panel -- --paint`). So the picture holds everything the user wants, it fits the 3D room from the start, and no camera has to be measured. Photographs are still searched, as reference: they show what the things look like, what they are made of and how the light falls. A picture from the user leads: the layout follows it by eye. Only when the user wants an EXACT copy of one photograph, write `Start: photo`; then its camera is measured, which is slow, and everything below about fitting, regions and landmarks applies.
 
 **Keep observations and design separate.** Put uploads in `refs/mine/`. For words, search for original photographs with `npm run refs`. Open each candidate and its source. Use `npm run evidence` as directed by `next`. A generated image, render, painting or uncertain source is a concept even after user approval. Approval establishes intent, never photographic evidence.
 
 - **Scene photograph** sets camera, proportions and visible layout. Other places can illustrate a design but cannot prove facts about this one.
 - **Detail photograph** supports only what is visible on that object or surface. Check real dimensions separately.
-- **Design** includes generated concepts, approved additions and inferred hidden sides. Keep every requested feature in CHOICE.md and the plan. Build and test it to the same quality as visible features. Never measure a generated view or feed it back as proof. If only a concept exists, preserve its composition as the design goal and obtain real analogues for physical reference.
+- **Design** includes generated concepts, approved additions and inferred hidden sides. Keep every requested feature in CHOICE.md and the plan. Build and test it to the same quality as visible features. A picture painted over your own layout may lead the scene, because its geometry is yours; it is always called generated. Never measure any other generated view or feed it back as proof. If only a concept exists, preserve its composition as the design goal and obtain real analogues for physical reference.
 
 You do not write a renderer; it is in the starter. Your work is to **look at photographs of the real place and rebuild what you see, one small thing at a time**. Nobody gets a whole room right in one go, so you work in passes: first the **whole room with simple things**, walkable and in its real light, then details, the largest things first. `SKILL` below means the folder this file is in.
 
@@ -42,7 +46,7 @@ The nine steps:
 1. The tools work.
 2. Photographs, chosen with the user.
 3. Write down what is in them.
-4. **Plan:** downloads, camera of the main photograph, and a **simple 3D model of the whole place** seen from four sides (the user approves it).
+4. **Plan:** downloads, a **simple 3D model of the whole place**, and the main picture painted over it (the user approves both). With `Start: photo`: the measured camera of the photograph instead of the painted picture.
 5. **Version 1:** the whole room with real surfaces, its light, and the simple model of every thing in its place. The user can already walk in it.
 6. **Details, pass 1:** the 4 to 8 things that fill the view, one by one, each alone in the studio beside its picture, then into the room. **Pass 2:** all small things, in groups of up to six.
 7. Movement and tests.
@@ -138,7 +142,7 @@ Each time **stop and wait** for the answer. An error or a notice from the questi
 14. **Do not cut output with `tail`, `head` or `grep`.** The commands here print little, and a pipe hides the exit code. Use `npm run -s <command>`.
 15. **Any change to `src/` makes earlier results invalid.** Copy the results for your final message from `npm run report`.
 
-## Validation before approval
+## Validation before approval (only `Start: photo`)
 
 Use the official camera fit. A custom fit is diagnostic only. Missing coverage requires more independently supported points or a reported blocker. Open the actual model view on the approval sheet and inspect `refs/invented/visibility.json`. Red outlines do not establish that the subject is visible. Repair the geometry blocking the sightline. Keep the original viewpoint, collision and requested architecture, including open roofs.
 
@@ -146,9 +150,9 @@ For the visitor route, mark important destinations `walkTo: true` in src/layout.
 
 ## Architectural checks
 
-Read [architecture.md](references/architecture.md) in step 4. Run `npm run dimensions` before fitting and `npm run regions` after fitting. Use `npm run orientation` for tiered geometry. Compare the original and model crops using `npm run inspect`, `npm run silhouette` and `npm run repeat`. Run `npm run repair` to prioritize fixes. Review each region before approval and repeat the visual comparison on the finished scene. An automated score cannot establish that a staircase, stand or opening is correct.
+Read [architecture.md](references/architecture.md) in step 4. With `Start: photo` run `npm run dimensions` before fitting and `npm run regions` after fitting. Use `npm run orientation` for tiered geometry. Compare the original and model crops using `npm run inspect`, `npm run silhouette` and `npm run repeat`. Run `npm run repair` to prioritize fixes. Review each region before approval and repeat the visual comparison on the finished scene. An automated score cannot establish that a staircase, stand or opening is correct.
 
-## Four-corner measurement for step 4
+## Four-corner measurement for step 4 (only `Start: photo`)
 
 When a known rectangle lies on the floor (court, rug, floor grid), use the original photo at native resolution. Write `plane.json` in the project. Example for a 4 by 6 metre rug in a hypothetical photo:
 
@@ -169,6 +173,7 @@ Use real dimensions and pixel coordinates from your own photo. Order corners nea
 | `npm run refs -- "gymnasium bleachers" --must=bleachers` | SearXNG images first, specialist web results next, then Commons and Openverse as needed; `-- --to=07 --add="..." --like=03` makes a labeled design study outside the photo set | 10 s; 2 min |
 | `scripts/searxng-mcp.mjs` in the folder of the skill | An MCP server: web_search, image_search, read_page over your own SearXNG. The entry for your agent stands in its first lines | - |
 | `npm run panel` | The simple model of the whole place, from `panel.json` and `rough.mjs` (example: `examples/bathroom`); `-- --real` shows it with real materials | 3 s; 2 to 4 min |
+| `npm run panel -- --paint` | Paints the main picture over the main view of the layout, and checks that it kept the layout | 2 min |
 | `npm run cad -- --start`, `npm run cad -- <name>` | All approved simple models as exact shapes; one model built again after a change. Without a name: the words | 10 to 60 s; 2 s |
 | `npm run judge`, `-- "name"`, `-- --back` | Measures and names every fault; one thing only; back to the best state | 5 s |
 | `npm run size -- "maker and model"` | Real dimensions, looked up | 2 s |
@@ -180,7 +185,7 @@ Use real dimensions and pixel coordinates from your own photo. Order corners nea
 | `npm run paint`, `surface`, `sculpt`, `sculta` | Printed things, materials, irregular solid things, exact made things | 15 s; 30 s; 1.5 min; 3 s |
 | `npm run compare` | Real photograph left, yours right, with measurements | 10 s |
 | `npm run debug -- --view=hero "--pixel=800,400"` | Says which surface is at that point | 20 s |
-| `npm run verify` | The final test; only identical inputs reuse passing checks. Persistent faults remain incomplete | 5 to 20 min once |
+| `npm run verify` | The final test; only identical inputs reuse passing checks. Faults left after the last round end it as KNOWN FAULTS, never as a pass | 5 to 20 min once |
 | `npm run report` | What was tested, and whether it is still valid | 1 s |
 
 ## Read when needed

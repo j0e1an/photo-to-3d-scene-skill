@@ -5,7 +5,7 @@
 // npm run match -- scene                  after a build: is something standing at each point?
 import { dimensions, regions } from './calibration.mjs'
 import { cameraStamp, matched } from './gates.mjs'
-import { requirePhoto } from './evidence.mjs'
+import { layoutFirst, requirePhoto } from './evidence.mjs'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { launch } from './browser.mjs'
 import { agree, leaning, project } from './fit.mjs'
@@ -160,6 +160,10 @@ try {
 const wrong = (points ?? []).findIndex((p) => !p.name || ![p.x, p.y, ...(p.at ?? [])].every(Number.isFinite) || p.at?.length !== 3)
 if (!points || wrong >= 0) stop(`point ${wrong + 1} in match.json is not complete. Form:\n${form}`)
 
+if (layoutFirst && mode !== 'scene') {
+  console.log('Nothing to measure: the camera was chosen in panel.json ("camera"), and npm run panel wrote it. Go on with npm run next.')
+  process.exit(0)
+}
 if (mode === 'scene') {
   if (!matched(main)) stop('Use npm run match on the current photograph and points first. A custom camera file cannot validate a scene.')
   // ---------------------------------------------------------------- does the built room have something at each point?
@@ -266,16 +270,19 @@ Then  npm run match  again. Points you moved are shown once more.`)
     near = !good && !lost && ((tries >= 4 && middle <= 3 && most <= 6) || (tries >= 9 && middle <= 9)),
     regional = regions(r.points),
     failedRegions = regional.filter(g => g.state === 'FAIL'),
-    ok = (good || near) && !failedRegions.length
+    // after nine honest tries a rough camera is used; the regions that never fitted are named in the report
+    rough = near && tries >= 9 && failedRegions.length > 0,
+    ok = (good || near) && (!failedRegions.length || rough)
   for (const g of regional) console.log(g.state+' '+g.name+' '+g.inliers+'/'+g.count+' within tolerance. '+g.repair.slice(0,3).join(', '))
-  if (failedRegions.length) console.log('BLOCKED: correct the named regions. Check world measurements and occlusion. Keep reliable landmarks fixed. Run npm run regions.')
+  if (rough) console.log('ROUGH CAMERA: after ' + tries + ' tries these regions still do not fit: ' + failedRegions.map(g => g.name).join(', ') + '. Go on, trust sizes there less, and TELL THE USER.')
+  else if (failedRegions.length) console.log('BLOCKED: correct the named regions. Check world measurements and occlusion. Keep reliable landmarks fixed. Run npm run regions.')
   for (const [i, p] of r.points.entries()) console.log(`${p.error > 2.5 ? 'OFF ' : 'ok  '}  ${i + 1} ${p.name}: ${p.error.toFixed(1)}% beside its place`)
   const look = [c.pos[0] - Math.sin(c.yaw) * Math.cos(c.pitch) * 4, c.pos[1] + Math.sin(c.pitch) * 4, c.pos[2] - Math.cos(c.yaw) * Math.cos(c.pitch) * 4]
   console.log(`\nThe photographer stood at x ${n(c.pos[0])}, z ${n(c.pos[2])}, eye height ${c.pos[1].toFixed(2)} m, lens ${c.fov.toFixed(0)} degrees high.${c.shift ? ` The upright edges of the photograph show a camera tilted only ${((c.pitch * 180) / Math.PI).toFixed(0)} degrees: the rest is a shifted lens (${(c.shift * 50).toFixed(0)} % of the picture), as for photographs of buildings. The walls will stand as upright as there.` : ''}`)
   const view = { pos: c.pos.map(n), look: look.map(n), fov: +c.fov.toFixed(1), ...(c.shift ? { shift: n(c.shift) } : {}), ref: main }
   if (ok)
     writeFileSync('src/match.ts', `// Written by \`npm run match\`: the camera of refs/${main}.jpg. Do not edit by hand, use it for the first entry of VIEWS.\nimport type { View } from './config'\nexport const MATCH: Omit<View, 'name'> = ${JSON.stringify(view)}\n`)
-  record('match', ok, { regional, view, signature: ok ? cameraStamp(main) : null, errors: r.points.map((p) => [p.name, +p.error.toFixed(1)]), camera: c, photo: main, points: now, tries, near })
+  record('match', ok, { rough, regional, view, signature: ok ? cameraStamp(main) : null, errors: r.points.map((p) => [p.name, +p.error.toFixed(1)]), camera: c, photo: main, points: now, tries, near })
   console.log(`${r.agree} of ${points.length} points agree on this camera (closer than 2.5 %).`)
   if (!good && share >= 0.55) console.log(`Most points agree, so these are probably the wrong ones: ${r.points.filter((p) => p.error > 2.5).map((p) => `"${p.name}" (should be at x ${p.seen?.[0].toFixed(1)}, y ${p.seen?.[1].toFixed(1)})`).join('; ')}. Look there in the photograph: is the thing there? Then correct x, y. If not, its place in "at" is wrong.`)
   if (c.pos[1] > 2.4) console.log(`The photograph was taken from ${c.pos[1].toFixed(1)} m above the ground: from a stand, a gallery, a window? Build what the photographer stands on.`)

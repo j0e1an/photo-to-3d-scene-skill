@@ -59,13 +59,14 @@ const keep = () => writeFileSync(memory, JSON.stringify(s)),
   end = (failed) => {
     const unresolved = Object.keys(s.known)
     const passed = !failed && !unresolved.length
-    if (passed) s.done = now
+    // faults that stayed after all rounds end the test, but never as a pass: they go to the user by name
+    if (!failed) s.done = now
     keep()
-    record('final', passed, { done: passed, rounds: s.rounds, known: s.known })
-    console.log(failed ? `FAILED: ${failed} step(s), round ${s.rounds}. Repair ONLY these, all in one go, then npm run verify again: it repeats only them. Complete output is in status/*.log` : unresolved.length ? `INCOMPLETE: unresolved checks (${unresolved.join(', ')}). Inspect status/*.log and report the blocker.` : 'PASS')
+    record('final', passed, { done: !failed, rounds: s.rounds, known: s.known })
+    console.log(failed ? `FAILED: ${failed} step(s), round ${s.rounds}. Repair ONLY these, all in one go, then npm run verify again: it repeats only them. Complete output is in status/*.log` : unresolved.length ? `ENDED WITH KNOWN FAULTS (${unresolved.join(', ')}): not a pass. Stop repairing them, go on with npm run next and tell the user.` : 'PASS')
     process.exit(passed ? 0 : 1)
   }
-if (s.done === now) { console.log('ok    everything already passed on exactly these files'); end(0) }
+if (s.done === now) { console.log('ok    already tested on exactly these files'); end(0) }
 if (again) console.log(`Round ${s.rounds}: what passed before is not repeated.`)
 let failed = 0
 const first = s.ok.bake !== now

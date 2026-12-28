@@ -1,7 +1,7 @@
 // npm run next   Says what to do now, and only that. It reads the files and test results, so finished steps are recognised by themselves.
 import { matched as currentMatch, checkedPanel, checkedRoute } from './gates.mjs'
 import { decision } from './decision.mjs'
-import { role, usable } from './evidence.mjs'
+import { layoutFirst, role, usable } from './evidence.mjs'
 import { existsSync, readFileSync, readdirSync, copyFileSync, mkdirSync } from 'node:fs'
 import { record, result } from './status.mjs'
 import { changedTools } from './tools.mjs'
@@ -10,7 +10,8 @@ import { cadId } from './cad-start.mjs'
 import { bySculta, flat as thinThing, itemPicture, mainThings, missingSides, slug, thorough } from './items.mjs'
 
 const read = f => (existsSync(f) ? readFileSync(f, 'utf8').replace(/\r\n/g, '\n') : ''), blanks = t => (t.match(/___/g) ?? []).length
-const say = (title, text) => { console.log(`\nSTEP ${title}\n\n${text.trim()}\n\nWhen this is done, run "npm run next" again. Do not start with a later step. This command is your only list: keep none of your own, also after your memory was summarized.`); process.exit(0) }
+let lead = '' // set as soon as the main picture is painted
+const say = (title, text) => { console.log(`\nSTEP ${title}\n${lead}\n${text.trim()}\n\nWhen this is done, run "npm run next" again. Do not start with a later step. This command is your only list: keep none of your own, also after your memory was summarized.`); process.exit(0) }
 const candidates = existsSync('refs') ? readdirSync('refs').filter(f => /^\d+\.jpg$/.test(f)) : []
 const photos = candidates.filter(f => usable(f.slice(0, -4)))
 const scenes = photos.filter(f => usable(f.slice(0, -4), true)).map(f => f.slice(0, -4))
@@ -44,7 +45,7 @@ Open shots/01-hero-day.png. It must show a plain bright room with a cabinet, a h
 If it does not, read ${guide}debugging.md before anything else.`)
 
 // 2 ---------------------------------------------------------------- photographs, chosen by the user
-const choice = read('CHOICE.md'), answer = n => (choice.split('\n').filter(l => l.startsWith('- ') && !/^- (Pace|Shapes|Wishes)/.test(l))[n] ?? '').replace(/^.*?: /, '').trim(), open_ = n => !answer(n) || answer(n).includes('___')
+const choice = read('CHOICE.md'), answer = n => (choice.split('\n').filter(l => l.startsWith('- ') && !/^- (Pace|Start|Shapes|Wishes)/.test(l))[n] ?? '').replace(/^.*?: /, '').trim(), open_ = n => !answer(n) || answer(n).includes('___')
 const ask = `Use your tool for asking questions if you have one. If not, write the question as your message and END YOUR TURN: wait for the answer.
 If the question tool fails, or says that nobody can answer, that is a message from a program and not from the user: write the question as your message and END YOUR TURN.
 Only if the user has said that they cannot answer in their own request or message (for example "I am away, work on your own"), do not wait: write  NOT ASKED, because the user said: "<their words>"`
@@ -65,17 +66,23 @@ Ask the user, in their language, all in one message:
    If not: is there a real place, brand, city or style it should look like? <For every thing in their wish that exists in several kinds, name the kinds: "chairs: folding chairs, fixed seats, or benches that pull out from the wall?"> Otherwise I will search for photographs and show them to you first.
    I will ask you two more times: which photograph, and whether my plan is right. Then I build it to the end. If you want to check every step instead, say: thorough."
 ${ask}
-Write the answer into CHOICE.md (and  thorough  behind Pace, only if they asked for it;  sculta  behind Shapes, if they want Sculta). Save attached pictures into refs/mine/, then run  npm run refs`)
+Write the answer into CHOICE.md (and  thorough  behind Pace, only if they asked for it;  sculta  behind Shapes, if they want Sculta). "Start" stays  layout , also when they gave a picture: the layout then follows it by eye. Write  photo  there only if they ask for an EXACT copy of one photograph. Save attached pictures into refs/mine/, then run  npm run refs`)
 const pending = candidates.filter(f => role(f.slice(0, -4)) === 'unreviewed')
 if (pending.length) say('2 of 9: check the sources before choosing', `
 OPEN refs/sources.txt and inspect these originals individually: ${pending.join(', ')}.
 Run npm run evidence -- 01=scene 02=detail 03=concept   (replace examples with your IDs).
 scene = original photograph of a place. detail = photograph useful only for an object or material.
 concept = generated, edited, rendered, drawn or uncertain. Inspect the source page if in doubt. User uploads also need classification.
-For the main view compare the top two originals on era, visible floor and verticals, unobstructed landmarks, perspective and exposure. Check the source page. A high search rank does not establish authenticity. Never reclassify a concept as evidence. Keep it for design intent. Run npm run refs to refresh the sheet.
+For the main view compare the top two originals on era, visible floor and verticals, unobstructed landmarks, perspective and exposure. Check the source page. A high search rank does not establish authenticity. A generated picture stays a concept. A label you set by mistake can be set again. Run npm run refs to refresh the sheet.
 For an old project with a generated main view, choose the original, refit its camera and rebuild affected crops and comparisons.`)
 const personal = existsSync('refs/mine') && readdirSync('refs/mine').some(f => !f.startsWith('.') && !f.startsWith('edit-'))
-if (!scenes.length || photos.length < (personal ? 1 : 6) || !existsSync('refs/sheet.jpg')) say('2 of 9, part B: collect original photographs', `
+const real = photos.filter(f => role(f.slice(0, -4)) !== 'target')
+if (layoutFirst && (!scenes.length || real.length < (personal ? 1 : 4) || !existsSync('refs/sheet.jpg'))) say('2 of 9, part B: collect photographs as reference', `
+${real.length} reviewed photographs; ${personal ? 1 : 4} or more are needed, one of them a whole room or place (scene). The picture of the user leads if there is one: npm run refs
+You design the place yourself. The photographs show you what you may not know: how such a room is furnished, what each thing looks like and is made of, how the light falls.
+  npm run refs -- "<place> interior"      then for things you could not draw from memory:  npm run refs -- "<object>" --must=<object>
+Two or three searches are enough. Drawings, renders and AI pictures are not photographs: mark them concept. A wrong label can be corrected with the same command.`)
+if (!layoutFirst && (!scenes.length || real.length < (personal ? 1 : 6) || !existsSync('refs/sheet.jpg'))) say('2 of 9, part B: collect original photographs', `
 ${photos.length} reviewed photos. For uploads run npm run refs first. A user original leads.
 For words, find at least six useful photographs including a wide scene. Search separately for missing details by trade name:
 npm run refs -- "<place> wide view" then separately npm run refs -- "<object> detail <place>" --must=<object>
@@ -93,7 +100,7 @@ Only cite reviewed photographs where you SEE the feature. Search separately for 
 For an unobserved requirement use e.g. retractable seating = both long walls [DESIGN]. It remains mandatory.
 Never edit a photo to satisfy this check. Optional generated concepts stay in refs/concepts/.`)
 if (open_(1) || open_(2) || open_(3) || open_(4)) say('2 of 9, part C: let the user choose', `
-Scene candidates: ${scenes.join(", ")}. Only these can be the main photo. Identify details separately.
+${layoutFirst ? 'The photograph you choose now gives only STYLE, materials and light. The room itself is designed in step 4, and the main picture is painted from it.\n' : ''}Scene candidates: ${scenes.join(", ")}. Only these can be the main photo. Identify details separately.
 Show the user the picture ${process.cwd()}/refs/sheet.jpg (attach it or give this path), and ask in one message:
   "Are these the look you want? Tell me the numbers that are right, the ONE that comes closest, and what you would like different."
 Add in two sentences what you understood: brightness, mood, how full, how new or worn.
@@ -102,6 +109,8 @@ If they say these are wrong, exclude the rejected numbers from the confirmed set
 Then fill in the rest of CHOICE.md with their words, and keep rejected photographs out of the plan. If the user was not asked, choose the numbers yourself and write "my own choice" behind them.`)
 const main = answer(3).match(/\d\d/)?.[0]
 if (!scenes.includes(main)) say('2 of 9: choose an original', `Main photograph must be a reviewed scene: ${scenes.join(', ')}. Keep any generated target as design intent only.`)
+const painted = role(main) === 'target'
+if (painted) lead = `\n(refs/${main}.jpg is the GENERATED picture of your own layout. Where this text says "the photograph" for the whole room, it means this picture. For single things and materials the real photographs lead: ${real.map(f => f.slice(0, 2)).slice(0, 12).join(', ')}.)\n`
 const without = kept.filter(w => w.endsWith('[DESIGN]') || !shown(w).includes(main))
 const changes = without.length ? 'Required changes beyond the main photo: ' + without.join('; ') : ''
 
@@ -132,7 +141,7 @@ Special things (machines, shop fittings, local products, signs) are not there: b
   npm run add -- model <id> <id>            npm run add -- texture <id>`)
 // the camera of the main photograph: without it, "similar" means nothing
 const match = result('match'), matched = currentMatch(main)
-if (!matched) say('4 of 9, part B: measure the main photograph', `
+if (!layoutFirst && !matched) say('4 of 9, part B: measure the main photograph', `
 Your room must be THIS place, not one of the same kind. So find out where the photographer stood and how large things are.
 For a measured rectangle on the ground, read the four-corner instructions in SKILL.md and run node scripts/plane.mjs first. If plane.json exists, reuse it and inspect shots/match/plane.png. Do not write a custom camera solver. Only use independently checked visible marks. Include separate high landmarks.
 1. npm run match -- grid     OPEN shots/match/grid.jpg: refs/${main}.jpg with a ruler in %.
@@ -142,12 +151,30 @@ For a measured rectangle on the ground, read the four-corner instructions in SKI
    The ground is height 0, a kerb 0.15. Never change a height only to make the numbers fit: change the distance.
 4. Write them into match.json. For every point specify basis (official, manufacturer, measured, estimated), source and region (e.g. west balcony). People and generated pictures cannot anchor the fit. Run npm run dimensions, npm run regions and npm run match. First it shows every point enlarged in shots/match/clicks.jpg: look at EACH one, move it exactly onto its thing and write what lies under the cross. This decides everything that follows: one point on the wrong net post turns the whole camera.
 5. Run it again: it finds the camera on which most points agree and names the others. Correct those (first the circle, then the size) and repeat until it says PASS, NEAR ENOUGH or ROUGH with no regional failure. Moving points about only to make it less strict makes the scene wrong.
-Use at least 60% of the image width and 45% of its height across all measured points. When improving a fixed layout, preserve its positions and measure against them. If the landmarks cluster on one plane, use independently supported features outside it. Do not write your own camera file, relax coverage or continue to approval without the official match. Report a blocker if the photograph lacks sufficient evidence.
+${match?.tries >= 12 ? 'MANY TRIES ALREADY. This photograph is hard to measure. If the user did not ask for an exact copy, write  layout  behind Start in CHOICE.md: then it gives the style only and nothing has to be measured.\n' : ''}Use at least 60% of the image width and 45% of its height across all measured points. When improving a fixed layout, preserve its positions and measure against them. If the landmarks cluster on one plane, use independently supported features outside it. Do not write your own camera file, relax coverage or continue to approval without the official match. Report a blocker if the photograph lacks sufficient evidence.
 The photograph was chosen because it shows what the user wants. NEVER change to another one because this one is hard to measure.
 ${match && !match.ok ? 'The last run did not pass. Run npm run regions. Largest errors: ' + match.errors.filter(e => e[1] > 5).map(e => `${e[0]} (${e[1]}%)`).join(', ') : ''}`)
 if (blanks(plan)) say('4 of 9, part C: where, when, what, who, how', `
 Fill in the upper part of BRIEF.md (${blanks(plan)} blanks left). Write whole sentences: they become pictures in the next part, and every later decision is taken from them.`)
 const panel = result('panel')
+if (layoutFirst && !(checkedPanel() && matched)) {
+  if (!checkedPanel() || !existsSync('refs/invented/main.png')) say('4 of 9, part B: design the whole place in 3D', `
+${panel?.faults?.length ? 'Not yet: ' + panel.faults.join(' / ') : ''}
+You decide the room. Nothing is measured in a photograph: design it from what the photographs taught you, from the wishes in CHOICE.md, and from real sizes.
+Look at the finished example first: ${guide.replace(/references\/$/, '')}examples/bathroom/panel.json and rough.mjs
+1. panel.json (npm run panel without the file shows its form): the room and its 10 to 25 most important things, in metres. "main" = the style photograph ${painted ? 'as it was' : main}. EVERY WISH IS A THING IN IT: ${kept.map(w => w.split('=')[0].trim()).join('; ')}. ${personal ? 'The user gave a picture: same walls, same things, same sides, judged by eye.' : ''}
+   SIZES ARE LOOKED UP, NEVER GUESSED:  npm run size -- sofa armchair table lamp
+   Doors, windows, lamps and what makes the place lived in belong to it too. A row of equal things is ONE line. Lines on a floor and outdoors the buildings are things as well.
+   "camera": the corner from which one sees most of it, at eye height. "differs": "own design", or what differs from the picture of the user.
+2. rough.mjs: 3 to 20 simple shapes for each thing, so that everybody recognizes it at once: cushions and arms on a sofa, folds in a curtain, leaves on a plant. The picture is painted over these shapes, so a plain box becomes nonsense.
+   Repeats and slopes: references/architecture.md in the skill (k.bay, k.repeat, k.stairFlight, k.stadiumStand).
+3. npm run panel     (seconds) OPEN refs/invented/sheet.jpg and use.jpg. Then  npm run space  : is every gap one that somebody uses? Correct and repeat until you would live there.`)
+  say('4 of 9, part C: paint the main picture over the layout', `
+Run:  npm run panel -- --paint     (about 2 minutes, long timeout)
+OPEN refs/invented/painted.jpg: left your layout, right the picture. Same things at the same places, and the look the user wants?
+A thing became something else: its shape in rough.mjs is not recognizable; improve it and paint again. Only the look is wrong: change "style" or "look" in panel.json and paint again.
+It writes the number of the picture into CHOICE.md by itself. --use=NN goes back to an earlier picture of the same layout.`)
+}
 if (!checkedPanel()) say('4 of 9, part D: see the whole scene before building it', `
 ${panel?.faults?.length ? 'BLOCKED: ' + panel.faults.join(' / ') : ''}
 For repeats and sloping structures read references/architecture.md in the skill. Use k.stadiumStand, k.stairFlight, k.bay or k.repeat. Run npm run orientation.
@@ -167,7 +194,7 @@ The real photographs stay the measure; an invented picture is never shown as the
 const regionalReview = read('REVIEW.md').split('## Regional review')[1]?.split(/^## /m)[0] ?? ''
 const incomplete = panel.metrics.filter(m => !regionalReview.split('\n').some(line =>
   line.toLowerCase().startsWith('- '+m.name+':') && line.length>40 && !line.includes('___')))
-if (incomplete.length) say('4 of 9: review individual regions before approval', `
+if (!layoutFirst && incomplete.length) say('4 of 9: review individual regions before approval', `
 OPEN shots/inspect/panel.jpg first, then panel-edges.png in the same folder. Review the original on the left and actual model on the right independently of the scores.
 Write ## Regional review in REVIEW.md. Missing: ${incomplete.map(m=>m.name).join(', ')}.
 One line per region, for example - left: <visible subject, model difference, correction or uncertainty>.
@@ -176,7 +203,7 @@ If the visible structure is wrong, repair the geometry, run npm run panel again 
 const planDecision = decision('plan')
 if (planDecision.state === 'revise') say('4 of 9: revise the plan', `Requested changes: ${planDecision.words}. Fix panel.json or rough.mjs, rerun npm run panel and show the revised views. Do not proceed on a rejection.`)
 if (open_(7) || planDecision.state === 'pending') say('4 of 9, part D: show the panel to the user', `
-Open shots/inspect/panel.jpg and note mismatches first, especially regions with no reliable landmarks. Show the user ${process.cwd()}/refs/invented/sheet.jpg (the plan), use.jpg beside it if available (what the people in the room see) and, if you made it, mood.jpg beside it (the same with real materials). Say what differs from the photograph and which places are guessed. Ask in one message:
+${layoutFirst ? `Show the user ${process.cwd()}/refs/invented/painted.jpg (the layout and the GENERATED picture made from it) and` : 'Open shots/inspect/panel.jpg and note mismatches first, especially regions with no reliable landmarks. Show the user'} ${process.cwd()}/refs/invented/sheet.jpg (the plan), use.jpg beside it if available (what the people in the room see) and, if you made it, mood.jpg beside it (the same with real materials). Say what differs from the photograph and which places are guessed. Ask in one message:
   "This is how I imagine the whole place, seen from four sides. Is everything on the right wall? What is wrong or missing? What moves in it?" Name the things whose place you only guessed.
 ${ask}
 Write the answer into its line in CHOICE.md. Run npm run decide -- plan approved "exact answer" only for explicit approval. Use revise for requested changes or delegated with the explicit instruction to work independently. Never treat silence as consent.`)
@@ -624,15 +651,16 @@ Then write one line into REVIEW.md:  MAIN VIEW: <the user's words, or NOT ASKED 
 // 9 ---------------------------------------------------------------- final
 checkKept('8 of 9, before the final test', 'kept-end')
 const final = result('final')
-if (final?.fresh && Object.keys(final.known ?? {}).length) say('9 of 9: unresolved checks', `
+if (final?.fresh && !final.done && Object.keys(final.known ?? {}).length) say('9 of 9: unresolved checks', `
 INCOMPLETE: ${Object.keys(final.known).join(', ')}. Inspect the corresponding status/*.log files. Repair the cause and rerun npm run verify. If blocked, run npm run report and state the missing effect and blocker. Do not retry unchanged input or claim completion.`)
 if (!final?.done || !final.fresh) say('9 of 9: final test at full quality', `
 ${final ? `Not finished: round ${final.rounds} ended with faults.` : 'Not done yet.'}
 Run:  npm run verify     (use a timeout of 30 minutes or run it in the background)
-Something fails: repair ONLY that, everything in one go, and start it again; it reuses checks only for unchanged inputs. Persistent faults remain incomplete.
+Something fails: repair ONLY that, everything in one go, and start it again; it reuses checks only for unchanged inputs. Faults that stay after its last round end the test as KNOWN FAULTS, not as a pass: then stop and tell the user.
 No improvements now, no other changes: each one starts new tests. When it says PASS, open shots/inspect/final.jpg, final-edges.png and the views in shots/ and shots/around/. Compare each region before claiming completion.`)
+const left9 = Object.keys(final.known ?? {})
 console.log(`
-ALL STEPS DONE. Run "npm run report" and tell the user (also: the picture in the corner of the page is the reference, key M makes it large, a click on it stands there), copying these results and not writing them from memory:
+${left9.length ? 'ENDED WITH KNOWN FAULTS: ' + left9.join(', ') + '. Not a pass: name them to the user first.\n' : ''}ALL STEPS DONE. Run "npm run report" and tell the user (also: the picture in the corner of the page is the reference, key M makes it large, a click on it stands there), copying these results and not writing them from memory:
 how to start it, the controls, what was tested, what still differs from the photographs (from your last round), what was not tested.
 ${better ? 'Show the user the pictures shots/kept/*.jpg (before and after) and say openly what is worse than before.\n' : ''}A failed line stays in the message as failed. Do not explain it away and do not change a test for it.
 This message is the end of the work: write it now. No further review, plan or test suite from another skill. If you change src/ anyway, the final test has to be run again.`)

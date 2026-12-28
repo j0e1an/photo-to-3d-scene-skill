@@ -46,7 +46,8 @@ if (existsSync('refs')) {
   const ids = readdirSync('refs').filter(f => /^\d\d\.jpg$/.test(f)).map(f => f.slice(0, 2))
   console.log('Source review (classification only): ' + ids.map(id => id + '=' + role(id)).join(', '))
   const main = choice.find(l => l.startsWith('- Main photograph'))?.split(': ').pop()?.match(/\d\d/)?.[0]
-  if (role(main) !== 'scene') console.log('FAILED: main photograph missing or unreviewed. Repeat source review and comparison.')
+  if (role(main) === 'target') console.log('THE MAIN PICTURE IS GENERATED: it was painted over the own 3D layout (refs/' + main + '.jpg). It shows no real place. Say so.')
+  else if (role(main) !== 'scene') console.log('FAILED: main photograph missing or unreviewed. Repeat source review and comparison.')
   if (existsSync('refs/concepts')) console.log('Generated design studies in refs/concepts/ are excluded from measurement.')
 }
 const issues = existsSync('REVIEW.md') && readFileSync('REVIEW.md', 'utf8').split('\n').filter(l => /\b(UNTESTED|FAILED)\b/.test(l))

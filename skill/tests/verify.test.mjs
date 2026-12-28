@@ -25,7 +25,8 @@ syncBuiltinESMExports()
   const final = () => JSON.parse(readFileSync(join(cwd,'status/final.json')))
   for (let i = 0; i < 3; i++) {
     assert.equal(run('flicker').status,1)
-    assert.equal(final().done, false)
+    assert.equal(final().ok, false)
+    assert.equal(final().done, i === 2) // it ends after the last round, but never as a pass
   }
   assert.ok(final().known.flicker)
   assert.equal(run('').status,0)

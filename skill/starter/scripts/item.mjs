@@ -4,7 +4,7 @@
 // npm run item -- "wall clock" --crop=mood:20,5,30,14   cuts it out of the approved realistic panel (refs/invented/mood.png): right colours and shape for things no photograph shows
 // npm run item -- --all                                  paints everything that has no picture yet
 // These pictures are only to look at. They are never put into the scene.
-import { requirePhoto, trackCrop } from './evidence.mjs'
+import { requirePhoto, role, trackCrop } from './evidence.mjs'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { launch } from './browser.mjs'
 import { findServer, picture } from './comfy.mjs'
@@ -58,7 +58,7 @@ if (crop) {
     from = mood ? 'refs/invented/mood.png' : `refs/${ref}.jpg`
   if (!mood) requirePhoto(ref)
   if (names.length !== 1 || !existsSync(from) || v.length !== 4 || v.some((n) => !(n >= 0 && n <= 100)) || v[2] - v[0] < 2 || v[3] - v[1] < 2) stop('--crop=07:left,top,right,bottom   with a photograph in refs/, in % from the left and the top. npm run match -- grid shows the main photograph with a ruler')
-  await save(names[0], readFileSync(from), mood ? 'png' : 'jpeg', v, mood)
+  await save(names[0], readFileSync(from), mood ? 'png' : 'jpeg', v, mood || role(ref) === 'target')
   if (!mood) trackCrop(itemPicture(names[0]), ref)
 } else {
   const style = existsSync('panel.json') ? (JSON.parse(readFileSync('panel.json', 'utf8')).style ?? '') : '',

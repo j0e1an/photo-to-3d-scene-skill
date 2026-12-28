@@ -1,6 +1,6 @@
 # Photo to 3D scene: a skill for AI coding agents
 
-Give your AI agent a photograph, or only a wish such as "an Olympic tennis court", and it builds a place you can walk through in the browser: planned, built, lit and checked step by step. Made for smaller models too. Three.js WebGPU with a WebGL2 fallback.
+Tell your AI agent what place you wish for, such as "a cozy living room" or "an Olympic tennis court", or give it a picture, and it builds a scene you can walk through in the browser, with realistic objects, materials and light: planned, built, lit and checked step by step. Made for smaller models too. Three.js WebGPU with a WebGL2 fallback.
 
 **Built with this skill by Qwen 3.8 Flash Next, without corrections along the way:**
 
@@ -30,9 +30,9 @@ Without an agent, the starter works too: `sh skill/scripts/new-project.sh /absol
 
 Nobody gets a whole place right in one go. So the work is cut into small steps, and `npm run next` always says what to do now and checks the result.
 
-It turns any picture of a place into a room you can walk in. Without a picture it searches photographs until everything you named is in them (Wikimedia Commons, Openverse and, if you have a [SearXNG](https://github.com/searxng/searxng) server, the whole web: `SEARXNG_URL`), or adds what is missing to the best one with an image generator.
+The room is designed in 3D first, with everything you named and with real sizes. An image generator then paints a photograph over that layout, and this picture, always marked as generated, is what the finished room is compared with. Real photographs are searched as reference for objects, materials and light (Wikimedia Commons, Openverse and, if you have a [SearXNG](https://github.com/searxng/searxng) server, the whole web: `SEARXNG_URL`). Your own picture leads if you give one. For an exact copy of one photograph, ask for it: then its camera is measured, which takes much longer.
 
-1. **Plan.** Real photographs, chosen with you. From them a simple 3D model of the whole place that you approve from four sides ([example](skill/examples/bathroom)).
+1. **Plan.** Real photographs as reference, chosen with you, a simple 3D model of the whole place, and a picture painted over it. You approve them together ([example](skill/examples/bathroom)).
 2. **Version 1.** The whole room, walkable: real surfaces, its real light, and the simple model of every thing in its place. From here on the scene is complete at any moment and only gets better.
 3. **Details, the largest things first.** Each of the few things that fill the view stands alone in a small studio beside its picture until it is right, then replaces its simple model. Then the small things, in groups. One command turns all approved simple models into exact shapes with a real CAD kernel ([replicad](https://github.com/sgenoud/replicad) on OpenCASCADE): round-overs, hollows, mirrors, glass. The AI only adds details. General things are downloaded from free collections or made from a picture.
 

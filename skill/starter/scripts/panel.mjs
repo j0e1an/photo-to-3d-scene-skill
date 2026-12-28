@@ -1,19 +1,22 @@
 // npm run panel              A simple 3D model of the whole place, seen from four sides: refs/invented/sheet.jpg. The user approves THIS. Fast, no image server.
 // npm run panel -- --real    afterwards, if wanted: an image model gives these four views real materials: refs/invented/mood.jpg. Only a mood; it decides nothing.
+// npm run panel -- --paint   only with "Start: layout" in CHOICE.md: paints the main view of the layout as a photograph. It becomes the main picture, refs/NN.jpg. --use=NN goes back to an earlier one.
 // Reads panel.json (what stands where, in metres) and rough.mjs (a simple, recognizable shape for each thing). All views come from one model, so they show ONE place.
-import { panelStamp, matched } from './gates.mjs'
+import { cameraStamp, layoutStamp, panelStamp, matched } from './gates.mjs'
 import { inspect } from './inspection.mjs'
 import { viewFaults } from './visibility.mjs'
-import { requirePhoto } from './evidence.mjs'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { layoutFirst, requirePhoto, role } from './evidence.mjs'
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { createServer } from 'vite'
 import { launch } from './browser.mjs'
 import { findServer, run, upload } from './comfy.mjs'
 import { people, sense } from './sense.mjs'
 import { oddSizes } from './sizes.mjs'
 import { sideCams } from './cams.mjs'
-import { record } from './status.mjs'
+import { record, result } from './status.mjs'
 
+const KEPT = 0.25 // least part of the layout's edges that a painting must keep
 const form = `{
   "style": "small pharmacy in a side street of Lisbon, winter evening, cool white tube lamps, white wall tiles, grey stone floor, about 15 years old, clean",
   "main": "07",
@@ -24,6 +27,7 @@ const form = `{
     { "name": "wall clock", "look": "round white clock with a black rim", "for": "everybody who waits reads it", "colour": "#f2f2f2", "size": [0.3, 0.3, 0.05], "at": [0.4, 2.1, -2.97], "guess": true }
   ]
 }
+camera  only with "Start: layout": { "pos": [1.6, 1.5, 2.8], "look": [-0.4, 1.0, -2], "fov": 50 }  = where the photographer of the main picture stands, in the room, on free floor. Choose the corner from which one sees most.
 differs which LARGE things of the main photograph are left out or replaced, and who decided it. Nobody decided: ask the user first, or keep them.
 for     who uses it, and from where. Think of that person before you give it a place: a mirror belongs over the middle of the basin, a tap over it, a switch beside the door.
 "with": "counter", "how": "centred" | "above" | "on" | "in" | "beside" = it belongs to another thing; that is checked, and it moves when the other one moves
@@ -63,6 +67,7 @@ const main = String(p.main ?? ''),
   photo = `refs/${main}.jpg`
 if (!/^\d\d$/.test(main) || !existsSync(photo)) stop('"main" must be the number of the main photograph in refs/, like "07"')
 requirePhoto(main, true)
+if (layoutFirst && role(main) !== 'scene') stop('"main" must stay the number of the real photograph that gives the style, not a painted picture')
 if (!(p.differs ?? '').trim()) stop('"differs" is missing: compare your list with the main photograph. Which large things of it are left out or replaced, and who decided it? "nothing" if all are there')
 if (!existsSync('rough.mjs')) stop('write rough.mjs too: a recognizable shape for each thing. Plain boxes are not enough; nobody can judge them')
 const num = (a, n) => Array.isArray(a) && a.length === n && a.every(Number.isFinite),
@@ -94,13 +99,23 @@ for (const [i, a] of T.entries())
 for (const o of oddSizes(T)) bad.push(`${o}. Is it really so? Then say where the size comes from: "sizeFrom": "..."`)
 for (const t of T) if ((t.for ?? '').trim().length < 12) bad.push(`${t.name}: "for" is missing: who uses it, standing or sitting where? ("who washes at the basin sees their face")`)
 for (const f of T.every((t) => num(t.at, 3) && num(t.size, 3)) ? sense(T, R) : []) bad.push(`${f.thing}: ${f.text}. (Only if a photograph shows it so, or the user wants it: "sense": "photo ${main}: ...")`)
+if (layoutFirst) {
+  const c = p.camera ?? {}
+  if (!num(c.pos, 3) || !num(c.look, 3) || !(c.fov >= 30 && c.fov <= 75)) bad.push('"camera" is missing: { "pos": [x, eye height, z], "look": [x, y, z], "fov": 50 }   (fov 30 to 75)')
+  else {
+    const [x, y, z] = c.pos
+    if (x < R.x[0] + 0.1 || x > R.x[1] - 0.1 || z < R.z[0] + 0.1 || z > R.z[1] - 0.1 || y < 0.5 || y > R.h - 0.1) bad.push('the camera must stand inside the room')
+    const inside = T.find((t) => num(t.at, 3) && num(t.size, 3) && Math.abs(x - t.at[0]) < t.size[0] / 2 + 0.15 && Math.abs(z - t.at[2]) < t.size[2] / 2 + 0.15 && y > t.at[1] - 0.1 && y < t.at[1] + t.size[1] + 0.1)
+    if (inside) bad.push(`the camera stands in ${inside.name}`)
+  }
+}
 if (bad.length) stop('correct these in panel.json:\n  ' + bad.join('\n  '))
 
 mkdirSync('refs/invented/mine', { recursive: true })
 writeFileSync('refs/invented/blank.html', '<!doctype html><script type="module">import * as T from "three"; window.T = T</script>')
 const vite = await createServer({ logLevel: 'error', server: { host: '127.0.0.1', port: 0, strictPort: false, hmr: false, watch: null } })
 await vite.listen()
-const cam = await vite.ssrLoadModule('/src/match.ts').then((m) => m.MATCH),
+const cam = layoutFirst ? p.camera : await vite.ssrLoadModule('/src/match.ts').then((m) => m.MATCH),
   b = await launch(),
   page = await b.newPage(),
   data = (f) => 'data:image/jpeg;base64,' + readFileSync(f).toString('base64'),
@@ -108,7 +123,7 @@ const cam = await vite.ssrLoadModule('/src/match.ts').then((m) => m.MATCH),
 await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}/refs/invented/blank.html`)
 await page.waitForFunction(() => window.T)
 const made = await page.evaluate(
-  async ({ R, things, cam, src, folk, four, landmarks }) => {
+  async ({ R, things, cam, src, folk, four, landmarks, own3d }) => {
     const T = window.T, { kit } = await import('/scripts/rough-kit.mjs'), rough = (await import('/rough.mjs?' + Date.now())).default, wrong = [], N = 1024, W = R.x[1] - R.x[0], D = R.z[1] - R.z[0], cx = (R.x[0] + R.x[1]) / 2, cz = (R.z[0] + R.z[1]) / 2,
       r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }), sc = new T.Scene(), edges = new T.Scene(), solid = [], hid = []
     sc.add(new T.HemisphereLight(0xffffff, 0xf0eeea, 2.5))
@@ -198,7 +213,7 @@ const made = await page.evaluate(
       use = uc.toDataURL('image/jpeg', 0.9)
     }
     // the photograph with the outlines of the blocks, from its measured camera
-    const m = await createImageBitmap(await (await fetch(src)).blob()), w = 900, h = Math.round((900 * m.height) / m.width), c = new T.PerspectiveCamera(cam.fov ?? 54, w / h, 0.05, 4000)
+    const m = await createImageBitmap(await (await fetch(src)).blob()), w = 900, h = own3d ? 600 : Math.round((900 * m.height) / m.width), c = new T.PerspectiveCamera(cam.fov ?? 54, w / h, 0.05, 4000)
     c.position.set(...cam.pos)
     c.lookAt(...cam.look)
     if (cam.shift) c.setViewOffset(w, h, 0, -cam.shift * 0.5 * h, w, h)
@@ -209,6 +224,33 @@ const made = await page.evaluate(
     const { orientation } = await import('/scripts/orientation.mjs')
     const slopes = orientation(things,rough,R)
     const hero = r.domElement.toDataURL('image/png')
+    // the own layout: which things does the main view show, and where? These places are what the finished room is checked against
+    const spots = []
+    let big = null
+    if (own3d) {
+      const ray = new T.Raycaster(), seen = new Map(), groups = solid.map(([g]) => g)
+      for (let i = 0; i < 96; i++) for (let j = 0; j < 64; j++) {
+        const x = (i + 0.5) / 96, y = (j + 0.5) / 64
+        ray.setFromCamera(new T.Vector2(x * 2 - 1, 1 - y * 2), c)
+        const hit = ray.intersectObjects([...groups, shell], true)[0]
+        if (!hit) continue
+        let top = hit.object
+        while (top.parent !== sc) top = top.parent
+        const name = top === shell ? (hit.point.y < 0.02 ? 'floor' : hit.point.y > R.h - 0.02 ? 'ceiling' : 'wall') : top.name
+        if (!seen.has(name)) seen.set(name, [])
+        seen.get(name).push({ x: x * 100, y: y * 100, at: hit.point.toArray().map((v) => +v.toFixed(3)) })
+      }
+      for (const [name, list] of seen) {
+        const mx = list.reduce((s, p) => s + p.x, 0) / list.length, my = list.reduce((s, p) => s + p.y, 0) / list.length
+        const mid = list.reduce((a, p) => (Math.hypot(p.x - mx, p.y - my) < Math.hypot(a.x - mx, a.y - my) ? p : a))
+        spots.push({ name, x: +mid.x.toFixed(2), y: +mid.y.toFixed(2), at: mid.at, share: list.length / 6144 })
+      }
+      r.setSize(1536, 1024)
+      r.render(sc, c)
+      big = r.domElement.toDataURL('image/png')
+      r.setSize(w, h)
+      r.render(sc, c)
+    }
     const audit = auditView(T, c, solid.map(([group]) => group), landmarks)
     q.drawImage(r.domElement, 0, 0)
     q.drawImage(m, w + 10, 0, w, h)
@@ -274,9 +316,9 @@ const made = await page.evaluate(
     if (black.length >= 6) for (const i of black) for (const x of [0, w + 10]) q.strokeRect(x + (i % 16) * (w / 16) + 2, Math.floor(i / 16) * (h / 9) + 2, w / 16 - 4, h / 9 - 4)
     q.strokeStyle = '#ff40ff'
     for (const i of empty) for (const x of [0, w + 10]) q.strokeRect(x + (i % 16) * (w / 16) + 5, Math.floor(i / 16) * (h / 9) + 5, w / 16 - 10, h / 9 - 10)
-    return { audit, mismatch, slopes, hero, empty: empty.length, black: black.length, blocks: out.toDataURL('image/png'), check: o.toDataURL('image/jpeg', 0.9), hid, use }
+    return { spots, big, audit, mismatch, slopes, hero, empty: empty.length, black: black.length, blocks: out.toDataURL('image/png'), check: o.toDataURL('image/jpeg', 0.9), hid, use }
   },
-  { R, things: T, cam, landmarks: existsSync('match.json') ? JSON.parse(readFileSync('match.json','utf8')).points : [], src: data(photo), folk: people(T, R), four: sideCams(R, T) },
+  { R, things: T, cam, own3d: layoutFirst, landmarks: !layoutFirst && existsSync('match.json') ? JSON.parse(readFileSync('match.json','utf8')).points : [], src: data(photo), folk: people(T, R), four: sideCams(R, T) },
 )
 if (made.wrong) {
   await b.close()
@@ -290,21 +332,30 @@ if (made.use) {
   console.log('OPEN refs/invented/use.jpg too: the room through the eyes of the people who use it. Would YOU hang it so? Is something in the way, out of reach, not where the hand or the eye expects it?')
 }
 save('refs/invented/hero.png',made.hero)
-const metrics = await inspect(main,'refs/invented/hero.png','panel',page)
-const faults = viewFaults(made.audit, made.mismatch)
-for (const row of made.slopes) if (row.state !== 'PASS') faults.push(row.name+' '+row.state+': low side should face '+row.front+'. Inspect the slope with npm run orientation.')
+const metrics = layoutFirst ? [] : await inspect(main,'refs/invented/hero.png','panel',page)
+const faults = viewFaults(made.audit, layoutFirst ? 0 : made.mismatch), hard = []
+if (layoutFirst) {
+  const unseen = T.filter((t) => !made.spots.some((s) => s.name === t.name)).map((t) => t.name)
+  if (T.length - unseen.length < Math.max(4, T.length * 0.4)) hard.push(`the main view shows only ${T.length - unseen.length} of ${T.length} things. Move "camera" so that it sees the most important ones. Not seen: ${unseen.join(', ')}`)
+  else if (unseen.length) console.log(`Not in the main view (fine if they are behind the camera): ${unseen.join(', ')}`)
+}
+for (const row of made.slopes) if (row.state !== 'PASS') hard.push(row.name+' '+row.state+': low side should face '+row.front+'. Inspect the slope with npm run orientation.')
 for (const m of metrics) if (m.state === 'MISSING STRUCTURE') faults.push(m.name+': major detail collapse. Inspect the paired region in shots/inspect/panel.jpg.')
-if (!matched(main)) faults.push('Missing or stale official camera fit. Run npm run match. A diagnostic render or custom solver does not validate the camera.')
-const evidence = { slopes: made.slopes, metrics, hiddenInSideViews: made.hid, audit: made.audit, mismatch: made.mismatch, faults }
+if (!layoutFirst && !matched(main)) hard.push('Missing or stale official camera fit. Run npm run match. A diagnostic render or custom solver does not validate the camera.')
+const evidence = { slopes: made.slopes, metrics, hiddenInSideViews: made.hid, audit: made.audit, mismatch: made.mismatch, faults: [...hard, ...faults] }
 writeFileSync('refs/invented/visibility.json', JSON.stringify(evidence,null,2))
-const dark = made.black >= 6 || made.empty > 0
-record('panel-dark', !dark, { tiles: made.black, empty: made.empty })
-if (dark || faults.length) {
+const dark = !layoutFirst && (made.black >= 6 || made.empty > 0)
+// a difference in the picture is repaired three times (each time with a changed plan), then it goes on and the user is told
+const before = result('panel-dark'), plan3d = layoutStamp(), soft = dark || faults.length > 0,
+  tries = soft ? (before?.tries ?? 0) + (before?.plan === plan3d ? 0 : 1) : 0
+record('panel-dark', !soft, { tiles: made.black, empty: made.empty, tries, plan: plan3d })
+if (soft && tries > 3 && !hard.length) console.log(`GOING ON after ${tries - 1} repairs. TELL THE USER what still differs: ${[...faults, ...(dark ? [`${Math.round(((made.black + made.empty) / 144) * 100)} % of the picture is black or bare in the model`] : [])].join('; ')}`)
+else if (soft || hard.length) {
   record('panel', false, { ...evidence, dark })
   await b.close()
   await vite.close()
-  if (faults.length) {
-    console.error('FAIL: ' + faults.join('\n') + '\nOpen refs/invented/check.jpg and visibility.json. Repair occluding geometry at the measured viewpoint. Keep the camera and collisions intact.')
+  if (hard.length || faults.length) {
+    console.error('FAIL: ' + [...hard, ...faults].join('\n') + '\nOpen refs/invented/check.jpg and visibility.json. Repair occluding geometry at the measured viewpoint. Keep the camera and collisions intact.')
     process.exit(1)
   }
   if (made.empty) stop(`one area of ${Math.round((made.empty / 144) * 100)} % of the picture is full of things in refs/${main}.jpg and a bare surface in your model. OPEN refs/invented/check.jpg: the pink frames, the same places left and right.
@@ -334,7 +385,7 @@ const end = async (ok, data) => {
   process.exit(ok ? 0 : 1)
 }
 const sheet = await page.evaluate(
-  async ({ photo, check, views, main, hidden }) => {
+  async ({ photo, check, views, main, hidden, own3d }) => {
     const get = async (d) => createImageBitmap(await (await fetch(d)).blob()), a = await get(photo), k = await get(check), m = await get(views),
       S = 620, c = Object.assign(document.createElement('canvas'), { width: 3 * S, height: 2 * (S + 30) }), g = c.getContext('2d'), names = ['ahead', 'right', 'behind', 'left']
     g.fillStyle = '#222'
@@ -343,10 +394,10 @@ const sheet = await page.evaluate(
     const word = (t, x, y, col) => { g.fillStyle = col; g.fillText(t, x + 8, y + 21) }
     const f = Math.min((S - 6) / a.width, S / a.height)
     g.drawImage(a, 0, 30, a.width * f, a.height * f)
-    word(`real photograph ${main}`, 0, 0, '#fff')
+    word(own3d ? `real photograph ${main}: only for style and materials` : `real photograph ${main}`, 0, 0, '#fff')
     const q = Math.min((S - 6) / (k.width / 2 - 5), S / k.height)
     g.drawImage(k, 0, 0, k.width / 2 - 5, k.height, 0, S + 60, (k.width / 2 - 5) * q, k.height * q)
-    word('actual model from the measured camera', 0, S + 30, '#fff')
+    word(own3d ? 'the layout: main view' : 'actual model from the measured camera', 0, S + 30, '#fff')
     names.forEach((n, i) => {
       const x = (1 + (i % 2)) * S, y = (i >> 1) * (S + 30)
       g.drawImage(m, ((i % 2) * m.width) / 2, ((i >> 1) * m.height) / 2, m.width / 2, m.height / 2, x, y + 30, S - 6, S)
@@ -355,14 +406,16 @@ const sheet = await page.evaluate(
     })
     return c.toDataURL('image/jpeg', 0.9)
   },
-  { photo: data(photo), check: data('refs/invented/check.jpg'), views: data('refs/invented/views.png'), main, hidden: made.hid },
+  { photo: data(photo), check: data('refs/invented/check.jpg'), views: data('refs/invented/views.png'), main, hidden: made.hid, own3d: layoutFirst },
 )
 save('refs/invented/sheet.jpg', sheet)
+if (layoutFirst) await ownLayout()
 const guess = T.filter((t) => t.guess).map((t) => t.name)
-console.log(`refs/invented/check.jpg    OPEN IT: left the model from the camera of the photograph, right refs/${main}.jpg with red outlines. Each outline must lie on its thing. If not, correct "at" and "size".
+if (layoutFirst) console.log(`refs/invented/sheet.jpg    OPEN IT: the main view and the four sides of your layout. Would you live there? Everything recognizable, right sizes, nothing in the way?`)
+else console.log(`refs/invented/check.jpg    OPEN IT: left the model from the camera of the photograph, right refs/${main}.jpg with red outlines. Each outline must lie on its thing. If not, correct "at" and "size".
 refs/invented/sheet.jpg    OPEN IT: the four sides. Is each thing on the right wall, does everybody recognize it, does it look like the one in the photograph? Correct and repeat; it takes seconds.
 Different from the photograph, tell the user: ${p.differs}${guess.length ? `\nPlaces that are only guessed, tell the user: ${guess.join(', ')}` : ''}`)
-if (!process.argv.includes('--real')) await end(true, { model: true })
+if (layoutFirst || !process.argv.includes('--real')) await end(true, { model: true })
 
 // ---------------------------------------------------------------- only with --real: the same four views with real materials
 const ask = `<Picture 1> is a simple 3D model of ONE place, seen from four camera positions, two by two. Turn it into four real photographs of this place, two by two. Keep every camera, wall and thing, its shape, place and size exactly as in <Picture 1>; add nothing, remove nothing, move nothing. Only replace the plastic look by reality: real materials, joints, reflections, contact shadows, small traces of use. The things: ${T.map((t) => t.look).join('; ')}. The place: ${p.style}. Take only materials and light from <Picture 2>, not its layout. No people, no words.`,
@@ -401,3 +454,81 @@ if (pic) {
   console.log('refs/invented/mood.jpg     Only for materials and mood. Where it differs from sheet.jpg, sheet.jpg is right.')
 }
 await end(true, { model: true, real: !!pic, black: made.black })
+
+// ---------------------------------------------------------------- "Start: layout": the main view of the own layout becomes a photograph
+/** The camera is ours, so nothing is measured. The picture is painted over the layout: same camera, same places. It may lead the scene, and it is always called generated. */
+async function ownLayout() {
+  const read = (f) => (existsSync(f) ? readFileSync(f, 'utf8') : ''), sha = (f) => createHash('sha256').update(readFileSync(f)).digest('hex'),
+    lines = () => read('refs/sources.txt').split('\n').filter((l) => /^\d\d\.jpg \| PAINTED/.test(l) && l.includes('layout: ' + plan3d)),
+    wanted = process.argv.find((a) => a.startsWith('--use='))?.slice(6)
+  save('refs/invented/main.png', made.big)
+  let id = lines().at(-1)?.slice(0, 2)
+  if (wanted) {
+    if (!lines().some((l) => l.startsWith(wanted + '.jpg'))) stop(`refs/${wanted}.jpg was not painted over the layout as it is now`)
+    id = wanted
+  }
+  if (process.argv.includes('--paint')) {
+    const words = `<Picture 1> is a simple 3D model of a room. Turn it into a real photograph of this room. Keep the camera, the walls and every thing, its shape, place and size exactly as in <Picture 1>; add nothing large, remove nothing, move nothing. Replace the plastic look by reality: real materials, seams, folds, reflections, contact shadows, light that comes from the windows and lamps, small traces of use. The things: ${T.filter((t) => made.spots.some((s) => s.name === t.name)).map((t) => t.look).join('; ')}. The place: ${p.style}. Take only materials, colours and light from <Picture 2>, not its layout. No people, no words.`,
+      own = ['png', 'jpg', 'jpeg', 'webp'].map((e) => `refs/invented/mine/main.${e}`).find(existsSync), server = own ? null : await findServer()
+    let pic = own ? readFileSync(own) : null
+    if (!own && server?.turner) {
+      const small = await page.evaluate(async (d) => {
+        const m = await createImageBitmap(await (await fetch(d)).blob()), k = Math.min(1, 1536 / Math.max(m.width, m.height)), c = Object.assign(document.createElement('canvas'), { width: m.width * k, height: m.height * k })
+        c.getContext('2d').drawImage(m, 0, 0, c.width, c.height)
+        return c.toDataURL('image/png')
+      }, data(photo)), name = 'main_' + Date.now()
+      pic = await upload(server.url, readFileSync('refs/invented/main.png'), name + '_1.png')
+        .then(async (one) => run(server.url, server.turner.graph([one, await upload(server.url, Buffer.from(small.split(',')[1], 'base64'), name + '_2.png')], words, Math.floor(Math.random() * 1e9), 2496, 1664)))
+        .catch((e) => (console.log('FAIL  ' + e.message.slice(0, 300)), null))
+    }
+    if (!pic) {
+      console.log(`No picture yet. Give refs/invented/main.png and refs/${main}.jpg, in this order, to Gemini (Nano Banana) or ChatGPT, or let the user do it. Save the answer as refs/invented/mine/main.png and run this again:\n   ${words}`)
+      return end(false, { model: true, faults: ['the main picture is not painted yet'] })
+    }
+    const got = await page.evaluate(async ([a, b]) => {
+      const load = async (s) => createImageBitmap(await (await fetch(s)).blob()), A = await load(a), B = await load(b), W = 288, H = 192,
+        cv = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h }),
+        edges = (im) => {
+          const g = cv(W, H).getContext('2d')
+          g.imageSmoothingQuality = 'high'
+          g.drawImage(im, 0, 0, W, H)
+          const d = g.getImageData(0, 0, W, H).data, l = Array.from({ length: W * H }, (_, i) => 0.3 * d[i * 4] + 0.6 * d[i * 4 + 1] + 0.1 * d[i * 4 + 2]), s = new Float32Array(W * H)
+          for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) s[y * W + x] = Math.hypot(l[y * W + x + 1] - l[y * W + x - 1], l[(y + 1) * W + x] - l[(y - 1) * W + x])
+          return s
+        }, ea = edges(A), eb = edges(B), cut = [...eb].sort((x, y) => y - x)[Math.floor(W * H * 0.12)], near = new Uint8Array(W * H)
+      for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) if (eb[y * W + x] > cut) for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) near[(y + v) * W + x + u] = 1
+      // how many edges of the layout lie on an edge of the painting, against the same edges moved aside (= chance)
+      const share = (dx, dy) => { let n = 0, k = 0; for (let y = 20; y < H - 20; y++) for (let x = 20; x < W - 20; x++) if (ea[y * W + x] > 24) (n++, (k += near[(y + dy) * W + x + dx])); return n ? k / n : 0 }
+      const hit = share(0, 0), chance = [[14, 0], [-14, 0], [0, 14], [0, -14]].reduce((s, [x, y]) => s + share(x, y), 0) / 4
+      const c = cv(B.width, B.height)
+      c.getContext('2d').drawImage(B, 0, 0)
+      const o = cv(1810, 632), q = o.getContext('2d')
+      q.fillStyle = '#b3261e'
+      q.fillRect(0, 0, o.width, o.height)
+      q.drawImage(A, 0, 32, 900, 600)
+      q.drawImage(B, 910, 32, 900, 600)
+      q.fillStyle = '#fff'
+      q.font = 'bold 18px sans-serif'
+      q.fillText('your layout', 8, 22)
+      q.fillText('GENERATED: painted over it. No real place', 918, 22)
+      return { hit, chance, aspect: B.width / B.height, jpeg: c.toDataURL('image/jpeg', 0.94), pair: o.toDataURL('image/jpeg', 0.9) }
+    }, ['data:image/png;base64,' + readFileSync('refs/invented/main.png').toString('base64'), 'data:application/octet-stream;base64,' + pic.toString('base64')])
+    save('refs/invented/painted.jpg', got.pair)
+    const same = (got.hit - got.chance) / (1 - got.chance)
+    console.log(`Layout kept: ${Math.round(same * 100)} % (the edges of your things found again in the painting, chance taken off).`)
+    if (Math.abs(got.aspect - 1.5) > 0.06 || same < KEPT) {
+      console.log(`FAIL  the painting does not follow the layout. OPEN refs/invented/painted.jpg: what was moved or invented? Shapes that nobody recognizes are painted as something else: improve them in rough.mjs. Then run it again.`)
+      return end(false, { model: true, faults: ['the painting does not follow the layout'] })
+    }
+    id = String(Math.max(0, ...readdirSync('refs').map((f) => +(f.match(/^(\d\d)\.jpg$/)?.[1] ?? 0))) + 1).padStart(2, '0')
+    save(`refs/${id}.jpg`, got.jpeg)
+    writeFileSync('refs/sources.txt', read('refs/sources.txt').trimEnd() + `\n${id}.jpg | PAINTED over the own layout, style from ${main} | GENERATED, not a photograph | layout: ${plan3d} | sha256: ${sha(`refs/${id}.jpg`)}\n`)
+  }
+  if (id) writeFileSync('CHOICE.md', read('CHOICE.md').replace(/^(- Main photograph.*?: ).*$/m, (_, a) => `${a}${id} GENERATED over the own layout, style from ${main}`))
+  const view = { pos: p.camera.pos, look: p.camera.look, fov: p.camera.fov, ref: id ?? main }
+  writeFileSync('src/match.ts', `// Written by \`npm run panel\`: the camera that was chosen in panel.json. Do not edit by hand, use it for the first entry of VIEWS.\nimport type { View } from './config'\nexport const MATCH: Omit<View, 'name'> = ${JSON.stringify(view)}\n`)
+  writeFileSync('match.json', JSON.stringify({ points: made.spots.map(({ share, ...s }) => ({ ...s, basis: 'measured', source: 'own layout, panel.json' })) }, null, 1))
+  record('match', !!id, { layout: true, photo: view.ref, view, regional: [], errors: made.spots.map((s) => [s.name, 0]), signature: cameraStamp(view.ref) })
+  if (id) console.log(`refs/${id}.jpg             the main picture, GENERATED over your layout. OPEN refs/invented/painted.jpg: left the layout, right the picture. Same things at the same places? Is it the look the user wants?`)
+  else console.log('Layout good? Then  npm run panel -- --paint  (about 2 minutes, long timeout) makes the main picture out of it.')
+}

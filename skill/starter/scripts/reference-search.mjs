@@ -22,8 +22,10 @@ export function score(p, query, must = []) {
 
 export function eligible(p) {
   if (!/^https?:\/\//i.test(p.url ?? '')) return false
-  if (/\.(svg|gif)(\?|$)/i.test(p.url) || /alamy|shutterstock|istock|gettyimages|dreamstime|depositphotos|123rf|adobe/i.test(p.url + p.id)) return false
-  return !/\b(ai[- ]generated|generative ai|midjourney|3d[- ](?:render|model)|render(?:s|ed|ing|ings)?|visuali[sz]ation|illustration|mockup|floor plan|cgi)\b/i.test(p.text)
+  if (/\.(svg|gif)(\?|$)/i.test(p.url) || /alamy|shutterstock|istock|gettyimages|dreamstime|depositphotos|123rf|adobe|bigstock|vecteezy|freepik|pngtree|stockcake/i.test(p.url + p.id)) return false
+  // addresses write it with - or _, and sometimes misspelt
+  if (/(?<![a-z])(?:ai[-_ ](?:generated|images?|photos?|art|interiors?)|gen[a-z]*tive[-_ ]ai|genai|stable[-_ ]diffusion)(?![a-z])/i.test(p.text + ' ' + p.url)) return false
+  return !/\b(midjourney|3d[- ](?:render|model)|render(?:s|ed|ing|ings)?|visuali[sz]ation|illustration|mockup|floor plan|cgi)\b/i.test(p.text)
 }
 
 export async function collect(query, must, providers, download, seen = new Set(), limit = 6) {

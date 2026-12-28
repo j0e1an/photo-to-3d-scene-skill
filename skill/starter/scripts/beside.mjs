@@ -1,6 +1,6 @@
 // Runs before every build: public/beside/ = the reference pictures with their cameras, for the mini map in the corner of the page (key M).
 // The main photograph (camera of npm run match) and the four views of npm run panel (with real materials if they were made, else the simple model).
-import { usable } from './evidence.mjs'
+import { role, usable } from './evidence.mjs'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { sideCams } from './cams.mjs'
 const spots = [], out = 'public/beside/',
@@ -24,7 +24,8 @@ const cam = existsSync('src/match.ts') ? JSON.parse(readFileSync('src/match.ts',
   photo = cam && ref && `refs/${ref}.jpg`
 if (photo && usable(ref, true)) {
   const at = { pos: cam.pos, look: cam.look, fov: cam.fov, shift: cam.shift }
-  spots.push({ name: 'main photo', kind: 'photo', file: put(photo, 'main.jpg'), aspect: shape(photo), ...at })
+  const made = role(ref) === 'target'
+  spots.push({ name: made ? 'painted picture' : 'main photo', kind: made ? 'generated' : 'photo', file: put(photo, 'main.jpg'), aspect: shape(photo), ...at })
 }
 let plan = null
 try { plan = JSON.parse(readFileSync('panel.json', 'utf8')) } catch {}
