@@ -219,6 +219,12 @@ export function kit(group) {
       g.translate(w / 2, 0, 0)
       return put(g, c, x, 0, 0, o)
     },
+    /** flat paint on the floor: points [[x, z], ...] of its outline, y = how high it lies */
+    flat: (points, c, y = 0.004, o = {}) => {
+      const g = new T.ShapeGeometry(new T.Shape(points.map(([x, z]) => new T.Vector2(x, -z))))
+      g.rotateX(-Math.PI / 2)
+      return put(g, c, 0, y, 0, { roughness: 0.55, ...o })
+    },
     /** a flat picture, w x h, y = its lower edge, its front to +z. pic = a canvas, or  k.write(['出口 A', 'Exit A'], w, h, { colour, ink, arrow }) . glow = light behind it, back = seen from behind (-z) */
     picture: (pic, w, h, x = 0, y = 0, z = 0, { glow = 0, back = false, turn = back ? Math.PI : 0, rough = 0.35 } = {}) => {
       const t = pic ? new T.CanvasTexture(pic) : null

@@ -633,8 +633,11 @@ function scanSurface(m: N, tint: N, s: Surf) {
     dy: N = dFdy(q)
   const line: N = smoothstep(px.mul(0.6).add(half), half * 0.6, min(e.x, e.y)).mul(clamp(float(J.gap).div(max(px, J.gap)), 0, 1)).toVar(),
     jc = new THREE.Color(J.color)
+  // stones of several tones: each takes one of them, neighbours differ (tones: how much of red, green, blue against the colour of the floor)
+  let tone: N = vec3(1)
+  J.tones?.forEach((v, i) => { tone = i ? select(k2.mul(J.tones!.length).greaterThanEqual(i), vec3(...v), tone) : vec3(...v) })
   m.colorNode = mix(
-    (texture(t.d, own) as N).grad(dx, dy).rgb.mul(tint).mul(k.mul(0.12).add(0.94)).mul(drift.sub(0.5).mul(0.25).add(1)),
+    (texture(t.d, own) as N).grad(dx, dy).rgb.mul(tint).mul(tone).mul(k.mul(0.12).add(0.94)).mul(drift.sub(0.5).mul(0.25).add(1)),
     vec3(jc.r, jc.g, jc.b).mul(drift.add(0.5)),
     line,
   )

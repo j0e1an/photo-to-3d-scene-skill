@@ -1,13 +1,13 @@
 // The mini map: the reference picture of the place you look at, in the corner of the page, and a small plan with the spots where the pictures were taken.
 // Whoever has never been there can judge the scene with it. Data: public/beside/ (written by scripts/beside.mjs before every build).
 interface Spot { name: string; kind: 'photo' | 'generated' | 'model' | 'source'; file: string; part?: [number, number]; tall?: number; aspect: number; pos: [number, number, number]; look: [number, number, number]; fov: number; shift?: number }
-interface Data { spots: Spot[]; room?: { x: [number, number]; z: [number, number] }; things?: [number, number, number, number, string][] }
+interface Data { spots: Spot[]; room?: { x: [number, number]; z: [number, number] }; things?: [number, number, number, number, string, number?][]; low?: number }
 interface App { cam: { matrixWorld: { elements: ArrayLike<number> } }; look(v: unknown): void }
 const LABEL = { photo: 'REAL PHOTOGRAPH', generated: 'GENERATED PICTURE', source: 'REAL PHOTOGRAPH, about this place', model: 'SIMPLE MODEL of the plan' }
 export async function beside(app: App, base = './beside/') {
   const got = await fetch(base + 'list.json').catch(() => null)
   if (!got?.ok || !got.headers.get('content-type')?.includes('json')) return
-  const { spots, room, things = [] } = (await got.json()) as Data
+  const { spots, room, things = [], low = 0 } = (await got.json()) as Data
   if (!spots.length) return
   const css = document.createElement('style')
   css.textContent = `#beside{position:fixed;right:16px;bottom:16px;width:clamp(230px,27vw,460px);z-index:2;background:rgba(16,18,19,.88);border-radius:4px;padding:8px;font:500 13px/1.4 system-ui,sans-serif;color:#dddcd5}#beside.big{width:min(48vw,calc((100vh - 220px)*var(--shape,1.4)))}#beside.off{width:auto}#beside.off>:not(header){display:none}.clean #beside{display:none}
@@ -54,11 +54,11 @@ export async function beside(app: App, base = './beside/') {
     const m = app.cam.matrixWorld.elements, p = [m[12], m[13], m[14]], f = [-m[8], -m[9], -m[10]]
     const off = spots.map((s) => {
       const d = s.look.map((v, i) => v - s.pos[i]), l = Math.hypot(...d), turn = (Math.acos(Math.max(-1, Math.min(1, (d[0] * f[0] + d[1] * f[1] + d[2] * f[2]) / l))) * 180) / Math.PI
-      return { turn, far: Math.hypot(p[0] - s.pos[0], p[2] - s.pos[2]) }
+      return { turn, far: Math.hypot(p[0] - s.pos[0], p[2] - s.pos[2]), floor: Math.abs(p[1] - s.pos[1]) > 2 }
     })
-    const cost = off.map((o) => o.turn / 45 + (o.far / span) * 2)
+    const cost = off.map((o) => o.turn / 60 + (o.far / span) * 5 + (o.floor ? 20 : 0)) // the place counts most, then the direction; never a picture of the other floor
     // what was clicked stays until one walks or turns away
-    if (chosen >= 0 && (off[chosen].turn > 12 || off[chosen].far > span * 0.05)) chosen = -1
+    if (chosen >= 0 && (off[chosen].turn > 12 || off[chosen].far > Math.min(1.5, span * 0.05) || off[chosen].floor)) chosen = -1
     const i = chosen >= 0 ? chosen : cost.indexOf(Math.min(...cost)), s = spots[i], o = off[i]
     if (i !== at) {
       at = i
@@ -72,12 +72,13 @@ export async function beside(app: App, base = './beside/') {
       kind.className = 'kind ' + s.kind
       buttons.forEach((b, j) => b.classList.toggle('on', j === i))
     }
-    say.textContent = o.turn < 3 && o.far < 0.5 ? 'Same camera as this picture' : 'Click the picture to stand there'
+    say.textContent = o.turn < 3 && o.far < 0.5 ? 'Same camera as this picture' : o.floor ? 'No picture of this floor. Nearest one:' : o.far > 2.5 ? `Taken ${Math.round(o.far)} m from here. Click to stand there` : 'Taken near here. Click to stand there'
     g.clearRect(0, 0, 120, 120)
     g.strokeStyle = '#777'
     g.strokeRect(px(X[0]), pz(Zs[0]), (X[1] - X[0]) * k, (Zs[1] - Zs[0]) * k)
-    for (const [x, z, w, d, c] of drawn) (g.fillStyle = c), g.fillRect(px(x - w / 2), pz(z - d / 2), Math.max(1.5, w * k), Math.max(1.5, d * k))
-    spots.forEach((q, j) => { g.fillStyle = j === i ? '#d9a52a' : '#fff'; g.beginPath(); g.arc(px(q.pos[0]), pz(q.pos[2]), 3.5, 0, 7); g.fill() })
+    const lower = low < 0 && p[1] < low / 2 + 0.8 ? 1 : 0
+    for (const [x, z, w, d, c, level] of drawn) if (!low || level === lower) (g.fillStyle = c), g.fillRect(px(x - w / 2), pz(z - d / 2), Math.max(1.5, w * k), Math.max(1.5, d * k))
+    spots.forEach((q, j) => { if (low && (q.pos[1] < low / 2 + 0.8 ? 1 : 0) !== lower) return; g.fillStyle = j === i ? '#d9a52a' : '#fff'; g.beginPath(); g.arc(px(q.pos[0]), pz(q.pos[2]), 3.5, 0, 7); g.fill() })
     const a = Math.atan2(f[2], f[0]), cx = px(p[0]), cz = pz(p[2])
     g.fillStyle = 'rgba(80,190,255,.45)'
     g.beginPath(); g.moveTo(cx, cz); g.arc(cx, cz, 24, a - 0.5, a + 0.5); g.fill()

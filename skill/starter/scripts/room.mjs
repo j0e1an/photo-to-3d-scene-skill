@@ -6,7 +6,8 @@ import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { readAssets } from './asset-list.mjs'
-import { fact, measured, never } from './known.mjs'
+import { fact, items, measured, never } from './known.mjs'
+import { loose, readMap } from './mapped.mjs'
 import { KITS, LEAF, PARTS, doorsOf, lanes } from './kits.mjs'
 import { modelSize } from './model-size.mjs'
 import { record } from './status.mjs'
@@ -30,6 +31,7 @@ const form = `{
     { "name": "pendant lamp", "model": "abo_B07ZZZZ", "at": [0, 0], "hangs": true }
   ]
 }
+A floor of large stones in mixed tones (stations, halls, old houses):  "floor": { "is": "terrazzo", "tile": [0.6, 0.6], "tones": ["#d9b98c", "#c98f62", "#e3cda6"] }   the colours out of the photograph: npm run tones -- 10=300,640,900,960
 Smooth walls of a home are "paint"; "plaster" is rough. Light woods: colour #c9a77a, oak #b08a5e, walnut #6b4a32.
 The room: x to the right, z towards you, 0,0 = its middle. back = the wall far ahead (-z), front = behind you (+z), left (-x), right (+x).
 openings  kind: window, door, glass door. at = middle along its wall. The sun shines through the first window.
@@ -46,6 +48,9 @@ things    model  = a downloaded thing (npm run add); its real size is known: giv
 camera    not needed: chosen by itself. Another one: "camera": { "pos": [x, 1.5, z], "look": [x, 1, z], "fov": 50 }   50 = as in a magazine; more than 58 looks like a computer game
 views     your own cameras for the other pictures, to lay them beside photographs (npm run like):  "views": { "below": { "at": [x, z], "look": [x, z], "eye": 1.5, "lookAt": 1.4, "fov": 75, "level": "below" } }
           names: hero (01) other side gates down below belowother up. Stand where the photographer stood: distances to walls and columns from refs/measure/NN.jpg, eye = the camera height, fov = the angle printed there
+          "photo": "22" = the photograph refs/22.jpg was taken from there: then npm run like lays both side by side, and the visitor sees this photograph in the corner of the page as soon as he comes near
+photos    more photographs for that corner, without a picture of your own:  "photos": [{ "photo": "24", "at": [x, z], "look": [x, z], "level": "below" }]   for every part of the room one
+map       "map": "gates" = this thing (also one of "joins") is the one with this name in map.json; it is compared with its place on the official map (npm run map)
 measured  "measured": "07 gate" = this thing has the size that npm run measure found; it is compared
 kit       a finished piece instead of a model, nothing to draw:  { "name": "exit sign", "kit": "sign", "text": ["出口 A", "Exit A"], "arrow": "left", "size": [2.4, 0.4, 0.12], "at": [0, 3], "hangs": true, "drop": 0.5 }
           size of a KIT = [how wide its front is, how high, how deep], the same at every wall: a shop 4 m wide is [4, 2.6, 1.4] at the back wall and at the left wall
@@ -95,7 +100,7 @@ const flights = B ? (r.joins ?? []).flatMap((j, i) => {
   const n = `joins ${i + 1} (${j.kind})`, d = j.to === 'front' ? 1 : -1, w = j.width ?? (j.kind === 'stairs' ? 1.8 : 1), run = D / Math.tan(Math.PI / 6)
   if (!['stairs', 'escalator'].includes(j.kind) || !Array.isArray(j.at) || !j.at.every(num) || !['back', 'front'].includes(j.to)) { bad.push(`${n}: needs "kind": "stairs" or "escalator", "at": [x, z] of its upper end, "to": "back" or "front"`); return [] }
   if (w < 0.9) bad.push(`${n}: "width" is 0.9 or more`)
-  return [{ kind: j.kind, x: j.at[0], z0: j.at[1], z1: j.at[1] + d * run, w, runs: j.kind === 'stairs' ? 'still' : j.runs ?? (i % 2 ? 'up' : 'down'), d, n }]
+  return [{ kind: j.kind, x: j.at[0], z0: j.at[1], z1: j.at[1] + d * run, w, runs: j.kind === 'stairs' ? 'still' : j.runs ?? (i % 2 ? 'up' : 'down'), d, n, map: j.map }]
 }) : []
 // flights side by side share one opening
 const groups = []
@@ -166,7 +171,7 @@ for (const t of r.things ?? []) {
     const side = Math.abs(turn) === 90
     own = across || t.kit === 'train' ? [t.size[2], t.size[1], t.size[0]] : t.size
     foot = side ? [own[2], own[1], own[0]] : own
-    const { name: _n, kit: _k, at: _a, size: _s, face: _f, level: _l, against: _g, on: _o, y: _y, hangs: _h, drop: _d, is: _i, reach: _r, signature: _q, measured: _m, with: _w, doorsAt, every: _e, stay: _t, ...rest } = t
+    const { name: _n, kit: _k, at: _a, size: _s, face: _f, level: _l, against: _g, on: _o, y: _y, hangs: _h, drop: _d, is: _i, reach: _r, signature: _q, measured: _m, map: _p, with: _w, doorsAt, every: _e, stay: _t, ...rest } = t
     opts = { ...rest, ...(doorsAt ? { at: doorsAt } : {}), ...(t.hangs ? { hung: t.drop ?? 0.001, both: t.both ?? true } : {}) }
     if (t.kit === 'gates') {
       if (own[0] < 1.1) { bad.push(`${n}: ${own[0]} m along its front is too short for one lane (1.2 m)`); continue }
@@ -282,9 +287,41 @@ for (const [i, a] of T.entries()) for (const b of T.slice(i + 1)) {
   for (const [k, l] of same) if (l.length > 2) bad.push(`${l.length} times the same machines "${k}" (${l.join(', ')}): two groups at most, or what the real place has`)
   for (const q of T) if (/\b(back ?pack|rucksack|hand ?bag|suitcase|luggage)\b/i.test([q.name, q.t.model].join(' ').replace(/_/g, ' ')) && !q.t.on && !q.t.hangs && !T.some((o) => o !== q && /bench|seat|chair|counter/i.test([o.name, o.t.model].join(' ')) && o.lv === q.lv && Math.hypot(o.x - q.x, o.z - q.z) < 1)) bad.push(`${q.name} lies alone on the floor: nobody leaves that. Put it "on" a bench, or take it out`)
 }
+// the official map: does everything stand where it really stands?
+const M = readMap()
+if (M) {
+  for (const w of M.wrong) bad.push(`map.json: ${w}`)
+  if (M.size?.[0] && (Math.abs(M.size[0] - 2 * W) > 0.15 * M.size[0] || Math.abs(M.size[1] - 2 * L) > 0.15 * M.size[1])) bad.push(`the room is ${2 * W} x ${2 * L} m, the part on the map ("size" in map.json) ${M.size.join(' x ')} m: they must be the same`)
+  const [ex, ez] = loose([2 * W, 2 * L]), all = [...T.map((q) => ({ name: q.name, map: q.t.map, x: q.x, z: q.z, lv: q.lv, train: q.t.kit === 'train' })), ...flights.map((f) => ({ name: f.n, map: f.map, x: f.x, z: f.z0, lv: 0 }))]
+  for (const q of all) if (q.map && !['here', 'below'].some((f) => M.floors[f]?.[q.map])) bad.push(`${q.name}: "map": "${q.map}" is not in map.json. There are: ${['here', 'below'].flatMap((f) => Object.keys(M.floors[f] ?? {})).join(', ')}`)
+  for (const [lv, f] of ['here', 'below'].entries()) for (const [n, [x, z]] of Object.entries(M.floors[f] ?? {})) {
+    const l = all.filter((q) => q.map === n && q.lv === lv)
+    if (!l.length) { if (!Object.keys(M.left).some((k) => k.toLowerCase() === n.toLowerCase())) bad.push(`MAP: "${n}" (${f}, x ${x}, z ${z}) is on the official map but not in the room. Build it there and write "map": "${n}" at it${lv ? ' and "level": "below"' : ''}, or name it with the reason in "left out" of map.json`); continue }
+    const at = [l.reduce((s, q) => s + q.x, 0) / l.length, l.reduce((s, q) => s + q.z, 0) / l.length], long = l.some((q) => q.train) || /\b(platform|track|月台)/i.test(n), dx = at[0] - x, dz = long ? 0 : at[1] - z
+    if (Math.abs(dx) > ex || Math.abs(dz) > ez) bad.push(`MAP: ${[...new Set(l.map((q) => q.name))].join(', ')} at x ${at[0].toFixed(1)}, z ${at[1].toFixed(1)}; on the official map "${n}" is at x ${x}, z ${z}. Move it ${[Math.abs(dx) > ex ? `${Math.abs(dx).toFixed(1)} m to the ${dx > 0 ? 'left' : 'right'}` : '', Math.abs(dz) > ez ? `${Math.abs(dz).toFixed(1)} m to the ${dz > 0 ? 'back' : 'front'}` : ''].filter(Boolean).join(' and ')} (see refs/map-room.jpg)`)
+  }
+}
+// the real boards and artworks, out of the photographs
+if (fact('Real pictures') && !/^none\b/i.test(fact('Real pictures'))) {
+  let list = []; try { list = JSON.parse(readFileSync('art.json', 'utf8')) } catch {}
+  for (const s of items('Real pictures')) {
+    const ids = [...s.matchAll(/\[(\d\d)\]/g)].map((m) => m[1]), lines = list.filter((d) => ids.includes(String(d.photo)))
+    if (!ids.length) bad.push(`FACTS.md, Real pictures: "${s}" needs the number of its photograph, like [26]`)
+    else if (!lines.length) bad.push(`"${s}": take the real one out of the photograph. art.json: { "id": "exit_map", "photo": "${ids[0]}", "corners": [[left, top], [right, top], [right, bottom], [left, bottom]], "size": [width, height] } , npm run paint , then "kit": "picture", "art": "exit_map"`)
+    else if (!T.some((q) => lines.some((d) => d.id === q.t.art))) bad.push(`"${s}": the picture ${lines[0].id} is ready but hangs nowhere. "kit": "picture", "art": "${lines[0].id}"`)
+  }
+  for (const q of T) { const d = q.t.art && q.t.kit === 'picture' && list.find((d) => d.id === q.t.art && d.photo); if (d && Math.abs(Math.log(q.own[0] / q.own[1] / (d.size[0] / d.size[1]))) > 0.18) bad.push(`${q.name} is ${q.own[0]} x ${q.own[1]} m, the real picture ${d.size.join(' x ')} m: it would be stretched`) }
+}
 // what the real place never has, and what everybody knows it by (FACTS.md)
 for (const q of T) { const no = never(q.t, q.lv); if (no) bad.push(`${q.name}: FACTS.md says that such a place never has "${no}". Take it out, or put there what the real place has`) }
 if (fact('Unmistakable') && !T.some((q) => q.t.signature)) bad.push(`what makes this place unmistakable is missing: ${fact('Unmistakable').slice(0, 200)}. Build it (tiles, a huge name, an artwork in tiles: "kit": "mosaic"; walls in their real colour) and write "signature": true at that thing`)
+const paving = (o, n) => {
+  if (!o?.tones && !o?.tile) return {}
+  const tile = o.tile ?? [0.6, 0.6], tones = o.tones ?? []
+  if (!(Array.isArray(tile) && tile.length === 2 && tile.every((v) => v >= 0.1 && v <= 3)) || !Array.isArray(tones) || tones.length > 6 || !tones.every((c) => HEX.test(c))) { bad.push(`${n}: "tile": [0.6, 0.6] (0.1 to 3 m) and "tones": 2 to 6 colours like "#d9b98c"`); return {} }
+  return { stones: { tile, tones: tones.map((c) => c.toLowerCase()), ...(HEX.test(o.joint ?? '') ? { joint: o.joint } : {}), ...(o.shift ? { shift: o.shift } : {}) } }
+}, STONES = [paving(r.floor, 'floor'), paving(B?.floor, 'below.floor')]
+for (const q of T) if (q.t.kit === 'marking' && (q.t.hangs || q.t.against || q.t.on)) bad.push(`${q.name}: a marking lies on the floor: only "at": [x, z]`)
 // ---------------------------------------------------------------- can one walk, and from where does one see most?
 const boxesOf = (lv) => T.filter((q) => q.lv === lv && q.t.kit !== 'train').flatMap((q) => {
     const b = box(q), up = baseOf(lv), must = /^no\b/i.test(q.t.reach ?? '') || tucks.test(q.name) || q.t.kit === 'platform doors' ? false : undefined
@@ -386,16 +423,47 @@ if (gate) {
 // the gates are what one recognizes a station by: the first picture
 if (gate && !r.camera) { const g = views.gates; views.gates = { ...views.hero, name: 'Hall' }; views.hero = { ...g, name: 'Room' } }
 if (f0 && low && !at(gos[1], f0.x, f0.z1 + f0.d * 3)) delete views.up
+/** how much of the width of a picture (16:9) tall things close to the camera hide */
+function hiddenBy(lv, p, look, fov) {
+  const up = baseOf(lv), a = Math.atan2(look[0] - p[0], look[1] - p[1]), wide = Math.atan((Math.tan((fov * Math.PI) / 360) * 16) / 9), names = new Map(), N = 41,
+    tall = T.filter((q) => q.lv === lv && !['mosaic', 'picture'].includes(q.t.kit)).map((q) => ({ ...box(q), n: q.name })).filter((b) => b.y1 - up > 1.75 && b.y0 - up < 1.2)
+      .concat(lv ? flights.map((f) => ({ n: 'the ' + f.kind, x0: f.x - f.w / 2 - SIDE, x1: f.x + f.w / 2 + SIDE, z0: Math.min(f.z0, f.z1), z1: Math.max(f.z0, f.z1), f })) : [])
+      .concat([{ n: 'the left wall', x0: -W - 1, x1: -W, z0: -L, z1: L }, { n: 'the right wall', x0: W, x1: W + 1, z0: -L, z1: L }, { n: 'the back wall', x0: -W, x1: W, z0: -L - 1, z1: -L }, { n: 'the front wall', x0: -W, x1: W, z0: L, z1: L + 1 }])
+  let n = 0
+  for (let k = 0; k < N; k++) {
+    const s = (k / (N - 1)) * 2 - 1, t = a + Math.atan(s * Math.tan(wide)), dx = Math.sin(t) || 1e-6, dz = Math.cos(t) || 1e-6
+    let hit = null
+    for (const b of tall) { const u = [(b.x0 - p[0]) / dx, (b.x1 - p[0]) / dx].sort((m, o) => m - o), w = [(b.z0 - p[1]) / dz, (b.z1 - p[1]) / dz].sort((m, o) => m - o)
+      let near = Math.max(u[0], w[0], 0)
+      // stairs are low at their foot: only where they are higher than the eyes they hide something
+      if (b.f) while (near < Math.min(u[1], w[1]) && D * (1 - Math.abs(p[1] + dz * near - b.f.z0) / Math.abs(b.f.z1 - b.f.z0)) < 1.7) near += 0.1
+      if (near <= Math.min(u[1], w[1]) && Math.min(u[1], w[1]) > 0 && near < (4 * W * L > 150 ? 2.5 : 1) && (!hit || near < hit.near)) hit = { near, n: b.n } }
+    if (hit) { n++; names.set(hit.n, (names.get(hit.n) ?? 0) + 1) }
+  }
+  return { part: n / N, names: [...names].sort((x, y) => y[1] - x[1]).slice(0, 2).map(([m]) => m) }
+}
+for (const p of r.photos ?? []) if (!existsSync(`refs/${p.photo}.jpg`) || ![p.at, p.look].every((q) => Array.isArray(q) && q.length === 2 && q.every(num))) stop(`photos: needs "photo": "24" (refs/24.jpg), "at": [x, z] and "look": [x, z]: ${JSON.stringify(p)}`)
+const covered = []
 for (const [k, v] of Object.entries(r.views ?? {})) {
   const lv = v.level === 'below' && B, up = lv ? -D : 0, was = views[k] ?? views.hero
   if (![v.at, v.look].every((q) => Array.isArray(q) && q.length === 2 && q.every(num))) { stop(`views "${k}": needs "at": [x, z] and "look": [x, z]`) }
   if (Math.abs(v.at[0]) > W - 0.15 || Math.abs(v.at[1]) > L - 0.15) stop(`views "${k}": the camera stands outside of the room`)
   const inside = T.find((q) => !!q.lv === !!lv && q.t.kit !== 'mosaic' && (([b, h]) => v.at[0] > b.x0 && v.at[0] < b.x1 && v.at[1] > b.z0 && v.at[1] < b.z1 && b.y0 - h < (v.eye ?? 1.5) && b.y1 - h > (v.eye ?? 1.5))([box(q), up]))
   if (inside) stop(`views "${k}": the camera stands inside of ${inside.name}`)
+  const own0 = v.photo !== undefined && !existsSync(`refs/${v.photo}.jpg`) && `views "${k}": refs/${v.photo}.jpg does not exist ("photo": "22")`
+  if (own0) stop(own0)
+  // is the picture hidden behind something close by?
+  const lens = Math.min(80, v.fov ?? 60), cover = hiddenBy(lv ? 1 : 0, v.at, v.look, lens)
+  if (cover.part > 0.3) {
+    let best = null
+    for (let i = -8; i <= 8; i++) for (let j = -8; j <= 8; j++) { const p = [+(v.at[0] + i * 0.5).toFixed(1), +(v.at[1] + j * 0.5).toFixed(1)], far = Math.hypot(i, j) * 0.5; if (!at(gos[lv ? 1 : 0], ...p) || (best && far >= best.far)) continue; if (hiddenBy(lv ? 1 : 0, p, v.look, lens).part < 0.12) best = { p, far } }
+    covered.push(`views "${k}": ${Math.round(cover.part * 100)} % of the picture is hidden behind ${cover.names.join(', ')} close to the camera. ${best ? `Free is "at": [${best.p.join(', ')}] with the same "look"` : 'Stand somewhere else, or look another way'}`)
+  }
   const own = { name: was.name, pos: [v.at[0], +(up + (v.eye ?? 1.5)).toFixed(2), v.at[1]], look: [v.look[0], +(up + (v.lookAt ?? 1.3)).toFixed(2), v.look[1]], fov: Math.min(80, v.fov ?? 60) }
   views[k] = own
   if (k === 'hero') Object.assign(hero, own)
 }
+if (covered.length) stop(`correct these in room.json:\n  ${covered.join('\n  ')}`)
 if (process.argv.includes('--check')) { record('roomcheck', true); console.log(`PASS  ${T.length} things, one walks over ${gos.map((g) => g.reached.toFixed(1)).join(' + ')} m2. Camera at ${hero.pos.join(', ')}`); process.exit(0) }
 // ---------------------------------------------------------------- write
 // the view out of the windows: a panorama photograph, fetched once
@@ -408,8 +476,8 @@ const lamp = r.downlights === false ? 0 : num(r.downlights) ? r.downlights : r.t
   win = openings.find((o) => o.kind !== 'door'),
   sun = win ? { path: [[{ back: 28, front: 208, left: 298, right: 118 }[win.wall] % 360, r.sunHeight ?? 34], [300, -5]], evening: true, strength: 5, sky: 4, ...(r.lamps === 'evening' ? { lamps: false } : {}) } : null,
   wallCol = Object.fromEntries(sides.map((s) => [s, col(r.walls?.[s], col(r.walls, '#eeebe4'))])),
-  plan = { x: W, z: L, h: H, floor: col(r.floor, '#b08a5e'), ceiling: col(r.ceiling, '#f7f6f3'), ...(r.ceiling?.slats ? { slats: true } : {}), trim: HEX.test(r.trim ?? '') ? r.trim : '#f3f2ee', outside, walls: wallCol, openings, downlights: lamp, ...(r.lights === 'strips' ? { strips: true } : {}),
-    ...(B ? { levels: { depth: D, h: lowH, flights: flights.map(({ d, n, ...f }) => f), holes, pits }, below: { floor: col(B.floor, '#8d8a86'), ceiling: col(B.ceiling, '#dfe0df'), ...(B.ceiling?.slats ? { slats: true } : {}), walls: Object.fromEntries(sides.map((s) => [s, col(B.walls?.[s], col(B.walls, '#e4e2dc'))])), pit: col(B.pit, '#6b6966') } } : {}) }
+  plan = { x: W, z: L, h: H, floor: col(r.floor, '#b08a5e'), ...STONES[0], ceiling: col(r.ceiling, '#f7f6f3'), ...(r.ceiling?.slats ? { slats: true } : {}), trim: HEX.test(r.trim ?? '') ? r.trim : '#f3f2ee', outside, walls: wallCol, openings, downlights: lamp, ...(r.lights === 'strips' ? { strips: true } : {}),
+    ...(B ? { levels: { depth: D, h: lowH, flights: flights.map(({ d, n, map: _map, ...f }) => f), holes, pits }, below: { floor: col(B.floor, '#8d8a86'), ...STONES[1], ceiling: col(B.ceiling, '#dfe0df'), ...(B.ceiling?.slats ? { slats: true } : {}), walls: Object.fromEntries(sides.map((s) => [s, col(B.walls?.[s], col(B.walls, '#e4e2dc'))])), pit: col(B.pit, '#6b6966') } } : {}) }
 const js = (v) => JSON.stringify(v).replace(/"(\w+)":/g, '$1: ')
 writeFileSync('src/room.ts', `// Written by npm run room from room.json. Do not edit: change room.json.
 // camera ${JSON.stringify({ size: JSON.stringify(r.size), hero })}
@@ -418,6 +486,7 @@ export const PLAN: RoomPlan = ${js(plan)}
 export const SUN: { path: [number, number][]; strength?: number; sky?: number; evening?: boolean; lamps?: boolean } | null = ${js(sun)}
 export const CAMERAS: { middle: [number, number]; below: [number, number]; views: Record<string, { name: string; pos: [number, number, number]; look: [number, number, number]; fov?: number }> } = ${js({ middle: upper.middle, below: low?.middle ?? [0, 0], views })}
 `)
+record('cameras', true, { views })
 const old = readFileSync('src/layout.ts', 'utf8'), f3 = (v) => +v.toFixed(3)
 // people: beside what one waits for or uses, the others in small groups, never in the way
 const crowd = [], folk = Object.keys(A.MODELS).filter((k) => k.startsWith('person_stand_')), asked = r.people ?? null

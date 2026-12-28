@@ -13,6 +13,7 @@ export interface RoomPlan {
   z: number // half length
   h: number
   floor: string
+  stones?: Stones
   ceiling: string
   trim: string
   walls: Record<Side, string>
@@ -21,8 +22,15 @@ export interface RoomPlan {
   strips?: boolean // rows of long lamps instead of round ones
   levels?: Levels | null // a second floor below
   slats?: boolean // the ceiling is made of bars with dark gaps
-  below?: { slats?: boolean; floor: string; ceiling: string; walls: Record<Side, string>; pit: string }
+  below?: { slats?: boolean; floor: string; stones?: Stones; ceiling: string; walls: Record<Side, string>; pit: string }
   outside: string | null // panorama photograph seen through the windows
+}
+/** a floor of large stones: size of one in metres, and the colours in which they are mixed */
+export interface Stones { tile: [number, number]; tones: string[]; joint?: string; shift?: number }
+function stones(floor: string, o?: Stones): Surf['joint'] {
+  if (!o) return undefined
+  const base = new THREE.Color(floor)
+  return { w: o.tile[0], h: o.tile[1], gap: 0.004, shift: o.shift ?? 0, color: hex(o.joint ?? '#6d6459'), ...(o.tones.length ? { tones: o.tones.map((t) => { const c = new THREE.Color(t); return [c.r / Math.max(0.004, base.r), c.g / Math.max(0.004, base.g), c.b / Math.max(0.004, base.b)].map((v) => +v.toFixed(3)) as [number, number, number] }) } : {}) }
 }
 const hex = (c: string) => parseInt(c.slice(1), 16),
   OUT = 0.2
@@ -30,7 +38,7 @@ const hex = (c: string) => parseInt(c.slice(1), 16),
 export function shell(b: Builder, r: RoomPlan, solid: Obstacle[] = []) {
   const trim = S(hex(r.trim), 0.5),
     { x: W, z: L, h: H } = r
-  const upper = S(hex(r.floor), 0.32, 0, { kind: 'paint', floor: true })
+  const upper = S(hex(r.floor), 0.32, 0, { kind: 'paint', floor: true, joint: stones(r.floor, r.stones) })
   if (r.levels && r.below) lower(b, r, r.levels, r.below, upper, solid)
   else b.span(upper, -W, W, -0.06, 0, -L, L, 0)
   const sides: [Side, 'x' | 'z', number, number, 1 | -1][] = [['back', 'x', -L, W, -1], ['front', 'x', L, W, 1], ['left', 'z', -W, L, -1], ['right', 'z', W, L, 1]]
@@ -86,7 +94,7 @@ export function shell(b: Builder, r: RoomPlan, solid: Obstacle[] = []) {
 /** The lower floor: its walls with the mouths of the tunnels, and all that joins the two. */
 function lower(b: Builder, r: RoomPlan, v: Levels, c: NonNullable<RoomPlan['below']>, upper: Surf, solid: Obstacle[]) {
   const { x: W, z: L } = r, D = v.depth, wallOf = (s: Side) => S(hex(c.walls[s]), 0.6), top = tunnelTop(r)
-  storeys(b, r, { floor: upper, low: S(hex(c.floor), 0.32, 0, { kind: 'paint', floor: true }), ceiling: S(hex(c.ceiling), 0.9), pit: S(hex(c.pit), 0.95) }, solid)
+  storeys(b, r, { floor: upper, low: S(hex(c.floor), 0.32, 0, { kind: 'paint', floor: true, joint: stones(c.floor, c.stones) }), ceiling: S(hex(c.ceiling), 0.9), pit: S(hex(c.pit), 0.95) }, solid)
   for (const [side, z, o] of [['back', -L, -1], ['front', L, 1]] as [Side, number, number][]) {
     const mouths: Rect[] = v.pits.filter((p) => p.tunnel > 0 && Math.abs((o < 0 ? p.z0 : p.z1) - z) < 0.05).sort((p, q) => p.x0 - q.x0), z0 = Math.min(z, z + o * OUT), z1 = Math.max(z, z + o * OUT)
     let from = -W - OUT

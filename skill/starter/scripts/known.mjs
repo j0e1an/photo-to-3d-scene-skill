@@ -10,6 +10,7 @@ Every fact with its source: [S3] = refs/facts.txt, [04] = photograph refs/04.jpg
 - Unmistakable: ___
 - How I build that: ___
 - Measured: ___
+- Real pictures: ___
 `
 const text = () => (existsSync('FACTS.md') ? readFileSync('FACTS.md', 'utf8') : '')
 export const fact = (k) => { const v = (text().split('\n').find((l) => l.replace(/\*/g, '').startsWith('- ' + k)) ?? '').replace(/\*/g, '').replace(/^[^:]*: */, '').trim(); return v.includes('___') ? '' : v }

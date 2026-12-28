@@ -1,5 +1,6 @@
 // npm run paint                    Makes a picture for every line of art.json that has none yet: packets, labels, posters, food.
 // npm run paint -- --only=id,id    Makes these again (another attempt)
+// A line with "photo" is no painting: { "id": "exit_map", "photo": "26", "corners": [[180, 238], [878, 232], [868, 465], [188, 468]], "size": [4.6, 1.2] } cuts the real board or artwork out of refs/26.jpg and makes it straight.
 // Where the pictures come from, the first that exists:
 //   1. art/mine/<id>.png (or jpg, webp), made with your own image tool or given by the user
 //   2. a ComfyUI server: the environment variable COMFYUI_URL, or the file ~/.config/photoreal/comfyui-url, or this computer (port 8188)
@@ -11,6 +12,8 @@ import { launch } from './browser.mjs'
 import { findServer, note, picture } from './comfy.mjs'
 import { shrink } from './convert.mjs'
 import { FORMS } from './forms.mjs'
+import { creditPhoto, sourceOfPhoto } from './photos.mjs'
+import { straighten, wrongQuad } from './quad.mjs'
 import { record } from './status.mjs'
 
 const stop = (m) => {
@@ -29,14 +32,22 @@ try {
 } catch (e) {
   stop(`art.json is not valid JSON: ${e.message}`)
 }
-const wrong = list.filter((d) => !/^[a-z0-9_]+$/.test(d.id ?? '') || !FORMS[d.form] || (d.look ?? '').length < 12)
+for (const d of list.filter((d) => d.photo)) {
+  const q = wrongQuad(d.corners), s = sourceOfPhoto(d.photo)
+  if (!/^[a-z0-9_]+$/.test(d.id ?? '')) stop(`a line with "photo" needs an "id" (small letters, digits, _): ${JSON.stringify(d)}`)
+  if (!existsSync(`refs/${d.photo}.jpg`)) stop(`${d.id}: refs/${d.photo}.jpg does not exist`)
+  if (q) stop(`${d.id}: "corners": ${q}. Here: left top, right top, right bottom, left bottom of the picture itself, without its frame. Grid: refs/measure/${d.photo}.jpg (npm run measure -- ${d.photo})`)
+  if (!(d.size?.length === 2 && d.size.every((v) => v > 0))) stop(`${d.id}: needs "size": [width, height] in metres`)
+  if (!s.free) stop(`${d.id}: refs/${d.photo}.jpg has the licence "${s.licence}": it must not be put into the scene. Take one of  npm run refs -- --place="..."  (Wikimedia Commons), or one from the user`)
+}
+const wrong = list.filter((d) => !d.photo && (!/^[a-z0-9_]+$/.test(d.id ?? '') || !FORMS[d.form] || (d.look ?? '').length < 12))
 if (wrong.length) stop(`These lines need an id (small letters, digits, _), a form (${Object.keys(FORMS).join(', ')}) and a "look" that says what is on it and in which colours:\n${wrong.map((d) => '  ' + JSON.stringify(d)).join('\n')}`)
 const twice = list.filter((d, i) => list.findIndex((e) => e.id === d.id) < i)
 if (twice.length) stop('the same id is used twice: ' + twice.map((d) => d.id).join(', '))
 
 const A = readAssets(),
   mine = (id) => ['png', 'jpg', 'jpeg', 'webp'].map((e) => `art/mine/${id}.${e}`).find(existsSync),
-  todo = list.filter((d) => (only ? only.includes(d.id) : !A.ART[d.id] || !existsSync(`public/art/${d.id}.jpg`)))
+  todo = list.filter((d) => (only ? only.includes(d.id) : d.photo || !A.ART[d.id] || !existsSync(`public/art/${d.id}.jpg`)))
 mkdirSync('public/art', { recursive: true })
 mkdirSync('art/mine', { recursive: true })
 async function keep(d, pic) {
@@ -56,7 +67,17 @@ const rest = [],
   failed = []
 for (const d of todo) {
   const file = mine(d.id)
-  if (!file) rest.push(d)
+  if (d.photo) {
+    // the real board or artwork, cut out of the photograph and made straight
+    const k = Math.min(2048 / d.size[0], 1400 / d.size[1], 700), w = Math.round(d.size[0] * k), h = Math.round(d.size[1] * k), b = await launch()
+    const jpg = Buffer.from(await straighten(await b.newPage(), 'data:image/jpeg;base64,' + readFileSync(`refs/${d.photo}.jpg`).toString('base64'), d.corners, w, h), 'base64')
+    await b.close()
+    writeFileSync(`public/art/${d.id}.jpg`, jpg)
+    A.ART[d.id] = { form: 'photo', w, h, v: createHash('sha256').update(jpg).digest('hex').slice(0, 8) }
+    writeAssets(A)
+    creditPhoto(d.photo, `a part of it is the picture "${d.id}"`)
+    console.log(`${d.id}  straight out of refs/${d.photo}.jpg, ${w} x ${h}. OPEN public/art/${d.id}.jpg: is it straight, does nobody stand before it?`)
+  } else if (!file) rest.push(d)
   else {
     await keep(d, readFileSync(file))
     console.log(`${d.id}  from ${file}`)

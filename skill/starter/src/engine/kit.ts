@@ -25,7 +25,7 @@ export interface Surf {
   made?: boolean // part of a model made with npm run cad
   sky?: boolean
   stain?: boolean // kind 'glass': coloured glass that also colours the light behind it
-  joint?: { w: number; h: number; gap: number; shift?: number; color: number } // kind 'scan': joints cut into a surface without joints
+  joint?: { w: number; h: number; gap: number; shift?: number; color: number; tones?: [number, number, number][] } // kind 'scan': joints cut into a surface without joints
   water?: { level: number; depth: number; ripple: number; murk?: number; puddle?: boolean }
   wear?: 'scuff' | 'streak' | 'rust' | 'stain' // kind 'decal'
   strength?: number // kind 'decal'
@@ -299,7 +299,7 @@ export class Builder {
       if (pic) {
         g = picture(g, m ? _m.multiplyMatrices(this.top, m) : this.top)
         s = print(pic, 0.35, k!.glow ?? 0, 'sign')
-      } else if (k?.scan) s = S(parseInt(k.tint!.slice(1), 16), s.rough, 0, { kind: 'scan', floor: s.floor, scan: k.scan, scale: k.scale ?? 1, lift: k.lift, grain: k.grain, mean: k.mean })
+      } else if (k?.scan) s = S(parseInt(k.tint!.slice(1), 16), s.rough, 0, { kind: 'scan', floor: s.floor, scan: k.scan, scale: k.scale ?? 1, lift: k.lift, grain: k.grain, mean: k.mean, joint: s.joint })
       else if (k?.rough !== undefined) s = { ...s, rough: k.rough, metal: k.metal ?? 0, color: k.metal !== undefined ? s.color : new THREE.Color(s.color).multiplyScalar(0.35).getHex() }
     }
     const bake = s.kind === 'print' || s.kind === 'interior' ? (s.canvas ? idOf(s.canvas) : 0) : 0

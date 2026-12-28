@@ -2,7 +2,7 @@
 // Photographs every SHOTS entry of src/config.ts and fails on any error, blank image or bad exposure. Defaults: 1920x1080, 12 frames.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { args, open } from './harness.mjs'
-import { record } from './status.mjs'
+import { look, record, result } from './status.mjs'
 const [width, height] = (args.size ?? '1920x1080').split('x').map(Number),
   frames = +(args.frames ?? 12),
   gpu = args.backend === 'webgpu',
@@ -56,6 +56,7 @@ try {
         )
       : await page.screenshot({ timeout: 120000 })
     writeFileSync(`${out}/${name}.png`, png)
+    if (out === 'shots') record('shots', true, { of: { ...result('shots')?.of, [name]: look() } }) // npm run like: is this picture still true?
     const s = (stat[name] = await page.evaluate(async (b) => {
       const i = await createImageBitmap(await (await fetch('data:image/png;base64,' + b)).blob()),
         c = new OffscreenCanvas(480, 270),

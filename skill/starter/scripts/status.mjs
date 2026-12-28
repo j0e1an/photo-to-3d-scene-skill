@@ -1,6 +1,9 @@
 // Every tool records its result here, together with a fingerprint of the scene, so that `npm run next` and `npm run report` use facts.
+import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { stamp } from './stamp.mjs'
+/** fingerprint of all that one sees in a picture: the scene, the drawn things, the materials */
+export const look = () => createHash('sha256').update(stamp()).update(['rough.mjs', 'src/skins.json'].map((f) => (existsSync(f) ? readFileSync(f, 'utf8') : '')).join('|')).digest('hex').slice(0, 16)
 const file = (name) => `status/${name}.json`
 export function record(name, ok, data = {}) {
   mkdirSync('status', { recursive: true })

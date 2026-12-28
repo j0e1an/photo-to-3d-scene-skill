@@ -11,6 +11,7 @@ export const KITS = {
   shop: '{ "text": ["餅店", "Bakery"], "colour": "#2e6b46", "closed": false }   shop front with sign, lit inside, shelves full of goods (depth 1.2 or more); closed = roller shutter',
   booth: '{ "text": ["客務中心", "Customer Service"], "colour": "#1d3f78" }   service counter with glass, sign, screens',
   column: '{ "colour": "#e8e4d6", "mosaic": true (small tiles in this colour, "tile": 0.025; its "text" stands smooth on the tiles, "ink": "#f6f3ea", "textAt": 1.75 = height of its middle), "text": ["中環", "Central"] }   column up to the ceiling with a band of text',
+  marking: '{ "form": "hatch" (crossed lines: keep free) | "lines" (stripes along its depth: queues) | "arrow" (points to its back) | "area" (one colour) | "ribs" (raised guiding path for the blind, 4 bars along its longer side), "colour": "#e8792b", "line": 0.06, "gap": 0.35 }   FLAT paint on the floor, one walks over it: size [wide, 0.01, long], no height. Never draw it with boxes',
   train: '{ "doors": 6, "colour": "#d9dcde", "stripe": "#c8372d" }   train along z in a pit; it comes, opens its doors and leaves',
   'platform doors': '{ "with": "train", "text": ["中環", "Central"], "colour": "#c8372d" }   glass doors along the edge of the platform; they open with the train',
 }
@@ -141,6 +142,16 @@ export function drawKit(k, kit, [W, H, D], o = {}, part = '', art = null) {
     k.picture(art ?? poster(o, W, H), W - 0.05, H - 0.05, 0, 0.025, d / 2 + 0.003, { glow })
     if (o.both) k.picture(art ?? poster(o, W, H), W - 0.05, H - 0.05, 0, 0.025, -d / 2 - 0.003, { glow, back: true })
     if (o.hung) for (const s of [-1, 1]) k.bar([s * W * 0.36, H - 0.01, 0], [s * W * 0.36, H + o.hung, 0], 0.012, '#8d9194', steel)
+  } else if (kit === 'marking') {
+    const form = c('form', 'hatch'), col = c('colour', form === 'ribs' ? '#3a3c3d' : '#e8792b'), t = c('line', 0.06), gap = Math.max(t * 2, c('gap', 0.35)), X = W / 2, Z = D / 2
+    // cuts an outline to the rectangle, so that the ends are as straight as masked paint
+    const clip = (p) => [[0, 1, X], [0, -1, X], [1, 1, Z], [1, -1, Z]].reduce((q, [k, s, m]) => q.flatMap((a, i) => { const b = q[(i + 1) % q.length], u = m - s * a[k], v = m - s * b[k], x = () => { const f = u / (u - v); return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f] }; return u >= 0 ? (v >= 0 ? [b] : [x()]) : v >= 0 ? [x(), b] : [] }), p)
+    const lay = (p, y) => { const q = clip(p); if (q.length > 2) k.flat(q, col, y) }
+    if (form === 'hatch') { const step = gap * Math.SQRT2, w = t * Math.SQRT1_2, R = X + Z; for (const s of [-1, 1]) for (let m = -R + step / 2; m < R; m += step) lay([[m - w - s * Z, -Z], [m + w - s * Z, -Z], [m + w + s * Z, Z], [m - w + s * Z, Z]], s > 0 ? 0.004 : 0.0045) }
+    else if (form === 'lines') { const n = Math.max(1, Math.round(W / gap)); for (let i = 0; i <= n; i++) { const x = -X + t / 2 + (i * (W - t)) / n; lay([[x - t / 2, -Z], [x + t / 2, -Z], [x + t / 2, Z], [x - t / 2, Z]]) } }
+    else if (form === 'arrow') { const h = Math.min(D * 0.45, X * 1.2), s = X * 0.34; k.flat([[0, -Z], [X, -Z + h], [s, -Z + h], [s, Z], [-s, Z], [-s, -Z + h], [-X, -Z + h]], col) }
+    else if (form === 'ribs') { const L = Math.max(W, D), S = Math.min(W, D), n = Math.max(3, Math.round(S / 0.075)); for (let i = 0; i < n; i++) { const v = -S / 2 + (S / n) * (i + 0.5); W > D ? k.box(L, 0.005, 0.034, col, 0, 0, v, { roughness: 0.7 }) : k.box(0.034, 0.005, L, col, v, 0, 0, { roughness: 0.7 }) } }
+    else lay([[-X, -Z], [X, -Z], [X, Z], [-X, Z]])
   } else if (kit === 'gates') {
     const { posts, gaps } = lanes(W), m = c('metal', '#e9e6dc'), col = c('colour', '#1b2548'), e = D / 2, r = Math.min(0.55, D * 0.36), low = H * 0.74
     // side view: upright ends, sloping up to the reader, a flat back between them

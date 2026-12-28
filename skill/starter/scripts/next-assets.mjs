@@ -3,8 +3,9 @@
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { readAssets } from './asset-list.mjs'
+import { readMap } from './mapped.mjs'
 import { FORM, fact, items, measured } from './known.mjs'
-import { result } from './status.mjs'
+import { look, result } from './status.mjs'
 import { changedTools } from './tools.mjs'
 
 const read = (f) => (existsSync(f) ? readFileSync(f, 'utf8') : ''), choice = read('CHOICE.md'),
@@ -33,7 +34,7 @@ const PUBLIC = /(?<!(coffee|cooking|work|docking|charging|drinks|tea)[ -]?)\bsta
 if (PUBLIC) {
   if (!existsSync('FACTS.md')) writeFileSync('FACTS.md', FORM)
   const shot = measured(), many = Object.keys(shot.things).length, cannot = /not possible/i.test(fact('Measured')), sources = existsSync('refs/sources.txt') ? readFileSync('refs/sources.txt', 'utf8') : '', together = (sources.match(/\| place: /g) ?? []).length
-  const lack = [...['Real example', 'The part I build', 'Always there', 'Never there', 'Unmistakable', 'How I build that'].filter((k) => !fact(k)), ...(fact('Always there') && items('Always there').length < 6 ? ['Always there: 6 things or more'] : []), ...(fact('Never there') && items('Never there').length < 3 ? ['Never there: 3 things or more'] : []), ...(fact('Unmistakable') && !/\[(S?\d+|user)/i.test(fact('Unmistakable')) ? ['Unmistakable: its source, [S3] or [04]'] : [])]
+  const lack = [...['Real example', 'The part I build', 'Always there', 'Never there', 'Unmistakable', 'How I build that', ...(existsSync('refs/measure/measured.json') ? ['Real pictures'] : [])].filter((k) => !fact(k)), ...(fact('Always there') && items('Always there').length < 6 ? ['Always there: 6 things or more'] : []), ...(fact('Never there') && items('Never there').length < 3 ? ['Never there: 3 things or more'] : []), ...(fact('Unmistakable') && !/\[(S?\d+|user)/i.test(fact('Unmistakable')) ? ['Unmistakable: its source, [S3] or [04]'] : [])]
   if (lack.length || !existsSync('refs/facts.txt')) say('2 of 7: look up ONE real place', `
 People know this kind of place. What it does not have in reality looks wrong at once, and what makes it unmistakable must be there. Do not write from memory: look it up.
 1. Choose ONE real example (the user named one? that one). All photographs must show THIS place: pictures of different places do not fit together, one cannot learn from them what stands where.
@@ -48,6 +49,7 @@ People know this kind of place. What it does not have in reality looks wrong at 
                      npm run room refuses these. What the user said about it comes first, marked [user]
    Unmistakable      the feature by which people know THIS place: colour and material of its walls, huge lettering, an artwork. Say what one sees: colours, shapes, size, where it is
    How I build that  tiles, a huge name, a picture laid in tiles: "kit": "mosaic", columns with "mosaic": true (npm run room shows the form); ceilings of bars: "slats": true. An artwork: describe what you SEE in the photograph (shapes, colours, order) as "look" of a line in art.json, form "mural", npm run paint, then "kit": "mosaic", "art": "<id>"
+   Real pictures     maps, notice boards, artworks and murals that a photograph of this place shows well: name [26]; name [30]. They are cut out of the photograph and hang in the room as they really are: art.json { "id": "exit_map", "photo": "26", "corners": [[left, top], [right, top], [right, bottom], [left, bottom]], "size": [4.6, 1.2] } , npm run paint. No photograph shows one: none, and why
 Names on signs (lines, directions, exits) must be true for the real example: look them up too.
 Missing: ${lack.join(' | ') || 'npm run learn was never used'}`)
   if (!cannot && (shot.photos.length < 4 || many < 8 || !fact('Measured'))) say('2 of 7: measure the real place', `
@@ -60,6 +62,16 @@ Do not guess where things stand and how large they are: the photographs know it.
 3. FACTS.md, line "Measured": the ceiling of each floor, the width of the platform or hall, size and DISTANCE of columns, gates, benches, signs, how high signs hang, what stands next to what, each with the number of its photograph [07].
 Not possible here (no uv, no network): write "not possible: <why>" there, and estimate from a door (2.1 m) or a step (0.17 m).
 So far: ${shot.photos.length} photographs of 4, ${many} things of 8${fact('Measured') ? '' : ', the line "Measured" is empty'}.`)
+}
+if (PUBLIC && !/not possible/i.test(fact('Map'))) {
+  const M = readMap(), done = result('map')
+  if (!M || M.wrong.length || !done?.ok) say('2 of 7: the official map, before anything is built', `
+Photographs show what stands before the camera, not how the parts of the place are joined. Only the map knows that.
+${existsSync('refs/plan.jpg') ? '' : `First its official map or floor plan:  npm run learn -- "<name> station layout map pdf"  or the website of the operator, then  npm run refs -- --plan=<address>
+`}1. npm run map        OPEN refs/plan-grid.jpg: the map with a grid. How many floors has the place, what is on each?
+2. Write map.json (npm run map shows its form): the part you build with its four corners, and EVERY gate, stair, escalator, shop, counter and platform the map shows inside of it. The floors and things you do not build go into "left out", with the reason.
+3. npm run map        OPEN refs/map-room.jpg: it gives x and z in metres for room.json. npm run room compares them.
+There really is no map (three searches): write into FACTS.md  - Map: not possible: <what you searched>${M?.wrong.length ? '\nStill wrong: ' + M.wrong.join(' | ') : ''}`)
 }
 const HALL = /station|metro|subway|mtr|airport|terminal|mall|shop|store|hall|lobby|concourse|platform|two (floors|levels|storeys)|駅|站/i.test(line('Wishes')), found = result('find'), A = readAssets(), models = Object.keys(A.MODELS).length
 if (!found?.offline && ((found?.searches ?? []).filter((s) => s.startsWith('model')).length < (HALL ? 6 : 10) || models < (HALL ? 2 : 5))) say('3 of 7: take finished things', `${HALL ? '\nA station, shop or hall: signs, posters, screens, ticket gates and machines, shop fronts, service counters, railings, columns, trains, platform doors, stairs and escalators are READY ("kit" in room.json, step 4). Do not search or draw those. Search here only for the rest: benches, bins, plants, extinguishers, clocks, trolleys, vending machines. Visitors: run once  npm run people -- stand 8  and write "people": { "here": 8, "below": 10 } into room.json, they are placed by themselves.\n' : ''}
@@ -84,7 +96,7 @@ ${room && !room.ok ? 'The last run said: ' + String(room.why ?? '').slice(0, 900
    Size of a kit: [how wide its front is, height, depth], at every wall the same.
    A hall is filled: columns, hanging signs, benches, shops, adverts on every wall. The check refuses large empty places and small things that lie on the floor.
    Leave ways of 0.8 m or more. Every wish: ${line('Wishes')}
-${Object.keys(measured().things).length ? `   MEASURED in the photographs: ${Object.entries(measured().things).slice(0, 24).map(([n, t]) => `${n} ${t.width} x ${t.height} m`).join(' | ')}\n   Give each such thing its real size and  "measured": "<number and name>"  (npm run room compares). Put things side by side, in the order and at the distances of refs/measure/NN.jpg.\n   One view like each photograph: "views" in room.json, see the form. Then you can lay your picture beside the real one (npm run like).\n` : ''}   Say for every surface what it is MADE OF ("is"): floor, doors, worktops, fronts. Real materials make the room; "paint" only for smooth lacquer and walls.
+${Object.keys(measured().things).length ? `   MEASURED in the photographs: ${Object.entries(measured().things).slice(0, 24).map(([n, t]) => `${n} ${t.width} x ${t.height} m`).join(' | ')}\n   Give each such thing its real size and  "measured": "<number and name>"  (npm run room compares). Put things side by side, in the order and at the distances of refs/measure/NN.jpg.\n   One view like each photograph: "views" in room.json with "photo": "22", see the form. Then npm run like lays your picture beside the real one, and the visitor sees the photograph of the place where he stands.\n` : ''}${readMap() ? `   THE MAP: ${Object.entries(readMap().floors).map(([f, t]) => f + ': ' + Object.entries(t).map(([n, [x, z]]) => `${n} x ${x} z ${z}`).join(', ')).join(' | ')}\n   Each of these stands there and says  "map": "<name>" . Place these FIRST, everything else afterwards round them.\n` : ''}   Say for every surface what it is MADE OF ("is"): floor, doors, worktops, fronts. Real materials make the room; "paint" only for smooth lacquer and walls.
 2. rough.mjs: only the things without a model.  export default { 'base cabinets': (k, [w, h, d]) => k.cabinets(w, h, d, { units: ['drawers', ['sink', 0.8], ['dishwasher', 0.6], ['hob', 0.6], 'doors'], front: '#dfe3dc', top: '#efeeea' }) }
    Ready: k.cabinets (kitchens, islands, wardrobes, washstands; also tall ones: 'fridge', 'oven'), k.hood, k.tap, k.sofa, k.armchair, k.soft, k.pillow, k.cloth (curtains), k.vessel (bath, basin), and k.box k.cyl k.bar k.tube k.lathe. All words: scripts/rough-kit.mjs
    k.cabinets makes the sink with its basin and tap, the hob and the oven itself: choose its colours, do not rebuild them. A lamp glows with { emissive: '#ffe9c8', emissiveIntensity: 1.5 }.
@@ -93,13 +105,13 @@ ${Object.keys(measured().things).length ? `   MEASURED in the photographs: ${Obj
 3. npm run room     checks the plan, builds, puts on the materials and takes the picture. Correct until it says PASS.`)
 
 const polish = read('POLISH.md'), rounds = polish.replace(/\n+(?![-*#\s]*\**Round \d)/gi, ' ').split('\n').filter((l) => /^[-*#\s]*\**Round \d/i.test(l) && !l.includes('___') && l.length > 90)
-const like = result('like')
+const like = result('like'), likeNow = Object.values(like?.made ?? {}).filter((v) => v === look()).length
 if (rounds.length < 3) {
   if (!polish) writeFileSync('POLISH.md', '# What I saw in the pictures and changed\n\n- Round 1. Wrong or empty: ___ Changed: ___\n- Round 2. Wrong or empty: ___ Changed: ___\n- Round 3. Wrong or empty: ___ Changed: ___\n')
   const n = rounds.length + 1
   say(`5 of 7: look and improve, round ${n} of 3`, `
 ${n === 1 ? 'OPEN shots/01-hero-day.png' : 'Run:  npm run try -- 01 02 03 04' + (/"below"/.test(plan) ? ' 05 06 07 08' : '') + '     and OPEN all these pictures in shots/'} as a strict stranger would. Look for ALL of these, then change everything in one go:
-${existsSync('refs/measure/measured.json') ? '  - FIRST lay your pictures beside photographs of the real place that show the same part:  npm run like -- 01=07 06=10 02=14     and OPEN shots/like/*.jpg. Write down the 5 largest differences (what stands where, sizes, colours, ceiling, floor, missing things) and repair them\n' : ''}  - a thing that looks wrong: turned to the wrong side, too large, through another one, a plain box${n === 1 ? '   (a model shows its back? "turn" by 180)' : ''}
+${existsSync('refs/measure/measured.json') ? '  - FIRST lay your pictures beside photographs of the real place that show the same part:  npm run like     (all views with a "photo"; or -- 01=07 06=10)  and OPEN shots/like/*.jpg. Write down the 5 largest differences (what stands where, sizes, colours, ceiling, floor, missing things) and repair them\n' : ''}  - a thing that looks wrong: turned to the wrong side, too large, through another one, a plain box${n === 1 ? '   (a model shows its back? "turn" by 180)' : ''}
   - a drawn plant, fruit or cushion: it looks like a toy. Take a scanned one (npm run find) or build it out of a photograph (npm run photo3d, step 3)
   - a surface that looks false: wrong material, too large pattern, too dark, plastic. OPEN downloads/materials.jpg:  npm run materials -- --pick 3=B   or  --scale 3=0.5
 ${fact('Unmistakable') ? `  - does everybody recognize it at once? ${fact('Unmistakable').slice(0, 260)}  Compare with the photograph of it, side by side: colour, size, place\n  - one of these that you do not see: ${fact('Always there').slice(0, 300)}\n  - something that a real place of this kind does not have, or a sign whose line, direction or exit is not true (refs/facts.txt)\n` : ''}  - a sign or screen that is empty, or whose writing is wrong, cut off or mirrored
@@ -108,7 +120,7 @@ ${fact('Unmistakable') ? `  - does everybody recognize it at once? ${fact('Unmis
   - a wish that one does not see: ${line('Wishes')}
 Correct room.json / rough.mjs, npm run room. Then write into POLISH.md, line "Round ${n}", in plain words what was wrong and what you changed.`)
 }
-if (existsSync('refs/measure/measured.json') && (like?.pairs ?? 0) < 3) say('5 of 7: beside the real place', `\nLay at least 3 of your pictures beside photographs of the same part of the real place:  npm run like -- 01=07 06=10 02=14     OPEN shots/like/*.jpg, repair the largest differences, write them into POLISH.md.`)
+if (existsSync('refs/measure/measured.json') && likeNow < 4) say('5 of 7: beside the real place', `\n${likeNow} comparisons are still true, 4 are needed: the room was changed since the others were made. Views of both floors, each with its "photo" in room.json: the visitor sees them too.\nnpm run try -- <their numbers>, then lay at least 4 of your pictures beside photographs of the same part of the real place:  npm run like -- 01=07 06=10 02=14     OPEN shots/like/*.jpg, repair the largest differences, write them into POLISH.md.`)
 const final = result('final')
 if (!final?.ok || !final.fresh) say('6 of 7: the last test', `${final && !final.ok ? 'The last run failed.\n' : ''}Run:  npm run final     (1 to 3 minutes, long timeout). Correct what fails, then again.`)
 console.log(`
@@ -117,4 +129,5 @@ STEP 7 of 7: tell the user, in their language and in short sentences:
   - how to walk in it:  npm run dev  in ${process.cwd()}  and the address it prints (W A S D and the mouse; key T = evening)
   - show shots/01-hero-day.png and the others
   - which things are finished models, which were built out of photographs (with Prisma by MDX, github.com/Mdx2025/prisma-render) and which you drew yourself. CREDITS.md must stay with the project
+  - which floors and parts of the real place are left out (map.json), and that the picture in the corner of the page (key M) shows the real photograph of the place where one stands
   - honestly: what is not good yet`)
