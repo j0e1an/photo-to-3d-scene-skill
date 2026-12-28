@@ -37,7 +37,7 @@ All pictures are unretouched captures of the running scenes.
 
 **Japanese high school classroom**
 
-![A classroom with rows of desks, a green board and school bags, by day and in the evening](https://cdn.jsdelivr.net/gh/j0e1an/photo-to-3d-scene-skill@SHA/docs/sheet-classroom.jpg)
+![A classroom with rows of desks, a green board and school bags, by day and in the evening](https://cdn.jsdelivr.net/gh/j0e1an/photo-to-3d-scene-skill@2c0b4d1b7d59/docs/sheet-classroom.jpg)
 
 **Olympic tennis court**
 
