@@ -166,6 +166,8 @@ export function batch(builder: Builder, atlas: Atlas, make: MakeMaterial): THREE
     g.setIndex(new THREE.BufferAttribute(idx, 1))
     const mat = make(surf, page ? atlas.texture(page) : null)
     mat.userData = { fixture: surf.fixture, kind: surf.kind }
+    // with a sun the OUTER side of a wall must stop it too: with the inner side alone, a bright line runs along every corner
+    if (LIGHT.sun) mat.shadowSide = THREE.DoubleSide
     const mesh = new THREE.Mesh(g, mat)
     mesh.name = key
     // lamps must stop the sun; the overhead light never sees them

@@ -30,7 +30,9 @@ export function shell(b: Builder, r: RoomPlan, _solid?: Obstacle[]) {
   for (const [side, axis, at, half, out] of sides) {
     const mine = r.openings.filter((o) => o.wall === side),
       holes = mine.map((o) => ({ from: o.at - o.width / 2, to: o.at + o.width / 2, h: o.top, sill: o.sill || undefined }))
-    K.wall(b, axis, at, -half, half, H, out, S(hex(r.walls[side]), 0.85), holes, null, OUT)
+    // two of the walls go round the corners, or light from outside gets in through the joint
+    const round = axis === 'x' ? OUT : 0
+    K.wall(b, axis, at, -half - round, half + round, H, out, S(hex(r.walls[side]), 0.85), holes, null, OUT)
     // put(along0, along1, y0, y1, into the room 0, into the room 1)
     const put = (s: Surf, a: number, c: number, y0: number, y1: number, i0: number, i1: number, bevel = 0.003) => {
       const p = at - out * i0, q = at - out * i1

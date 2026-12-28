@@ -453,7 +453,7 @@ async function trace(b: Builder, S: Scene, grid: Grid, name: string, pair?: [num
       await new Promise((z) => setTimeout(z))
     }
   }
-  if (!pair && grid === MAIN && !E.every((e) => e.some((v) => v > 0))) throw new Error('a mood baked completely black: check LEVELS and b.light(...)')
+  if (!pair && grid === MAIN && !LIGHT.sun && !E.every((e) => e.some((v) => v > 0))) throw new Error('a mood baked completely black: check LEVELS and b.light(...)')
   const err = r.getContext().getError()
   if (err) throw new Error('GL error ' + err)
   const out = E.map((e) => pack(e, ok.slice(), grid))

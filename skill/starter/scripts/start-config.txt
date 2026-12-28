@@ -35,21 +35,23 @@ export const LIGHT: LightConfig = { fine: [FINE], sun: SUN, torch: false, adapt:
 
 // Lighting groups. [day mood, night mood], linear RGB multipliers on each group's emission. 0 = switched off for real.
 export type Fixture = 'main' | 'alt' | 'emergency' | 'sign' | 'ad' | 'exit' | 'sky'
+/** by day the lamps may be off ("lamps": "evening" in room.json): then only the windows light the room */
+const ON = SUN?.lamps === false ? 0 : 1
 export const LEVELS: Record<Fixture, [number[], number[]]> = {
   main: [
-    [1, 1, 1],
+    [ON, ON, ON],
     [1, 1, 1],
   ],
   alt: [
-    [0.7, 0.7, 0.7],
+    [0.7 * ON, 0.7 * ON, 0.7 * ON],
     [1, 1, 1],
   ],
   emergency: [
-    [0.3, 0.3, 0.3],
+    [0.3 * ON, 0.3 * ON, 0.3 * ON],
     [8, 7.2, 6],
   ],
   sign: [
-    [0.64, 0.64, 0.64],
+    [0.64 * ON, 0.64 * ON, 0.64 * ON],
     [0.55, 0.55, 0.55],
   ],
   ad: [

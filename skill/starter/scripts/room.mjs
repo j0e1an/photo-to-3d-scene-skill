@@ -31,6 +31,7 @@ const form = `{
 Smooth walls of a home are "paint"; "plaster" is rough. Light woods: colour #c9a77a, oak #b08a5e, walnut #6b4a32.
 The room: x to the right, z towards you, 0,0 = its middle. back = the wall far ahead (-z), front = behind you (+z), left (-x), right (+x).
 openings  kind: window, door, glass door. at = middle along its wall. The sun shines through the first window.
+lamps     "evening" = off by day: only the windows light the room, deep natural shadows (needs large windows). Left out: on by day too.
 things    model  = a downloaded thing (npm run add); its real size is known: give no size. "height": 0.9 only to correct it.
           no model = a function with the SAME name in rough.mjs draws it. size = [along x, height, along z] as it stands in the room.
           at     = [x, z] of its middle; several places: a list of them. against a wall: one number, the place along that wall
@@ -181,7 +182,7 @@ if (outside && !readAssets().SKIES?.[outside]) {
   if (p.status) stop(`the view "${outside}" was not found. npm run find -- sky "garden", then "outside": "<id>"  (or false)`)
 }
 const lamp = r.downlights === false ? 0 : num(r.downlights) ? r.downlights : 1, win = openings.find((o) => o.kind !== 'door'),
-  sun = win ? { path: [[{ back: 28, front: 208, left: 298, right: 118 }[win.wall] % 360, r.sunHeight ?? 34], [300, -5]], evening: true, strength: 5, sky: 4 } : null,
+  sun = win ? { path: [[{ back: 28, front: 208, left: 298, right: 118 }[win.wall] % 360, r.sunHeight ?? 34], [300, -5]], evening: true, strength: 5, sky: 4, ...(r.lamps === 'evening' ? { lamps: false } : {}) } : null,
   wallCol = Object.fromEntries(sides.map((s) => [s, col(r.walls?.[s], col(r.walls, '#eeebe4'))])),
   plan = { x: W, z: L, h: H, floor: col(r.floor, '#b08a5e'), ceiling: col(r.ceiling, '#f7f6f3'), trim: HEX.test(r.trim ?? '') ? r.trim : '#f3f2ee', outside, walls: wallCol, openings, downlights: lamp }
 const js = (v) => JSON.stringify(v).replace(/"(\w+)":/g, '$1: ')
@@ -189,7 +190,7 @@ writeFileSync('src/room.ts', `// Written by npm run room from room.json. Do not 
 // camera ${JSON.stringify({ size: JSON.stringify(r.size), hero })}
 import type { RoomPlan } from './engine/shell'
 export const PLAN: RoomPlan = ${js(plan)}
-export const SUN: { path: [number, number][]; strength?: number; sky?: number; evening?: boolean } | null = ${js(sun)}
+export const SUN: { path: [number, number][]; strength?: number; sky?: number; evening?: boolean; lamps?: boolean } | null = ${js(sun)}
 export const CAMERAS: { middle: [number, number]; views: Record<string, { name: string; pos: [number, number, number]; look: [number, number, number]; fov?: number }> } = ${js({ middle: free.reduce((a, p) => (Math.hypot(...p) < Math.hypot(...a) ? p : a), free[0] ?? [0, 0]), views: { hero, other, side } })}
 `)
 const old = readFileSync('src/layout.ts', 'utf8'), f3 = (v) => +v.toFixed(3)

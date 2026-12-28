@@ -27,7 +27,7 @@ cd /absolute/path/to/new-project
 npm run next
 ```
 
-`npm run next` prints **one step**. Do that step, then run `npm run next` again. Repeat until it prints `ALL STEPS DONE`. It reads your files and test results, so it cannot be talked round. Do not plan your own order and do not do several steps at once. No separate design document is needed; a plan from another skill does not replace these steps.
+`npm run next` prints **one step**. Do that step, then run `npm run next` again. Repeat until it prints `ALL STEPS DONE`. It reads your files and test results, so it cannot be talked round. Do not plan your own order and do not do several steps at once. **Never stop programs you did not start yourself** (no killing of all node or browser processes: the user's own pages and windows are among them). Port busy? Take another one. Out of memory? Wait a minute and try again. No separate design document is needed; a plan from another skill does not replace these steps.
 
 ## Improving a scene that exists
 

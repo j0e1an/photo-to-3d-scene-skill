@@ -1,6 +1,6 @@
 // npm run capture [-- --only=01,04 --size=1280x720 --frames=6 --backend=webgpu --out=shots]
 // Photographs every SHOTS entry of src/config.ts and fails on any error, blank image or bad exposure. Defaults: 1920x1080, 12 frames.
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { args, open } from './harness.mjs'
 import { record } from './status.mjs'
 const [width, height] = (args.size ?? '1920x1080').split('x').map(Number),
@@ -92,9 +92,10 @@ try {
     if (s.black > 15) bad(`${name}: ${s.black.toFixed(1)}% is crushed black; light does not reach part of the scene`)
     if (!night && (s.mean < 70 || s.mean > 205)) bad(`${name}: day exposure mean ${s.mean.toFixed(0)} is outside 70-205`)
   }
-  const list = await page.evaluate(() => window.app.shots)
+  const list = await page.evaluate(() => window.app.shots),
+    lampsOff = existsSync('src/room.ts') && /\blamps"?: ?false/.test(readFileSync('src/room.ts', 'utf8')) // windows by day, lamps in the evening: either may be the brighter one
   for (const [d, v, n] of list)
-    if (!n)
+    if (!n && !lampsOff)
       for (const [e, w, m] of list)
         if (m && v === w && stat[d] && stat[e] && stat[e].mean > stat[d].mean * 0.8)
           bad(`${e} is hardly darker than ${d}: check LEVELS`)

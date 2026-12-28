@@ -65,7 +65,7 @@ ${n === 1 ? 'OPEN shots/01-hero-day.png' : 'Run:  npm run try -- 01 02 03 04    
   - a drawn plant, fruit or cushion: it looks like a toy. Take a scanned one (npm run find) or build it out of a photograph (npm run photo3d, step 3)
   - a surface that looks false: wrong material, too large pattern, too dark, plastic. OPEN downloads/materials.jpg:  npm run materials -- --pick 3=B   or  --scale 3=0.5
   - an empty place: bare worktops, bare walls, an empty corner, no plant, nothing on the table. People live here: add things (npm run find, "on": "...")
-  - colours that do not belong together (quiet materials and ONE accent colour that comes back two or three times), light that is too dark or yellow ("downlights": 0 to 2)
+  - colours that do not belong together (quiet materials and ONE accent colour that comes back two or three times), light that is too dark or yellow ("downlights": 0 to 2), or a sunny room whose lamps wash out all shadows ("lamps": "evening")
   - a wish that one does not see: ${line('Wishes')}
 Correct room.json / rough.mjs, npm run room. Then write into POLISH.md, line "Round ${n}", in plain words what was wrong and what you changed.`)
 }
