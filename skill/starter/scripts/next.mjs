@@ -281,7 +281,7 @@ Real values: automatic door 0.5 m/s, lift 1.6, tram 11, train entering a station
 Run:  npm run plan     It draws the way and fails if something stands in it. Nothing moves at all: write "nothing" behind "What moves" in BRIEF.md.`)
 if (/SAMPLE (START|END)/.test(read('src/scene.ts'))) say(calm ? '5 of 9, part C: the empty building with grey blocks' : '5 of 9, part C: the whole room, with simple things', `
 Read ${guide}engine-guide.md. Then:
-a) src/config.ts: sizes, GRID, ENV, REFLECTORS, KEY.cut, VIEWS (with ref: '07' = the photograph to compare with) and SHOTS.
+a) src/config.ts: sizes, GRID, ENV, REFLECTORS, KEY.cut, VIEWS and SHOTS. The first view brings its picture with it: give it NO ref of its own. Other views may name a photograph that shows something similar, ref: '07'.
    The first view must stay  { name: '...', ...MATCH }  : that is the measured camera of refs/${main}.jpg. If the photographer stood behind a wall or in a doorway, leave it so: the picture is cut open there by itself, and visitors start inside.
 b) src/scene.ts: remove everything between SAMPLE START and SAMPLE END, and both lines, but keep K.placeAll(b, solid). Build ONLY floor, walls, ceiling, openings and what lies behind them, ${calm ? 'in plain colours' : 'with the materials you found'}, and simple rows of lamps. In buildMoving() leave  return movers()  .
    Walls, floor and ceiling fill most of every picture: get them right first. Colours of "room" in panel.json, joints and panels as in the photograph, a surface without dark smudges.
@@ -304,6 +304,8 @@ if (better && !/\.\.\.MATCH/.test(read('src/config.ts'))) say('5 of 9: take the 
 In src/config.ts the first entry of VIEWS becomes  { name: '...', ...MATCH }  : the measured camera of refs/${main}.jpg. If it lies outside GRID or the walkable floor, make those larger.
 Then npm run try -- 01  and open the picture beside the photograph.`)
 if (!/\.\.\.MATCH/.test(read('src/config.ts'))) say('5 of 9: the first view has lost its camera', `In src/config.ts the first entry of VIEWS must be  { name: '...', ...MATCH }  . It is the measured camera of refs/${main}.jpg; look at other things with other views.`)
+const ownRef = read('src/config.ts').match(/\.\.\.MATCH\s*,[^}\n]*\bref: *['"](\d\d)['"]/)?.[1]
+if (ownRef && ownRef !== main) say('5 of 9: the first view is compared with the wrong picture', `In src/config.ts the first view has  ref: '${ownRef}'  behind  ...MATCH . Take it out: MATCH already names refs/${main}.jpg, the picture this camera belongs to. Then  npm run try -- 01  and  npm run compare.`)
 if (!result('blockout')?.ok) say('5 of 9: put the large things where they stand in the photograph', `
 Run:  npm run match -- scene     (after npm run try -- 01)
 ${result('blockout') ? 'Not there yet: ' + result('blockout').bad.join(', ') : ''}
