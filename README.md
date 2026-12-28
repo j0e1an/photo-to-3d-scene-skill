@@ -57,7 +57,7 @@ Where things come from, freely mixed:
 
 ## Example: a modern home kitchen
 
-![A kitchen with oak fronts, marble and a stand mixer, by day and in the evening](https://cdn.jsdelivr.net/gh/j0e1an/photo-to-3d-scene-skill@KITCHENPIN/docs/sheet-kitchen.jpg)
+![A kitchen with oak fronts, marble and a stand mixer, by day and in the evening](https://cdn.jsdelivr.net/gh/j0e1an/photo-to-3d-scene-skill@288c1dbf5700/docs/sheet-kitchen.jpg)
 
 "Build a modern home kitchen that I can walk through in the browser." Qwen 3.8 Flash Next built the room alone in 19.5 minutes. Claude Opus 5.6 then improved light and furnishing and added two things that no model collection had: the stand mixer and the large plant, both built out of pictures with [Prisma](https://github.com/Mdx2025/prisma-render). These are unretouched captures.
 
