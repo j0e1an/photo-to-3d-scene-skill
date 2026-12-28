@@ -101,21 +101,19 @@ const ease = (x: number) => {
   return x * x * x * (x * (x * 6 - 15) + 10)
 }
 let open = 0
-/** Called every frame. `held` is true for photographs: use a fixed pose. Returns the name of a sound event, or null. */
+/** Called every frame. `held` is true for photographs: use a fixed pose. */
 export function animate(
   t: number,
   dt: number,
   parts: Record<string, THREE.Object3D>,
   eye: THREE.Vector3,
   held: boolean,
-): string | null {
-  const sound = runMoves(t, dt, parts, eye, held)
-  const near = Math.hypot(eye.x - W, eye.z - DOOR.z) < 2.2,
-    was = open
+): void {
+  runMoves(t, dt, parts, eye, held)
+  const near = Math.hypot(eye.x - W, eye.z - DOOR.z) < 2.2
   open = held ? 0.8 : Math.min(1, Math.max(0, open + (near ? dt : -dt) / 1.1))
   parts.doorA.position.z = -ease(open) * DOOR.travel
   parts.doorB.position.z = ease(open) * DOOR.travel
-  return was === 0 && open > 0 && !held ? 'chime' : sound
 }
 export const doorOpen = () => open
 

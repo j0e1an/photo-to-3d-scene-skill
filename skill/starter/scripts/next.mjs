@@ -422,8 +422,8 @@ Only if a real photograph shows that the judge is wrong: write  ON PURPOSE: <pho
 }
 /** asked once at each of these points; the final test asks again */
 const gate = (key, title) => { if (!strict || result(key)) return; judged(title); record(key, true) }
-if (strict && /North lobby/.test(read('index.html'))) say('6 of 9: the sign of the starter', `
-The page that everybody sees while the scene loads still says "North lobby", the name of the starter. Write the name of YOUR scene into index.html: <title>, <h1> (its name) and <p> (place or subtitle), and look whether src/prints.ts still prints it on a sign.`)
+if (strict && /Your scene is being prepared/.test(read('index.html'))) say('6 of 9: the sign of the starter', `
+The page that everybody sees while the scene loads still says "Your scene is being prepared". Write the name of YOUR scene into index.html: <title>, <h1> (its name) and <p> (place or subtitle), and look whether src/prints.ts still prints it on a sign.`)
 if (!calm && strict) {
   if (sculta && !result('sculta-start')) {
     const things = JSON.parse(read('panel.json')).things, code = read('src/objects.ts'), big = t => t.size.slice().sort((a, b) => b - a).slice(0, 2).reduce((a, b) => a * b),
@@ -563,7 +563,7 @@ Run:  npm run build     then     npm run check
 ${check && !check.ok ? 'The last run FAILED. Do not change a test only to make it pass: first find out who is right, the test or the scene.' : ''}`)
 
 // 8 ---------------------------------------------------------------- atmosphere, then rounds of comparing whole views
-const air = review.split('## Atmosphere')[1]?.split(/^## /m)[0] ?? '', flat = ['lamps', 'brightness', 'reflections', 'second mood', 'sound', 'bounce', 'motion', 'walk', 'requirements'].filter(s => !air.split('\n').some(l => l.toLowerCase().startsWith('- ' + s + ':') && l.length > 45 && !l.includes('___')))
+const air = review.split('## Atmosphere')[1]?.split(/^## /m)[0] ?? '', flat = ['lamps', 'brightness', 'reflections', 'second mood', 'bounce', 'motion', 'walk', 'requirements'].filter(s => !air.split('\n').some(l => l.toLowerCase().startsWith('- ' + s + ':') && l.length > 45 && !l.includes('___')))
 if (flat.length) say('8 of 9, part A: atmosphere', `
 Read ${guide}walkthrough.md. Inspect the actual running scene. Record the view IDs, observed behavior and fixes for each check. Explicitly report anything you could not test.
 Until now the light was only good enough to work in. Now make it the light of refs/${main}.jpg.
@@ -571,10 +571,9 @@ Until now the light was only good enough to work in. Now make it the light of re
 - brightness: how bright are the ceiling, the floor and the darkest corner beside those in the photograph?
 - reflections: which surfaces mirror the lamps (REFLECTORS, roughness, glass, water)?
 - second mood: what stays on, what goes off? A shop that is open at night is as bright as by day
-- sound: what does one hear here (src/engine/audio.ts, ECHO)?
 - bounce: trace a direct patch to its opening or fixture. Inspect adjacent shade for indirect light, occlusion and leaks. Fix geometry and rebake.
 - motion: inspect two separated views and a close grazing angle. Check parallax, reflected objects, roughness, wet versus dry response where applicable. No painted highlights.
-- walk: traverse the route both ways. Inspect backs, collisions, stairs, contacts, shadow stability, audio transitions and frame pacing on the target device.
+- walk: traverse the route both ways. Inspect backs, collisions, stairs, contacts, shadow stability and frame pacing on the target device.
 - requirements: ${changes || 'Check all CHOICE.md wishes.'} Cite the shot or interaction that demonstrates each. Keep approved changes even where comparison differs.
 Use real scene geometry and physical materials. Do not replace a requested effect with a decal, static backdrop, ambient fill or a lower quality fallback. If blocked, report it and seek a decision.
 Change ONE thing at a time, npm run try -- 01, npm run compare, OPEN it. See ${guide}light-and-water.md.

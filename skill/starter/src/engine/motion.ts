@@ -39,9 +39,8 @@ export function blocks(p: Place, solid: Obstacle[]) {
 }
 /** How far something is open: 0 to 1. Use it in floorAt() for a doorway. */
 export const opened = (name: string) => at[name] ?? 0
-/** Call it in animate(). Returns the `sound` of a thing that has just started, or null. */
-export function runMoves(t: number, dt: number, parts: Record<string, THREE.Object3D>, eye: THREE.Vector3, held: boolean): string | null {
-  let sound: string | null = null
+/** Call it in animate(). */
+export function runMoves(t: number, dt: number, parts: Record<string, THREE.Object3D>, eye: THREE.Vector3, held: boolean): null {
   for (const m of MOVES) {
     const p = LAYOUT.find((l) => l.name === m.name)!,
       o = parts[m.name],
@@ -66,10 +65,8 @@ export function runMoves(t: number, dt: number, parts: Record<string, THREE.Obje
       since[m.name] = s
       if (held) u = m.photo ?? 0
     } else if (held) clock = (m.kind === 'drive' ? (m.first ?? 0) : 0) + (m.photo ?? 0)
-    if (was === 0 && u > 0 && !held) sound = m.sound ?? sound
     at[m.name] = u
     const q = pose(m, p, u, clock)
-    if (m.kind === 'drive' && q && !o.visible && !held) sound = m.sound ?? sound
     o.visible = !!q
     const box = boxes.get(m.name)
     if (!q) {
@@ -82,5 +79,5 @@ export function runMoves(t: number, dt: number, parts: Record<string, THREE.Obje
     o.position.set(q.px + q.x - (q.px * c + q.pz * s), q.y, q.pz + q.z - (-q.px * s + q.pz * c))
     if (box) Object.assign(box, footprint(p, q))
   }
-  return sound
+  return null // scenes from earlier versions of this template hand the result on
 }

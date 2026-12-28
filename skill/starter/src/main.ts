@@ -17,7 +17,6 @@ import { loadProbes, loadScans, makeMaterial } from './engine/materials'
 import { Lighting } from './engine/lighting'
 import { Optics } from './engine/optics'
 import { Walker } from './engine/walker'
-import { Audio } from './engine/audio'
 import { timeU } from './engine/state'
 import { Perf, fail, finishLoading, progress, report, setMoodLabel } from './engine/hud'
 
@@ -119,9 +118,7 @@ async function start() {
   }
 
   const frozen = q.has('freeze'),
-    walker = new Walker(cam, canvas, solid),
-    audio = new Audio()
-  walker.onStep = () => audio.step()
+    walker = new Walker(cam, canvas, solid)
   if (VIEWS[q.get('view') ?? '']) walker.view(q.get('view')!)
   progress(0.7, 'Switching on the lights')
   await breathe()
@@ -205,13 +202,6 @@ async function start() {
   }
   on('b-mood', mood)
   on('b-perf', () => perf.toggle())
-  on('b-sound', (e) => {
-    audio.start()
-    const m = audio.toggle(),
-      el = e.currentTarget as HTMLElement
-    el.setAttribute('aria-pressed', String(!m))
-    el.textContent = m ? 'Sound off' : 'Sound on'
-  })
   addEventListener('keydown', (e) => {
     if (e.repeat) return
     if (e.code === 'KeyT') mood()
@@ -220,7 +210,6 @@ async function start() {
     if (e.code === 'KeyF') void torch?.toggle()
     if (e.code === 'KeyR') void report(renderer.domElement, () => optics.render(false), cam, walker, target, sunAt)
   })
-  for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => audio.start(), { once: true }) // browsers only allow sound after a gesture
   if (q.has('clean')) document.body.classList.add('clean')
 
   let last = performance.now(),
@@ -255,9 +244,8 @@ async function start() {
     }
     torch?.update()
     cull()
-    if (!alone && animate(t, frozen ? 0 : dt, parts, cam.position, frozen) === 'chime') audio.chime()
+    if (!alone) animate(t, frozen ? 0 : dt, parts, cam.position, frozen)
     rest()
-    audio.update(night, cam.position)
     optics.adaptation = frozen ? 1 : 1 - Math.exp(-dt * 1.6)
     optics.render(walker.consume())
     perf.tick()

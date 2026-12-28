@@ -30,6 +30,8 @@ if (!/\bshift\?:/.test(c)) c = c.replace(/(export interface View \{\n)/, '$1  sh
 if (!/type Fixture[^\n]*'sky'/.test(c)) c = c.replace(/(export type Fixture = [^\n]*)/, "$1 | 'sky'").replace(/(export const LEVELS[^\n]*\{\n)/, '$1  // the surroundings from K.sky(), if you use them\n  sky: [\n    [1, 1, 1],\n    [0.6, 0.6, 0.65],\n  ],\n')
 put('src/config.ts', c)
 
+// the template has no sound any more
+put('src/moves.ts', read(`${P}/src/moves.ts`).replace(/,?\s*sound: *(['"])[^'"]*\1/g, '').replace(/^\s*sound\?: string.*\n/m, ''))
 // scene.ts: the field that the new main.ts reads, and the calls that bring in layout.ts and moves.ts
 let s = read(`${P}/src/scene.ts`)
 const todo = []
@@ -38,7 +40,7 @@ if (!/placeAll\(/.test(s)) {
   if (n === s) todo.push('at the end of buildStatic():  K.placeAll(b, solid)')
   s = n
 }
-if (!/runMoves\(/.test(s)) todo.push("import { movers, runMoves } from './engine/motion'", 'buildMoving() returns  [...what it returns now, ...movers()]', 'animate() begins with  const sound = runMoves(t, dt, parts, eye, held)  and returns sound where it returned null; its return type is string | null')
+if (!/runMoves\(/.test(s)) todo.push("import { movers, runMoves } from './engine/motion'", 'buildMoving() returns  [...what it returns now, ...movers()]', 'animate() begins with  runMoves(t, dt, parts, eye, held)')
 if (todo.length) console.log('To use src/layout.ts and src/moves.ts, add to src/scene.ts:\n  ' + todo.join('\n  '))
 const moving = s.match(/export (?:interface|type) Moving\b[^{]*\{[^}]*\}/)?.[0]
 if (moving && !/\bshadow\?:/.test(moving)) s = s.replace(moving, () => moving.replace(/\n?\}$/, '\n  shadow?: boolean // throws a shadow while it moves\n}'))

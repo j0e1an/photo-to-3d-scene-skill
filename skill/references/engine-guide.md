@@ -13,7 +13,7 @@ Contents: [files](#files), [config](#config), [surfaces](#surfaces), [Builder](#
 | `src/prints.ts` | yes | Your signs, labels, posters, screens |
 | `scripts/check.mjs` | yes | Add tests under "this scene" |
 | `index.html` | texts only | Loading sign, buttons, title |
-| `src/engine/audio.ts`, `materials.ts` | for sounds, `movingLight`, new materials | |
+| `src/engine/materials.ts` | for `movingLight`, new materials | |
 | rest of `src/engine/`, `scripts/` | no | Renderer, drawing tools (`draw.ts`), test tools |
 
 Write files in pieces: shell first, then one object per edit. After each piece run `npx tsc --noEmit`.
@@ -28,7 +28,7 @@ Write files in pieces: shell first, then one object per edit. After each piece r
 | `REFLECTORS` | Rectangles of polished floor, with exact height `y` |
 | `ENV` | `pos`: open spot at eye height near the main view. `lo`/`hi`: inside faces of the main room |
 | `LIGHT` | Finer light, sun, torch, eye, bright displays: [light-and-water.md](light-and-water.md) |
-| `ROOMS`, `ECHO` | Rooms that are drawn only when seen, echo of each place |
+| `ROOMS` | Rooms that are drawn only when seen |
 | `KEY.cut` | Height just **below** the lowest beam, sign rod and lamp. Too high: big wrong shadows on the floor |
 | `VIEWS` | `pos` must be a place one can stand; `pos[1]` is the eye height (1.6). `ref: '07'` = photograph in `refs/` taken from a similar place. Close things on one or both sides, free view into the depth |
 | `PHOTOS` | Names of pictures in `public/photo/` that prints may use |
@@ -145,7 +145,7 @@ Three lists make the scene. Each is changed on its own.
 
 ```ts
 // src/moves.ts: how it moves. Its place in src/layout.ts is where it rests
-{ name: 'door left', kind: 'slide', by: [-0.9, 0, 0], speed: 0.5, accel: 0.8, trigger: 'near', near: [0, -5], radius: 2, hold: 1.5, sound: 'chime', photo: 0.9 },
+{ name: 'door left', kind: 'slide', by: [-0.9, 0, 0], speed: 0.5, accel: 0.8, trigger: 'near', near: [0, -5], radius: 2, hold: 1.5, photo: 0.9 },
 { name: 'gate', kind: 'swing', hinge: [-3.1, -2], angle: 1.4, speed: 1.2, accel: 2, trigger: 'near' },
 { name: 'tram', kind: 'drive', path: [[-4, 60], [-4, -60]], speed: 11, accel: 1.1, every: 70, stops: [{ at: 60, seconds: 15 }], photo: 18 },
 { name: 'fan', kind: 'spin', rpm: 120 },

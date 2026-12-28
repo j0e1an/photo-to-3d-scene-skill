@@ -88,7 +88,7 @@ try {
   await page.evaluate(() => window.app.resume())
   await page.mouse.click(160, 60)
   await page.waitForFunction((k) => window.app.frames > k, 3 + (await page.evaluate(() => window.app.frames)), { timeout: 60000 })
-  ok('sound starts and frames keep coming without errors', !h.problems.some((p) => !p.startsWith('test failed')))
+  ok('frames keep coming without errors', !h.problems.some((p) => !p.startsWith('test failed')))
 } catch (e) {
   bad(e.message.slice(0, 800))
 }

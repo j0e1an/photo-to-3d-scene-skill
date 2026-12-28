@@ -17,8 +17,6 @@ export const bakeCell = (_x: number, _y: number, _z: number) => true
  * or in the box of a room listed in seenFrom. Anything built outside b.room() is always drawn. Leave this empty for one or two rooms.
  */
 export const ROOMS: Record<string, { lo: [number, number, number]; hi: [number, number, number]; seenFrom: string[] }> = {}
-/** Sound: seconds of echo in a place. The last box that contains the visitor counts. A small carpeted room 0.3, a shop 0.6, a tiled hall 2.3, a cathedral 6. */
-export const ECHO: { seconds: number; lo?: [number, number, number]; hi?: [number, number, number] }[] = [{ seconds: 0.7 }]
 
 /** Extra light. Everything here is off until you need it. Explained in references/light-and-water.md */
 export interface LightConfig {

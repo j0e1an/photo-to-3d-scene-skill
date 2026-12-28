@@ -2,7 +2,6 @@
 // npm run plan draws the way and checks that nothing stands in it. Sizes in metres, seconds; angles in radians.
 interface Common {
   name: string // as in src/layout.ts
-  sound?: string // name of a sound in src/engine/audio.ts that plays when it starts, for example 'chime'
   photo?: number // state in photographs. slide, swing: 0 = closed, 1 = open. drive, spin: seconds after its start
   shadow?: boolean // throws a moving shadow
 }
@@ -22,6 +21,6 @@ export type Move =
   | (Common & { kind: 'spin'; rpm: number }) // turns all the time about its own upright axis: fans, displays
 
 export const MOVES: Move[] = [
-  // { name: 'door left', kind: 'slide', by: [-0.9, 0, 0], speed: 0.5, accel: 0.8, trigger: 'near', near: [0, -5], radius: 2, hold: 1.5, sound: 'chime', photo: 0.9 },
+  // { name: 'door left', kind: 'slide', by: [-0.9, 0, 0], speed: 0.5, accel: 0.8, trigger: 'near', near: [0, -5], radius: 2, hold: 1.5, photo: 0.9 },
   // { name: 'train', kind: 'drive', path: [[-4, 90], [-4, -90]], speed: 14, accel: 1, every: 75, stops: [{ at: 90, seconds: 20 }], photo: 20 },
 ]

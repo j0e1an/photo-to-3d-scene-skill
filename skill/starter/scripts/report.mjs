@@ -66,4 +66,4 @@ if (existsSync('panel.json')) {
   if (guess.length || p.views?.some((v) => !v.photo)) console.log(`Some sides are INVENTED, because no photograph shows them. Name them in the message.${guess.length ? ' Places that were only guessed: ' + guess.join(', ') : ''}`)
 }
 if (/^export const LIGHT\b.*hdr: true/m.test(readFileSync('src/config.ts', 'utf8'))) console.log('Extended brightness (HDR) is on; it was not looked at on such a display.')
-console.log('Not tested by these scripts: speed on a real graphics card, touch control, how the sound is heard.')
+console.log('Not tested by these scripts: speed on a real graphics card, touch control.')

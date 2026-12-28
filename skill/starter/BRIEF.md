@@ -10,7 +10,6 @@
 - Zones, and what is behind every opening: ___
 - Lamps: types, rows, fixture group, what each does in the second mood: ___
 - What moves (doors, vehicles, lifts, fans; for each: what starts it, which way, how fast, where it stops), or the word nothing: ___
-- Sounds: ___
 - Features the user asked for by name (each needs a test in scripts/check.mjs or its own photograph): ___
 - What the user wants different from the photographs (from CHOICE.md): ___
 - Surfaces: for floor, walls, ceiling and large furniture, a downloaded texture (id) or a built-in material, and why: ___

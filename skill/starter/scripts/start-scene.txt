@@ -34,8 +34,8 @@ export function buildStatic() {
 function ownPieces(_b: Builder) {}
 
 export const buildMoving = (): Moving[] => movers()
-export function animate(t: number, dt: number, parts: Record<string, THREE.Object3D>, eye: THREE.Vector3, held: boolean): string | null {
-  return runMoves(t, dt, parts, eye, held)
+export function animate(t: number, dt: number, parts: Record<string, THREE.Object3D>, eye: THREE.Vector3, held: boolean): void {
+  runMoves(t, dt, parts, eye, held)
 }
 export const doorOpen = () => 0
 /** Floor height at (x, z), or null where one cannot stand. */

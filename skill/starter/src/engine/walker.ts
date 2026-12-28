@@ -14,7 +14,6 @@ export class Walker {
   speed = 0
   moved = false
   stride = 0
-  onStep: () => void = () => {}
   private keys = new Set<string>()
   private eye = EYE
   private vel = new THREE.Vector2()
@@ -170,9 +169,7 @@ export class Walker {
     const want = crouch ? CROUCH : this.free || EYE
     this.eye += (want - this.eye) * (1 - Math.exp(-dt * 8))
     if (this.speed > 0.15) {
-      const b = this.stride
       this.stride += (this.speed * dt) / 0.72
-      if (Math.floor(b) !== Math.floor(this.stride)) this.onStep()
     }
     if (px !== this.pos.x || pz !== this.pos.z) this.moved = true
     this.apply(dt)

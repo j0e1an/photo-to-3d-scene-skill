@@ -20,11 +20,11 @@ Example: the user wants a wet floor in a dry hall. Keep the original camera, dra
 2. Trace sunlight back to the opening. Check adjacent shadowed surfaces for credible bounced light, local color and contact shadows. Check for light crossing sealed walls. Compare a controlled lighting change at fixed exposure, restore the intended state and rebake before judging. Preserve direct and indirect contributions.
 3. Derive material scale from dimensions. Separate albedo, relief, roughness and reflection. Give important edges actual depth. Walk sideways and check that highlights travel while surface marks stay fixed. Inspect glass, mirrors and water for wrong reflected objects, clipping and missing geometry behind the camera.
 4. Place wear where use, gravity and water explain it. Inspect corners, backs, fasteners, thresholds, ceiling junctions and contact points. Resolve visible repetition and floating clutter. Keep walkways usable.
-5. Exercise interactive lights, doors, animated props and sound from both sides. Check occlusion, timing, collision, distance and room transitions. Verify keyboard and touch where supported. Measure frame pacing on the target hardware when available. Optimize repeated geometry and resource use without losing visible effects.
+5. Exercise interactive lights, doors, and animated props from both sides. Check occlusion, timing, collision, distance and room transitions. Verify keyboard and touch where supported. Measure frame pacing on the target hardware when available. Optimize repeated geometry and resource use without losing visible effects.
 
 ## Before delivery
 
-Run the existing comparison, around, walkaround, flicker and final checks as directed by npm run next. Walk the route in both directions at full quality. Pause at the same landmarks in both lighting states. Capture a close view and a displaced view for each critical effect. A still image cannot demonstrate motion, input, sound or performance.
+Run the existing comparison, around, walkaround, flicker and final checks as directed by npm run next. Walk the route in both directions at full quality. Pause at the same landmarks in both lighting states. Capture a close view and a displaced view for each critical effect. A still image cannot demonstrate motion, input or performance.
 
 In REVIEW.md under Atmosphere, record one line per requested check using the labels printed by npm run next. Include the shot IDs or route, expected behavior, observed result and repair. Example format:
 

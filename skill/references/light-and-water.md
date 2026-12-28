@@ -114,8 +114,6 @@ K.wear(b, 'stain', x, 0, z, 1, 1, { floor: true })                     // corner
 
 Build each room inside `b.room('kitchen', () => { ... })` and list it in `ROOMS` in `src/config.ts` with its box and the rooms from which one can see into it. It is not drawn from anywhere else. Walk through every door once: a room that is missing when one looks in is a missing name in `seenFrom`.
 
-`ECHO` in `src/config.ts` gives every place its own echo: carpeted room 0.3 s, shop 0.6, tiled hall 2.3, cathedral 6.
-
 ## Sides that no photograph shows
 
 `npm run panel` shows them. Views painted one by one from words never match: each is another room with similar things. Plain boxes do not work either: an image model turns a tall box into a column and two cubes into nothing. So build a simple model with recognizable shapes: `panel.json` (what stands where, in metres) and `rough.mjs` (3 to 20 shapes for each thing; whole example in `examples/bathroom`). The outlines over the main photograph show wrong places at once. The user approves the model; `npm run panel -- --real` then gives the same views real materials. If the two differ, the model is right. Colours, light and quality come from the real photographs.

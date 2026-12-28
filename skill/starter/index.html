@@ -9,7 +9,6 @@
 #view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:0}
 #load{position:fixed;inset:0;display:grid;place-content:center;background:#101213;transition:opacity .8s;z-index:3}.ready #load{opacity:0;pointer-events:none}
 .sign{width:min(560px,88vw);background:#e9e8e2;color:#1d2124}.sign .top{display:flex;gap:22px;align-items:center;padding:26px 28px 22px}
-.ring{flex:none;width:78px;height:78px;border-radius:50%;border:10px solid #3f6a6e;display:grid;place-content:center;text-align:center;font-weight:700;line-height:1.05;font-size:20px}
 .sign h1{margin:0;font-size:clamp(28px,7vw,44px);line-height:1.1;font-weight:700}.sign p{margin:4px 0 0;font-size:17px}
 .track{height:34px;background:#3f6a6e;position:relative;overflow:hidden}#bar{position:absolute;inset:0;background:#24474a;transform:scaleX(0);transform-origin:0 0;transition:transform .35s}
 #step{margin-top:14px;color:#a9aaa4;min-height:1.5em}
@@ -22,8 +21,8 @@ button,select{font:inherit;color:inherit;background:rgba(18,20,21,.78);border:1p
 </head>
 <body>
 <canvas id="view" tabindex="0" aria-label="Walkable 3D view"></canvas>
-<div id="load" role="status"><div class="sign"><div class="top"><div class="ring">N</div><div><h1>北ロビー</h1><p>North lobby</p></div></div><div class="track"><div id="bar"></div></div></div><div id="step"></div></div>
-<div id="tools"><button id="b-mood" title="Switch lighting (T)"><span id="mood">21:42</span></button><button id="b-sound" aria-pressed="true">Sound on</button><button id="b-perf" title="Performance (P)">Perf</button><span id="keys"><kbd>WASD</kbd> walk · <kbd>Shift</kbd> run · <kbd>C</kbd> crouch · drag or double-click to look · <kbd>1–4</kbd> views · <kbd>T</kbd> time · <kbd>P</kbd> perf · <kbd>M</kbd> reference · <kbd>R</kbd> report this spot · <kbd>H</kbd> hide</span></div>
+<div id="load" role="status"><div class="sign"><div class="top"><div><h1>Loading</h1><p>Your scene is being prepared</p></div></div><div class="track"><div id="bar"></div></div></div><div id="step"></div></div>
+<div id="tools"><button id="b-mood" title="Switch lighting (T)"><span id="mood">21:42</span></button><button id="b-perf" title="Performance (P)">Perf</button><span id="keys"><kbd>WASD</kbd> walk · <kbd>Shift</kbd> run · <kbd>C</kbd> crouch · drag or double-click to look · <kbd>1–4</kbd> views · <kbd>T</kbd> time · <kbd>P</kbd> perf · <kbd>M</kbd> reference · <kbd>R</kbd> report this spot · <kbd>H</kbd> hide</span></div>
 <div id="perf" hidden><b id="fps">–</b> fps <span id="ms" style="float:right;margin-top:12px"></span><canvas id="spark" width="188" height="44"></canvas><dl><dt>Backend</dt><dd id="backend"></dd><dt>Draw calls</dt><dd id="calls"></dd><dt>Triangles</dt><dd id="tris"></dd><dt>Internal</dt><dd id="size"></dd></dl><label>PixelRatio <select id="ratio" style="float:right;padding:3px 6px"><option value="0">Auto</option><option value="-1">Native</option><option>0.5</option><option>0.75</option><option>1</option><option>1.5</option><option>2</option></select></label></div>
 <script type="module" src="/src/main.ts"></script>
 </body>
