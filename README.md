@@ -56,7 +56,7 @@ The agent runs `npm run next`. It names one small step, checks the result, and t
 1. The agent asks for your own picture and your wishes. A picture is welcome but not needed.
 2. It searches for real photographs as a reference, and for finished 3D models.
 3. It writes the room down as a list: size, windows, and every thing with its place.
-4. One command builds the room, puts scanned materials on floor, walls and furniture, and works out the light.
+4. One command builds the room, puts scanned materials on floor, walls and furniture, and works out the light. Every wall, floor and table top gets its own light picture, about 4 cm per pixel, with bounced light and soft shadows.
 5. It looks at its own pictures and repairs the worst faults, in up to three rounds.
 6. A final test checks the scene: can one walk to everything, does nothing float, are there no holes?
 
@@ -87,7 +87,7 @@ Scanned materials and skies come from Poly Haven and ambientCG, people from [Mic
 ## Limits
 
 - Results depend on the model. Smaller ones build a whole room alone, but leave faults that a person sees at once.
-- Light on walls and ceilings can look slightly cloudy, and things drawn in code look simpler than scanned ones.
+- Things drawn in code look simpler than scanned ones.
 - The scenes use WebGPU. Browsers allow it only on https or localhost, so another device in your network gets the WebGL2 version.
 
 ## What is in this repository

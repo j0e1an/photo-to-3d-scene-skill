@@ -18,7 +18,7 @@
     "build": "node scripts/beside.mjs && tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1 --port 5191",
     "lan": "vite preview --host 0.0.0.0 --port 5191 --strictPort",
-    "bake:draft": "node scripts/bake.mjs --dirs=32 --lights=20",
+    "bake:draft": "node scripts/bake.mjs --dirs=32 --lights=20 --texel=0.12 --rays=24",
     "bake": "node scripts/bake.mjs",
     "lint:probes": "node scripts/lint-probes.mjs",
     "check": "node scripts/check.mjs",

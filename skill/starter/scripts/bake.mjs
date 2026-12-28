@@ -1,4 +1,5 @@
 // npm run bake [-- --dirs=256 --lights=72]   Path-traces both lighting moods into public/bake/*.bin
+// Flat surfaces get light pictures of their own: --texel=0.04 (metres per pixel) --rays=256 --surfaces=0 (without them)
 import { createServer } from 'vite'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { launch } from './browser.mjs'
@@ -31,8 +32,9 @@ try {
   writeFileSync(STAMP, source)
   for (const [n, data] of Object.entries(out)) {
     const b = Buffer.from(data, 'base64')
-    writeFileSync(`public/bake/${n}.bin`, b)
-    console.log(`public/bake/${n}.bin ${(b.length / 1e6).toFixed(1)} MB`)
+    const file = n.includes('.') ? n : n + '.bin'
+    writeFileSync(`public/bake/${file}`, b)
+    console.log(`public/bake/${file} ${(b.length / 1e6).toFixed(1)} MB`)
   }
 } catch (e) {
   failed = true

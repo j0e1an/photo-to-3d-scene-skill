@@ -5,6 +5,7 @@ import * as THREE from 'three'
 import { LIGHT } from '../config'
 import type { Bucket, Builder, Surf } from './kit'
 import { WATER_LAYER } from './water'
+import { lightmap } from './lightmap'
 
 const PAD = 4
 type Rect = { x: number; y: number; w: number; h: number }
@@ -130,6 +131,7 @@ export function batch(builder: Builder, atlas: Atlas, make: MakeMaterial): THREE
       col = new Float32Array(nv * 3)
     const uv = new Float32Array(nv * 2),
       gain = new Float32Array(nv),
+      lm = new Float32Array(nv * 2).fill(-1),
       idx = new Uint32Array(ni)
     let v = 0,
       k = 0
@@ -138,6 +140,7 @@ export function batch(builder: Builder, atlas: Atlas, make: MakeMaterial): THREE
       nor.set(b.nor, v * 3)
       col.set(b.col, v * 3)
       gain.set(b.gain, v)
+      if (b.lm) lm.set(b.lm, v * 2)
       const slot = page ? atlas.slots.get(b.surf.canvas!)! : null,
         n = b.pos.length / 3
       for (let i = 0; i < n; i++) {
@@ -158,6 +161,7 @@ export function batch(builder: Builder, atlas: Atlas, make: MakeMaterial): THREE
     g.setAttribute('normal', new THREE.BufferAttribute(nor, 3))
     g.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
     g.setAttribute('color', new THREE.BufferAttribute(col, 3))
+    if (lightmap) g.setAttribute('lm', new THREE.BufferAttribute(lm, 2))
     if (surf.gain > 0) g.setAttribute('emissiveGain', new THREE.BufferAttribute(gain, 1))
     g.setIndex(new THREE.BufferAttribute(idx, 1))
     const mat = make(surf, page ? atlas.texture(page) : null)

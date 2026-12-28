@@ -19,7 +19,7 @@ After any change here: `npm run try -- 01`. The light is baked again.
 
 ## Finer light
 
-The baked light has a point every 0.6 m. That is too coarse inside a shelf. Put a box with finer light round the places in the main view where small things stand together:
+Flat surfaces from 0.1 m2 on get exact light by themselves (4 cm per pixel), you do nothing for it. Small and round things take theirs from a point every 0.6 m. That is too coarse inside a shelf. Put a box with finer light round the places in the main view where small things stand together:
 
 ```ts
 export const LIGHT = { ...,  fine: [{ lo: [-2.2, 0, -4.9], hi: [2.2, 2.1, -3.6], pitch: 0.2 }] }

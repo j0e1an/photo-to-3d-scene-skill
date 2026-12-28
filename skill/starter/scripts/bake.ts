@@ -13,11 +13,16 @@ import { GRID, LEVELS, LIGHT, bakeCell } from '../src/config'
 import { FRAMES, fineGrids, sunBetween, type Grid } from '../src/engine/sun'
 import { textureMean } from '../src/engine/models'
 import type { Builder, Bucket } from '../src/engine/kit'
+import { covered, findCharts, size, type LightmapFile } from '../src/engine/lightmap'
 
 const Q = new URLSearchParams(location.search),
   DIRS = +(Q.get('dirs') ?? 256),
   LIGHTS = +(Q.get('lights') ?? 72),
-  ROWS = 96
+  ROWS = 96,
+  // light pictures of the flat surfaces: pixels in metres, rays per pixel, at most so many pixels
+  TEXEL = +(Q.get('texel') ?? 0.04),
+  RAYS = +(Q.get('rays') ?? 256),
+  MOST = +(Q.get('most') ?? 520000)
 const lin = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
 
 function canvasMean(c: HTMLCanvasElement) {
@@ -112,8 +117,9 @@ function flatten(st: Builder, open = false) {
     return t
   }
   const bvh = new MeshBVHUniformStruct()
-  bvh.updateFrom(new MeshBVH(g, { strategy: SAH, targetLeafSize: 6 } as never))
-  return { bvh, alb: tex(alb), day: tex(day), night: tex(night), tris: pos.length / 9 }
+  const tree = new MeshBVH(g, { strategy: SAH, targetLeafSize: 6 } as never)
+  bvh.updateFrom(tree)
+  return { tree, bvh, alb: tex(alb), day: tex(day), night: tex(night), tris: pos.length / 9 }
 }
 
 /**
@@ -192,12 +198,12 @@ function lightTable(st: Builder) {
   return t
 }
 
-const FRAG = /* glsl */ `
+const COMMON = /* glsl */ `
 precision highp float; precision highp int; precision highp sampler2D; precision highp usampler2D; precision highp isampler2D;
 ${BVHShaderGLSL.common_functions}
 ${BVHShaderGLSL.bvh_struct_definitions}
 ${BVHShaderGLSL.bvh_ray_functions}
-layout(location = 0) out vec4 oDay; layout(location = 1) out vec4 oNight;
+OUTPUTS
 #ifdef SUN
 uniform vec3 sDir[2], sSun[2], sZen[2], sHor[2], sGlow[2];
 vec3 sky(int i, vec3 d) { float up = max(d.y, 0.0), a = max(dot(d, sDir[i]), 0.0); return d.y < 0.0 ? sHor[i] * 0.22 : mix(sHor[i], sZen[i], pow(up, 0.42)) + sGlow[i] * (0.35 * pow(a, 6.0) + 0.9 * pow(a, 40.0)); }
@@ -247,23 +253,9 @@ void portal(vec3 p, vec3 n, bool surf, out vec3 d, out vec3 g, out vec3 l) {
   d = sky(0, l) * G * tint; g = sky(1, l) * G * tint;
 }
 #endif
-void main() {
-  ivec2 px = ivec2(gl_FragCoord.xy); int row = first + px.y; st = uint(row) * 9781u + uint(px.x) * 6271u + 26699u; rnd(); rnd();
-  ivec2 ts = textureSize(tProbe, 0); vec3 p = texelFetch(tProbe, ivec2(row % ts.x, row / ts.x), 0).xyz;
-#ifdef SUN
-  bool in0 = indoors(p);
-#endif
-  if (px.x >= nDir) { // light columns carry the direction (octahedral) in alpha
-    vec3 l;
-#ifdef SUN
-    oDay.rgb = oNight.rgb = vec3(0.0); l = vec3(0.0, 1.0, 0.0); if (in0) portal(p, vec3(0.0), false, oDay.rgb, oNight.rgb, l);
-#else
-    direct(p, vec3(0.0), false, oDay.rgb, oNight.rgb, l);
-#endif
-    l /= abs(l.x) + abs(l.y) + abs(l.z); vec2 o = l.y >= 0.0 ? l.xz : (1.0 - abs(l.zx)) * vec2(l.x >= 0.0 ? 1.0 : -1.0, l.z >= 0.0 ? 1.0 : -1.0); oDay.a = o.x; oNight.a = o.y; return;
-  }
-  float y = 1.0 - (float(px.x) + 0.5) * 2.0 / float(nDir), a = float(px.x) * 2.39996323; vec3 dir = vec3(cos(a) * sqrt(1.0 - y * y), y, sin(a) * sqrt(1.0 - y * y));
-  vec3 thr = vec3(1.0), L = vec3(0.0), N = vec3(0.0); float flag = 1.0;
+// follows one ray through the room. flag -1: it met the back of something close by, so it began inside a solid thing
+void follow(vec3 p, vec3 dir, bool in0, out vec3 L, out vec3 N, out float flag) {
+  vec3 thr = vec3(1.0); L = vec3(0.0); N = vec3(0.0); flag = 1.0;
   int real = 0; // coloured glass is no bounce
   for (int b = 0; b < 8 && real < 4; b++) {
     uvec4 f; vec3 n; float side, t; if (!hitScene(p, dir, f, n, side, t)) {
@@ -284,8 +276,62 @@ void main() {
     thr *= alb; L += thr * d * 0.31830989; N += thr * g * 0.31830989;
     float z = rnd() * 2.0 - 1.0, h = rnd() * 6.2831853; dir = normalize(n * 1.0001 + vec3(sqrt(1.0 - z * z) * vec2(cos(h), sin(h)), z));
   }
+}
+`
+const OUT = (n: number) => ['oDay', 'oNight', 'oDay2', 'oNight2'].slice(0, n).map((v, i) => `layout(location = ${i}) out vec4 ${v};`).join(' ')
+const FRAG = COMMON.replace('OUTPUTS', OUT(2)) + /* glsl */ `
+void main() {
+  ivec2 px = ivec2(gl_FragCoord.xy); int row = first + px.y; st = uint(row) * 9781u + uint(px.x) * 6271u + 26699u; rnd(); rnd();
+  ivec2 ts = textureSize(tProbe, 0); vec3 p = texelFetch(tProbe, ivec2(row % ts.x, row / ts.x), 0).xyz;
+#ifdef SUN
+  bool in0 = indoors(p);
+#endif
+  if (px.x >= nDir) { // light columns carry the direction (octahedral) in alpha
+    vec3 l;
+#ifdef SUN
+    oDay.rgb = oNight.rgb = vec3(0.0); l = vec3(0.0, 1.0, 0.0); if (in0) portal(p, vec3(0.0), false, oDay.rgb, oNight.rgb, l);
+#else
+    direct(p, vec3(0.0), false, oDay.rgb, oNight.rgb, l);
+#endif
+    l /= abs(l.x) + abs(l.y) + abs(l.z); vec2 o = l.y >= 0.0 ? l.xz : (1.0 - abs(l.zx)) * vec2(l.x >= 0.0 ? 1.0 : -1.0, l.z >= 0.0 ? 1.0 : -1.0); oDay.a = o.x; oNight.a = o.y; return;
+  }
+  float y = 1.0 - (float(px.x) + 0.5) * 2.0 / float(nDir), a = float(px.x) * 2.39996323; vec3 dir = vec3(cos(a) * sqrt(1.0 - y * y), y, sin(a) * sqrt(1.0 - y * y));
+  vec3 L, N; float flag;
+#ifdef SUN
+  follow(p, dir, in0, L, N, flag);
+#else
+  follow(p, dir, false, L, N, flag);
+#endif
   oDay = vec4(min(L, vec3(40.0)), flag); oNight = vec4(min(N, vec3(40.0)), flag);
 }`
+// The same for a flat surface: every pixel is one place on it. Light that comes straight from a lamp or a window and light that has bounced are kept apart,
+// because only the second kind may be smoothed. Each pass adds one path to the sum of the passes before.
+const SURFACE = COMMON.replace('OUTPUTS', OUT(4)) + /* glsl */ `
+uniform sampler2D tNormal, was0, was1, was2, was3; uniform int pass, passes;
+void main() {
+  ivec2 px = ivec2(gl_FragCoord.xy); int id = first + px.y * SPAN + px.x; ivec2 ts = textureSize(tProbe, 0), at = ivec2(id % ts.x, id / ts.x);
+  oDay = texelFetch(was0, px, 0); oNight = texelFetch(was1, px, 0); oDay2 = texelFetch(was2, px, 0); oNight2 = texelFetch(was3, px, 0);
+  if (id >= ts.x * ts.y) return;
+  vec4 q = texelFetch(tProbe, at, 0); if (q.w < 0.5) return;
+  vec3 p = q.xyz, n = texelFetch(tNormal, at, 0).xyz;
+  st = uint(id) * 9781u + 26699u; rnd(); rnd(); float r0 = rnd(), r1 = rnd(); st += uint(pass) * 6271u; rnd(); rnd();
+  vec3 d, g, l; bool in0 = false;
+#ifdef SUN
+  in0 = indoors(p);
+#endif
+  for (int i = 0; i < 4; i++) {
+#ifdef SUN
+  d = g = vec3(0.0); if (in0) portal(p, n, true, d, g, l);
+#else
+  direct(p, n, true, d, g, l);
+#endif
+  oDay.rgb += min(d * 0.31830989, vec3(40.0)) * 0.25; oNight.rgb += min(g * 0.31830989, vec3(40.0)) * 0.25; }
+  float r = sqrt((float(pass) + r0) / float(passes)), a = float(pass) * 2.39996323 + r1 * 6.2831853;
+  vec3 x = normalize(abs(n.y) > 0.9 ? cross(n, vec3(1.0, 0.0, 0.0)) : cross(n, vec3(0.0, 1.0, 0.0))), y = cross(n, x), L, N; float flag;
+  follow(p, normalize(x * (r * cos(a)) + y * (r * sin(a)) + n * sqrt(max(1.0 - r * r, 1e-4))), in0, L, N, flag);
+  oDay2 += vec4(min(L, vec3(40.0)), 1.0); oNight2 += vec4(min(N, vec3(40.0)), flag < -0.5 ? 1.0 : 0.0);
+}`
+
 
 type Scene = ReturnType<typeof flatten>
 const t0 = performance.now(),
@@ -427,6 +473,201 @@ async function trace(b: Builder, S: Scene, grid: Grid, name: string, pair?: [num
   console.log(`${name}: done at ${since()}, ${ok.reduce((a, v) => a + v, 0)}/${total} open probes, mean up-facing irradiance ${pair ? `sun ${pair.join(' and ')}: ${mean.join(' and ')}` : `active ${mean[0]} night ${mean[1]}`}`)
   return out
 }
+/** The light pictures of all flat surfaces: one position of the lamps or of the sun after the other. */
+function surfacePoints(b: Builder, S: Scene, f: LightmapFile) {
+  const { width: W, height: H, texel: k } = f,
+    on = covered(b, f),
+    pos = new Float32Array(W * H * 4),
+    nor = new Float32Array(W * H * 4),
+    owner = new Int32Array(W * H).fill(-1),
+    // is the way from a pixel to its right and to its upper neighbour open? Otherwise a wall stands between them
+    shut = [new Uint8Array(W * H), new Uint8Array(W * H)],
+    ray = new THREE.Ray(),
+    P = new THREE.Vector3(),
+    V = (a: number[]) => new THREE.Vector3(a[0], a[1], a[2])
+  f.charts.forEach((c, n) => {
+    const [w, h] = size(c, k), N = V(c.n), U = V(c.u), T = V(c.v)
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const i = (c.y + y) * W + c.x + x
+        owner[i] = n
+        P.copy(N).multiplyScalar(c.d + 0.01).addScaledVector(U, c.s + (x - 0.5) * k).addScaledVector(T, c.t + (y - 0.5) * k)
+        pos.set([P.x, P.y, P.z, on[i]], i * 4)
+        nor.set([c.n[0], c.n[1], c.n[2], 0], i * 4)
+        for (const [a, dir] of [U, T].entries()) {
+          ray.origin.copy(P)
+          ray.direction.copy(dir)
+          const hit = S.tree.raycastFirst(ray, THREE.DoubleSide)
+          shut[a][i] = hit && hit.distance < k ? 1 : 0
+        }
+      }
+  })
+  return { on, pos, nor, owner, shut }
+}
+async function traceSurfaces(b: Builder, S: Scene, f: LightmapFile, pts: ReturnType<typeof surfacePoints>, name: string, pair?: [number, number]) {
+  const { width: W, height: H } = f,
+    total = W * H,
+    SPAN = 256,
+    TALL = 64,
+    r = gl(),
+    tex = (d: Float32Array) => {
+      const t = new THREE.DataTexture(d, W, H, THREE.RGBAFormat, THREE.FloatType)
+      t.needsUpdate = true
+      return t
+    },
+    make = () => new THREE.WebGLRenderTarget(SPAN, TALL, { count: 4, type: THREE.FloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }),
+    tPos = tex(pts.pos),
+    tNor = tex(pts.nor),
+    lights = lightTable(b),
+    lo = Math.min(...zs, GRID.origin.z),
+    hi = Math.max(...zs, GRID.origin.z + (GRID.nz - 1) * GRID.pitch)
+  let one = make(),
+    two = make()
+  const m = new THREE.ShaderMaterial({
+    glslVersion: THREE.GLSL3,
+    defines: { SPAN, ...(pair ? { SUN: 1 } : {}) },
+    vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}',
+    fragmentShader: SURFACE,
+    depthTest: false,
+    depthWrite: false,
+    uniforms: {
+      bvh: { value: S.bvh }, tAlb: { value: S.alb }, tDay: { value: S.day }, tNight: { value: S.night }, tLight: { value: lights },
+      zBin: { value: Int32Array.from({ length: 256 }, (_, i) => { const z = lo + ((i + 0.5) / 256) * (hi - lo); let q = 0; zs.forEach((v, j) => { if (Math.abs(v - z) < Math.abs(zs[q] - z)) q = j }); return q }) },
+      tProbe: { value: tPos }, tNormal: { value: tNor }, nLight: { value: b.lights.length }, nDir: { value: 0 }, HW: { value: Math.min(12, (b.lights.length - 1) >> 1) },
+      zRange: { value: new THREE.Vector2(lo, hi) }, first: { value: 0 }, pass: { value: 0 }, passes: { value: RAYS },
+      was0: { value: null }, was1: { value: null }, was2: { value: null }, was3: { value: null },
+      ...(pair ? { ...sunUniforms(pair), ...portalUniforms(b) } : {}),
+    },
+  })
+  const quad = new FullScreenQuad(m),
+    buf = [0, 1, 2, 3].map(() => new Float32Array(SPAN * TALL * 4)),
+    straight = [0, 1].map(() => new Float32Array(total * 3)),
+    bounced = [0, 1].map(() => new Float32Array(total * 3)),
+    ok = new Uint8Array(total)
+  let said = performance.now()
+  for (let at = 0; at < total; at += SPAN * TALL) {
+    m.uniforms.first.value = at
+    r.setRenderTarget(one)
+    r.setClearColor(0, 0)
+    r.clear()
+    for (let q = 0; q < RAYS; q++) {
+      m.uniforms.pass.value = q
+      for (let j = 0; j < 4; j++) m.uniforms['was' + j].value = one.textures[j]
+      r.setRenderTarget(two)
+      quad.render(r)
+      ;[one, two] = [two, one]
+      if (q % 16 === 15) r.getContext().flush()
+    }
+    for (let j = 0; j < 4; j++) r.readRenderTargetPixels(one, 0, 0, SPAN, TALL, buf[j], undefined, j)
+    for (let j = 0; j < SPAN * TALL && at + j < total; j++) {
+      const n = buf[2][j * 4 + 3]
+      if (n < 1) continue
+      ok[at + j] = buf[3][j * 4 + 3] < n * 0.3 ? 1 : 0
+      for (const e of [0, 1]) for (let c = 0; c < 3; c++) {
+        straight[e][(at + j) * 3 + c] = buf[e][j * 4 + c] / n
+        bounced[e][(at + j) * 3 + c] = buf[e + 2][j * 4 + c] / n
+      }
+    }
+    if (performance.now() - said > 5000) {
+      said = performance.now()
+      console.log(`${name}: ${((at / total) * 100).toFixed(0)}%  ${since()}`)
+      await new Promise((z) => setTimeout(z))
+    }
+  }
+  const err = r.getContext().getError()
+  if (err) throw new Error('GL error ' + err)
+  for (const t of [one, two, m, tPos, tNor, lights]) t.dispose()
+  console.log(`${name}: done at ${since()}, ${ok.reduce((a, v) => a + v, 0)} of ${total} pixels`)
+  return [0, 1].map((e) => finish(straight[e], bounced[e], ok, f, pts, b))
+}
+
+/** Fills hidden pixels from their neighbours, smooths the bounced light, never across a wall. */
+function finish(straight: Float32Array, bounced: Float32Array, valid: Uint8Array, f: LightmapFile, { pos, owner, shut }: ReturnType<typeof surfacePoints>, b: Builder) {
+  const W = f.width,
+    total = W * f.height,
+    ok = valid.slice(),
+    step = [1, -1, W, -W],
+    lum = (a: Float32Array, i: number) => a[i * 3] + a[i * 3 + 1] + a[i * 3 + 2],
+    all = (i: number) => lum(straight, i) + lum(bounced, i),
+    /** the neighbour in direction k, or -1; wall = something stands between */
+    next = (i: number, k: number) => { const j = i + step[k]; return j >= 0 && j < total && owner[j] === owner[i] ? j : -1 },
+    wall = (i: number, j: number, k: number) => shut[k >> 1][k & 1 ? j : i] === 1,
+    room = b.indoors,
+    P = new THREE.Vector3(),
+    /** how far outside the room */
+    away = (i: number) => (room.isEmpty() ? 0 : room.distanceToPoint(P.set(pos[i * 4], pos[i * 4 + 1], pos[i * 4 + 2])))
+  // a surface goes on behind the wall that stands on it: its first pixel there must not darken or brighten the visible edge
+  const drop: number[] = []
+  for (let i = 0; i < total; i++)
+    if (owner[i] >= 0 && ok[i])
+      for (let k = 0; k < 4; k++) {
+        const j = next(i, k)
+        if (j < 0 || !ok[j] || !wall(i, j, k)) continue
+        if (all(i) < all(j) * 0.15 || away(i) > away(j) + 1e-4) { drop.push(i); break }
+      }
+  for (const i of drop) ok[i] = 0
+  const real = ok.slice(),
+    dropped = new Set(drop)
+  // lamps and windows keep their sharp shadows: only the grain goes
+  smooth(straight, [1, 1], 6)
+  // smooth the bounced light: near neighbours first, then wider rings
+  smooth(bounced, RAYS < 100 ? [1, 2, 4, 2, 1] : [1, 2, 3, 1], RAYS < 100 ? 1.5 : 4)
+  function smooth(field: Float32Array, rings: number[], strict: number) {
+  for (const reach of rings) {
+    const from = field.slice()
+    for (const axis of [0, 1]) {
+      const src = axis ? field.slice() : from
+      for (let i = 0; i < total; i++) {
+        if (!real[i]) continue
+        const here = lum(src, i), s = [src[i * 3], src[i * 3 + 1], src[i * 3 + 2]]
+        let w = 1
+        for (const k of [axis * 2, axis * 2 + 1]) {
+          let j = i
+          for (let q = 1; q <= reach; q++) {
+            const o = next(j, k)
+            if (o < 0 || !real[o] || wall(j, o, k)) break
+            j = o
+            const d = Math.abs(lum(src, j) - here) / (here + 0.01), a = Math.exp(-((q / reach) ** 2)) / (1 + (d * strict) ** 2)
+            w += a
+            for (let c = 0; c < 3; c++) s[c] += src[j * 3 + c] * a
+          }
+        }
+        for (let c = 0; c < 3; c++) field[i * 3 + c] = s[c] / w
+      }
+    }
+  }
+  }
+  const sum = new Float32Array(total * 3)
+  for (let i = 0; i < total; i++) if (real[i]) for (let c = 0; c < 3; c++) sum[i * 3 + c] = straight[i * 3 + c] + bounced[i * 3 + c]
+  let edge: number[] = [], ring = 0
+  const sure = Float32Array.from(real)
+  for (let i = 0; i < total; i++) if (owner[i] >= 0 && !ok[i]) edge.push(i)
+  while (edge.length) {
+    const fill: [number, number[]][] = [], rest: number[] = []
+    for (const i of edge) {
+      let open: number[] = [], any: number[] = [], behind: number[] = []
+      for (let k = 0; k < 4; k++) {
+        const j = next(i, k)
+        if (j >= 0 && ok[j]) (any.push(j), (wall(i, j, k) ? behind : open).push(j))
+      }
+      // a pixel hidden behind a wall takes the light of the side one looks from
+      const near = Math.min(...any.map(away)),
+        use = (dropped.has(i) && behind.length ? behind : any).filter((j) => !any.length || away(j) < near + 1e-4 || !real[j]).slice(0, 4)
+      if (!use.length) { rest.push(i); continue }
+      fill.push([i, [0, 1, 2].map((c) => use.reduce((a, j) => a + sum[j * 3 + c], 0) / use.length)])
+    }
+    if (!fill.length) break
+    for (const [i, v] of fill) (sum.set(v, i * 3), (ok[i] = 1), ring < 2 && (sure[i] = 1))
+    ring++
+    edge = rest
+  }
+  const h = new Uint16Array(total * 4)
+  for (let i = 0; i < total; i++) {
+    for (let c = 0; c < 3; c++) h[i * 4 + c] = THREE.DataUtils.toHalfFloat(sum[i * 3 + c])
+    h[i * 4 + 3] = THREE.DataUtils.toHalfFloat(sure[i])
+  }
+  return new Uint8Array(h.buffer)
+}
 const MAIN: Grid = GRID
 let shared: THREE.WebGLRenderer | null = null
 const gl = () => (shared ??= new THREE.WebGLRenderer())
@@ -451,6 +692,21 @@ async function bake() {
   const wrong = auditLamps(b)
   if (wrong.length) throw new Error('lamp audit failed\n  ' + wrong.join('\n  '))
   const open = LIGHT.sun ? flatten(b, true) : S
+  if (Q.get('surfaces') !== '0') {
+    const lo = GRID.origin,
+      f = findCharts(b, TEXEL, MOST, lo, lo.clone().add(new THREE.Vector3(GRID.nx - 1, GRID.ny - 1, GRID.nz - 1).multiplyScalar(GRID.pitch)))
+    if (f.charts.length) {
+      const pts = surfacePoints(b, S, f),
+        seen = pts.on.reduce((a, v) => a + v, 0)
+      console.log(`${f.charts.length} flat surfaces, light picture ${f.width} x ${f.height}, ${(f.texel * 100).toFixed(1)} cm per pixel, ${seen} pixels, ready in ${since()}`)
+      const layers: Uint8Array[] = b.lights.length ? await traceSurfaces(b, S, f, pts, 'surfaces, lamps') : [0, 1].map(() => new Uint8Array(f.width * f.height * 8))
+      for (let i = 0; i < FRAMES; i += 2) layers.push(...(await traceSurfaces(b, open, f, pts, 'surfaces, sun', [i, Math.min(i + 1, FRAMES - 1)])).slice(0, FRAMES - i))
+      const bin = new Uint8Array(layers.reduce((a, l) => a + l.length, 0))
+      layers.forEach((l, i) => bin.set(l, i * l.length))
+      out['surfaces'] = b64(bin)
+      out['surfaces.json'] = btoa(JSON.stringify(f, (_, v) => (typeof v === 'number' ? +v.toFixed(6) : v)))
+    }
+  }
   for (const [g, name] of grids) {
     if (b.lights.length) {
       const [day, night] = await trace(b, S, g, (name || 'room') + ' lamps')

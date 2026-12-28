@@ -7,6 +7,7 @@ import { ENV, FOOT_LANE, GRID, LEVELS, LIGHT, ROOMS, type Fixture } from '../con
 import { dayU, nightMix, rng } from './state'
 import { FRAMES, fineGrids, type Grid } from './sun'
 import { torchLight } from './torch'
+import { lightmap } from './lightmap'
 import { waterMaterial } from './water'
 import { TEXTURES } from '../assets'
 import type { Surf } from './kit'
@@ -303,7 +304,24 @@ class ProbeLight extends LightingNode {
       e = mix(vec3(0.3, 0.292, 0.275), vec3(0.72, 0.705, 0.665), smoothstep(-1, 1, n.y))
         .mul(mix(1, 0.5, smoothstep(1.1, 0.05, p.y)))
         .toVar()
-    else e = probeLight(p, n).add(movingLight(p, n).div(Math.PI)).toVar()
+    else {
+      e = probeLight(p, n).toVar()
+      if (lightmap) {
+        // a flat surface has its own light picture; the light points only say how the small bumps of the material turn away from the light
+        const at: N = attribute('lm', 'vec2'),
+          layer = (f: N): N => (texture(lightmap!, at) as N).depth(TSL.int(f)).level(0),
+          sum = (c: N): N => dot(c, vec3(0.3, 0.55, 0.15)).add(1e-4)
+        TSL.If(at.x.greaterThanEqual(0), () => {
+          const bump: N = clamp(sum(e).div(sum(probeLight(p, Ng))), 0.5, 1.6)
+          const l: N = mix(layer(0), layer(1), nightMix).toVar(),
+            known: N = smoothstep(0.3, 0.8, l.a).toVar()
+          if (FRAMES === 1) l.addAssign(layer(2))
+          else if (FRAMES > 1) l.addAssign(mix(layer(floor(dayU).add(2)), layer(min(floor(dayU).add(1), FRAMES - 1).add(2)), fract(dayU)))
+          e.assign(mix(e, l.rgb.mul(bump), known)) // where the picture knows nothing (a rim narrower than a pixel) the light points stay
+        })
+      }
+      e.addAssign(movingLight(p, n).div(Math.PI))
+    }
     ctx.irradiance.addAssign(e.mul(Math.PI))
     if (envU.tex) {
       // mirror direction, bent to the normal on rough surfaces, parallax-corrected to the room box

@@ -58,6 +58,8 @@ export interface Bucket {
   col: number[]
   gain: number[]
   idx: number[]
+  /** place of each corner in the light picture, see lightmap.ts */
+  lm?: number[]
   /** owner of each geo() call, from this index on: read by npm run judge */
   own: [number, string][]
   calls: Map<string, number>

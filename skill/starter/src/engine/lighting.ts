@@ -7,6 +7,7 @@ import { ENV, FOG, KEY, LIGHT } from '../config'
 import { dayU, nightMix } from './state'
 import { FRAMES, sunBetween } from './sun'
 import { envU, probeMean } from './materials'
+import { lightmap } from './lightmap'
 
 export class Lighting {
   private cube: CubeRenderTarget
@@ -58,6 +59,7 @@ export class Lighting {
     )
       .mul(smoothstep(KEY.cut + 0.2, KEY.cut - 0.3, positionWorld.y))
       .mul(smoothstep(float(0.2), float(0.6), normalWorldGeometry.y))
+      .mul(lightmap ? TSL.select(TSL.attribute('lm', 'vec2').x.lessThan(0), 1, 0) : 1) // light pictures hold these shadows already
     scene.add(key, key.target)
     if (LIGHT.sun) this.daylight()
     this.mood(0)

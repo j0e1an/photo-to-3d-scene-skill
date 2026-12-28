@@ -9,7 +9,7 @@ const only =
     .filter((a) => a && !a.startsWith('-'))
     .join(',') || '01'
 for (const [name, ...cmd] of [
-  ['bake', 'node', 'scripts/bake.mjs', '--dirs=32', '--lights=20'],
+  ['bake', 'node', 'scripts/bake.mjs', '--dirs=32', '--lights=20', '--texel=0.12', '--rays=24'],
   ['build', 'npm', 'run', '-s', 'build'],
   ['photograph', 'node', 'scripts/capture.mjs', `--only=${only}`, '--size=1280x720', '--frames=8'],
 ]) {

@@ -44,7 +44,7 @@ export function shell(b: Builder, r: RoomPlan, _solid?: Obstacle[]) {
       from = o.at + o.width / 2 + 0.07
     }
     put(trim, from, half, 0, 0.09, 0, 0.014)
-    put(trim, -half, half, H - 0.05, H - 0.001, 0, 0.03, 0.012)
+    put(trim, -half, half, H - 0.05, H + 0.03, 0, 0.03, 0.012) // it ends inside the ceiling: a joint of a millimetre glitters
     for (const o of mine) {
       opening(b, o, put, axis, at + out * 0.1)
       if (o.kind === 'door') continue

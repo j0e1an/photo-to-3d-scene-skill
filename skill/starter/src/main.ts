@@ -16,6 +16,7 @@ import { FRAMES } from './engine/sun'
 import { loadProbes, loadScans, makeMaterial } from './engine/materials'
 import { Lighting } from './engine/lighting'
 import { Optics } from './engine/optics'
+import { applyLightmap, loadLightmap } from './engine/lightmap'
 import { Walker } from './engine/walker'
 import { timeU } from './engine/state'
 import { Perf, fail, finishLoading, progress, report, setMoodLabel } from './engine/hud'
@@ -82,6 +83,7 @@ async function start() {
   await Promise.all([
     loadPrintAssets(),
     loadProbes(),
+    loadLightmap(),
     loadScans(() => progress(0.06 + 0.24 * (++n / 15), 'Bringing in materials')),
   ])
   progress(0.34, 'Building the room')
@@ -91,6 +93,7 @@ async function start() {
     atlas = new Atlas(4096)
   const alone = (studio.only = q.get('studio') ?? '')
   const { b, solid } = alone ? stage(alone) : buildStatic()
+  applyLightmap(b)
   const room = batch(b, atlas, makeMaterial),
     crowd = swarms(b, atlas, makeMaterial)
   const all = new ClippingGroup()
