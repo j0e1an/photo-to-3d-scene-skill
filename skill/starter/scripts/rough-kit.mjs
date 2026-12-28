@@ -96,7 +96,7 @@ export function kit(group) {
     cabinets: (w, h, d, { units = ['doors', 'drawers'], front = '#e9e7e1', body = '#d8d5cd', top = '#efeeea', plinth = '#3a3a3a', style = 'flat', handle = 'bar', metal = '#b9bbbb', face = '+z', back = null, over = [0.02, 0], thick = 0.03, foot = 0.1 } = {}) => {
       const side = face[1] === 'x', W = side ? d : w, D = side ? w : d
       facing(face, (q) => {
-        const steel = { metalness: 0.85, roughness: 0.28 }, black = { roughness: 0.08 }, f0 = plinth ? foot : 0, t = top ? thick : 0, zb = -D / 2 + over[1], zf = D / 2 - over[0] - 0.02, deep = zf - zb, H = h - f0 - t, gap = 0.003
+        const steel = { metalness: 0.85, roughness: 0.28 }, black = { roughness: 0.08 }, f0 = plinth ? foot : 0, t = top ? thick : 0, zb = -D / 2 + over[1], zf = D / 2 - over[0] - 0.02, deep = zf - zb, H = h - f0 - t, gap = 0.004
         const list = units.map((u) => (Array.isArray(u) ? u : [u, 0])), rest = list.filter((u) => !u[1]).length, given = list.reduce((s, u) => s + u[1], 0), one = rest ? (W - given) / rest : 0, scale = rest ? 1 : W / given
         if (rest && one < 0.15) throw new Error('k.cabinets: the units are wider than the furniture')
         if (!rest && Math.abs(given - W) > 0.08) throw new Error(`k.cabinets: the units are ${given.toFixed(2)} m wide together, the furniture ${W.toFixed(2)} m. Leave the width out for one of them ('doors' instead of ['doors', 0.6]): it takes the rest`)
@@ -139,6 +139,8 @@ export function kit(group) {
             if (cut) {
               for (const s of [-1, 1]) (q.box(0.016, cut, deep, body, c + s * (u / 2 - 0.008), y + H - cut, zb + deep / 2), q.box(u - 0.032, cut, 0.016, body, c, y + H - cut, zb + deep / 2 + s * (deep / 2 - 0.008)))
             }
+            // the joints between the fronts are deep and dark
+            q.box(u - 0.002, H - 0.002, 0.002, '#1a1816', c, y + 0.001, zf + 0.0005)
             if (kind === 'drawers') { const n = H > 0.5 ? 3 : 2, p = n === 3 ? [0.4, 0.38, 0.22] : [0.6, 0.4]; let v = y; for (const s of p) (leaf(c, v, u, H * s), (v += H * s)) }
             else if (kind === 'oven' || kind === 'hob') {
               if (kind === 'hob') { leaf(c, y, u, H * 0.5); leaf(c, y + H * 0.5, u, H * 0.5) }

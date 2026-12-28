@@ -1,5 +1,6 @@
 // The empty room, complete: floor, walls with real openings, ceiling with a cornice, skirting, windows, doors, lamps in the ceiling, ground and hedge outside.
 // It is described in room.json; npm run room writes src/room.ts from it. Colours get their real material (wood, tiles, plaster) through npm run materials.
+import * as THREE from 'three'
 import { type Builder, S, type Surf } from './kit'
 import * as K from '../build'
 import type { Obstacle } from '../scene'
@@ -16,11 +17,12 @@ export interface RoomPlan {
   walls: Record<Side, string>
   openings: RoomOpening[]
   downlights: number // strength, 0 = none
+  outside: string | null // panorama photograph seen through the windows
 }
 const hex = (c: string) => parseInt(c.slice(1), 16),
   OUT = 0.2
 
-export function shell(b: Builder, r: RoomPlan, solid?: Obstacle[]) {
+export function shell(b: Builder, r: RoomPlan, _solid?: Obstacle[]) {
   const trim = S(hex(r.trim), 0.5),
     { x: W, z: L, h: H } = r
   b.span(S(hex(r.floor), 0.32, 0, { kind: 'paint', floor: true }), -W, W, -0.06, 0, -L, L, 0)
@@ -43,22 +45,28 @@ export function shell(b: Builder, r: RoomPlan, solid?: Obstacle[]) {
     }
     put(trim, from, half, 0, 0.09, 0, 0.014)
     put(trim, -half, half, H - 0.05, H - 0.001, 0, 0.03, 0.012)
-    for (const o of mine) opening(b, o, put, axis, at + out * 0.1)
+    for (const o of mine) {
+      opening(b, o, put, axis, at + out * 0.1)
+      if (o.kind === 'door') continue
+      const V = (along: number, y: number, to: number) => (axis === 'x' ? new THREE.Vector3(along, y, to) : new THREE.Vector3(to, y, along))
+      b.portals.push({ c: V(o.at, (o.sill + o.top) / 2, at + out * 0.02), u: V(o.width / 2, 0, 0), v: V(0, (o.top - o.sill) / 2, 0), n: V(0, 0, -out) })
+    }
   }
+  b.indoors.set(new THREE.Vector3(-W, 0, -L), new THREE.Vector3(W, H, L))
   // the roof reaches over the walls, or the sun shines through the joint
   b.span(S(hex(r.ceiling), 0.9), -W - OUT, W + OUT, H, H + 0.2, -L - OUT, L + OUT, 0)
   if (r.downlights > 0) {
     const nx = Math.max(1, Math.round((2 * W) / 1.7)), nz = Math.max(1, Math.round((2 * L) / 1.7))
     for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) K.downlight(b, -W + (2 * W * (i + 0.5)) / nx, -L + (2 * L * (j + 0.5)) / nz, H, 'alt', 0xffeedd, r.downlights)
   }
-  // outside: lawn, and a hedge that closes the view
+  // outside: a photograph all round; without one a lawn, and a hedge that closes the view
+  if (r.outside) return void K.sky(b, r.outside, { gain: 2.2, radius: 60, y: 1.6, turn: 0 })
   const R = Math.max(W, L) + 7, lawn = S(0x7f9560, 0.95), hedge = S(0x64804a, 0.95)
   for (const [x0, x1, z0, z1] of [[-R, R, -R, -L - OUT], [-R, R, L + OUT, R], [-R, -W - OUT, -L - OUT, L + OUT], [W + OUT, R, -L - OUT, L + OUT]]) b.span(lawn, x0, x1, -0.25, -0.08, z0, z1, 0)
   for (const s of [-1, 1]) {
     b.span(hedge, -R, R, -0.2, 1.75, s * R - 0.4, s * R + 0.4, 0.15)
     b.span(hedge, s * R - 0.4, s * R + 0.4, -0.2, 1.75, -R, R, 0.15)
   }
-  void solid
 }
 
 function opening(b: Builder, o: RoomOpening, put: (s: Surf, a: number, c: number, y0: number, y1: number, i0: number, i1: number, bevel?: number) => void, axis: 'x' | 'z', mid: number) {

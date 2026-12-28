@@ -30,7 +30,10 @@ export interface LightConfig {
   /** Brighter highlights on HDR displays (WebGPU browsers). No effect elsewhere. */
   hdr: boolean
 }
-export const LIGHT: LightConfig = { fine: [], sun: SUN, torch: false, adapt: true, hdr: false }
+/** The whole room once more with a light point every 10 to 15 cm: soft shadows in the corners and under things. */
+const FP = Math.max(0.09, Math.cbrt(((2 * PLAN.x + 0.3) * (2 * PLAN.z + 0.3) * (PLAN.h + 0.3)) / 70000)),
+  FINE = { lo: [-PLAN.x - 1.5 * FP, -1.5 * FP, -PLAN.z - 1.5 * FP], hi: [PLAN.x + 1.5 * FP, PLAN.h + 1.5 * FP, PLAN.z + 1.5 * FP], pitch: FP } as LightConfig['fine'][number]
+export const LIGHT: LightConfig = { fine: [FINE], sun: SUN, torch: false, adapt: true, hdr: false }
 
 // Lighting groups. [day mood, night mood], linear RGB multipliers on each group's emission. 0 = switched off for real.
 export type Fixture = 'main' | 'alt' | 'emergency' | 'sign' | 'ad' | 'exit' | 'sky'
@@ -62,7 +65,7 @@ export const LEVELS: Record<Fixture, [number[], number[]]> = {
   // the surroundings from K.sky(), if you use them
   sky: [
     [1, 1, 1],
-    [0.6, 0.6, 0.65],
+    [0.02, 0.028, 0.055],
   ],
 }
 // The FIRST mood is the normal, bright one, also for a place that is shown at night: a shop at 23:00 has all its lamps on.

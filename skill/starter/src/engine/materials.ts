@@ -576,12 +576,13 @@ function scanSurface(m: N, tint: N, s: Surf) {
   const t = added[s.scan!],
     [w, h] = TEXTURES[s.scan!].size,
     st = planar(),
-    q: N = st.div(vec2(w * (s.scale ?? 1), h * (s.scale ?? 1)))
+    piece: N = uv().x,
+    q: N = st.div(vec2(w * (s.scale ?? 1), h * (s.scale ?? 1))).add(vec2(piece, piece.mul(7.3)))
   const drift: N = NZ(st.mul(0.17).add(0.4)).r
   const G = s.mean ? (s.grain ?? 1) : 1,
     mid: N = vec3(...((s.mean ?? [1, 1, 1]).map((v) => Math.max(0.004, v)) as [number, number, number])),
     raw: N = (texture(t.d, q) as N).rgb
-  m.colorNode = (G > 1 ? pow(max(raw.div(mid), vec3(0.02)), vec3(G)).min(vec3(2.5)).mul(mid) : raw).mul(tint).mul(drift.sub(0.5).mul(0.35).add(1))
+  m.colorNode = (G > 1 ? pow(max(raw.div(mid), vec3(0.02)), vec3(G)).min(vec3(2.5)).mul(mid) : raw).mul(tint).mul(drift.sub(0.5).mul(0.35).add(1)).mul(piece.greaterThan(0.01).select(fract(piece.mul(13.7)).mul(0.14).add(0.93), 1))
   m.roughnessNode = clamp((texture(t.r, q) as N).r, 0.08, 1)
   m.metalness = 0
   const bump: N = (texture(t.n, q) as N).xy.mul(2).sub(1).mul(0.8 * Math.min(1.6, G))

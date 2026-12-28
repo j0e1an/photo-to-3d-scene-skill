@@ -293,7 +293,7 @@ export class Builder {
       if (pic) {
         g = picture(g, m ? _m.multiplyMatrices(this.top, m) : this.top)
         s = print(pic, 0.35, k!.glow ?? 0, 'sign')
-      } else if (k?.scan) s = S(parseInt(k.tint!.slice(1), 16), s.rough, 0, { kind: 'scan', scan: k.scan, scale: k.scale ?? 1, lift: k.lift, grain: k.grain, mean: k.mean })
+      } else if (k?.scan) s = S(parseInt(k.tint!.slice(1), 16), s.rough, 0, { kind: 'scan', floor: s.floor, scan: k.scan, scale: k.scale ?? 1, lift: k.lift, grain: k.grain, mean: k.mean })
       else if (k?.rough !== undefined) s = { ...s, rough: k.rough, metal: k.metal ?? 0, color: k.metal !== undefined ? s.color : new THREE.Color(s.color).multiplyScalar(0.35).getHex() }
     }
     const bake = s.kind === 'print' || s.kind === 'interior' ? (s.canvas ? idOf(s.canvas) : 0) : 0
@@ -336,6 +336,9 @@ export class Builder {
       uv = g.attributes.uv,
       base = b.pos.length / 3
     _c.setHex(s.color).multiplyScalar(s.lift ?? 1)
+    // every door and board is cut from another place of the wood; floors, walls and stone go on without a break
+    const cut = s.kind === 'scan' && !s.floor && !s.joint && /wood|oak|veneer|walnut|plank|timber|pine|beech|birch|ash|teak/i.test(s.scan!) && g.boundingSphere!.radius < 1.6,
+      own = cut ? 0.05 + 0.95 * Math.abs((Math.sin(w.elements[12] * 127.1 + w.elements[13] * 311.7 + w.elements[14] * 74.7) * 43758.547) % 1) : 0
     const mapped = s.kind === 'print' || s.kind === 'brushed' || s.kind === 'decal' || s.kind === 'water'
     for (let i = 0; i < p.count; i++) {
       _v.fromBufferAttribute(p, i).applyMatrix4(w)
@@ -344,6 +347,7 @@ export class Builder {
       _v.fromBufferAttribute(n, i).applyMatrix3(_n).normalize()
       b.nor.push(_v.x, _v.y, _v.z)
       if (mapped) b.uv.push(uv ? uv.getX(i) : 0, uv ? uv.getY(i) : 0)
+      else if (s.kind === 'scan') b.uv.push(own, 0)
       else b.uv.push(s.rough, s.metal)
       b.col.push(_c.r, _c.g, _c.b)
       b.gain.push(s.gain)
@@ -444,6 +448,9 @@ export class Builder {
     this.rod(s, [x, y, z], [x + dir[0] * h, y + dir[1] * h, z + dir[2] * h], r, 6)
   }
   /** Registers an emitter for next-event estimation: rectangle centre, half-extent vectors, facing. */
+  /** Windows of the room `indoors`: the bake aims at them. c = middle, u and v = half sides, n = into the room. */
+  portals: { c: THREE.Vector3; u: THREE.Vector3; v: THREE.Vector3; n: THREE.Vector3 }[] = []
+  indoors = new THREE.Box3()
   light(c: number[], u: number[], v: number[], n: number[], rad: number[], fixture: Fixture) {
     if (studio.only) return
     const V = (a: number[]) => new THREE.Vector3(a[0], a[1], a[2])

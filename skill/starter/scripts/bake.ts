@@ -55,7 +55,7 @@ function flatten(st: Builder, open = false) {
     e2 = new THREE.Vector3()
   const add = (b: Bucket, m?: THREE.Matrix4) => {
     const s = b.surf
-    if ((s.kind === 'glass' && !s.stain) || s.kind === 'water' || s.kind === 'decal' || (open && s.sky)) return // the sun shines through a painted sky
+    if ((s.kind === 'glass' && !s.stain) || s.kind === 'water' || s.kind === 'decal' || (s.sky && (open || LIGHT.sun))) return // the sun shines through a painted sky, and the light of the sky is counted once, with the sun
     const at = s.canvas && (s.model || s.sky) ? lookup(s.canvas) : null
     let mean = s.kind === 'scan' ? textureMean(s.scan!) : s.canvas ? canvasMean(s.canvas) : s.kind === 'brushed' ? [0.72, 0.72, 0.72] : [1, 1, 1],
       [ld, ln] = LEVELS[s.fixture ?? 'sign']
@@ -201,6 +201,9 @@ layout(location = 0) out vec4 oDay; layout(location = 1) out vec4 oNight;
 #ifdef SUN
 uniform vec3 sDir[2], sSun[2], sZen[2], sHor[2], sGlow[2];
 vec3 sky(int i, vec3 d) { float up = max(d.y, 0.0), a = max(dot(d, sDir[i]), 0.0); return d.y < 0.0 ? sHor[i] * 0.22 : mix(sHor[i], sZen[i], pow(up, 0.42)) + sGlow[i] * (0.35 * pow(a, 6.0) + 0.9 * pow(a, 40.0)); }
+// windows of a room: rays are aimed at them, so that daylight does not have to find its way in by luck
+uniform int nPort; uniform vec3 pC[12], pU[12], pV[12], pN[12], rLo, rHi;
+bool indoors(vec3 p) { return nPort > 0 && all(greaterThan(p, rLo)) && all(lessThan(p, rHi)); }
 #endif
 uniform BVH bvh; uniform sampler2D tAlb, tDay, tNight, tLight, tProbe; uniform int nLight, nDir, first, HW; uniform vec2 zRange; uniform int zBin[256];
 uint st;
@@ -235,21 +238,37 @@ void direct(vec3 p, vec3 n, bool surf, out vec3 d, out vec3 g, out vec3 l) {
   if (!open(p, l, D - 0.05, tint)) return; // blocked (tolerance clears the tube and its reflector)
   d = tint * fd * (sum / ph); g = tint * fg * (sum / ph);
 }
+#ifdef SUN
+void portal(vec3 p, vec3 n, bool surf, out vec3 d, out vec3 g, out vec3 l) {
+  d = g = vec3(0.0); l = vec3(0.0, 1.0, 0.0); int k = min(int(rnd() * float(nPort)), nPort - 1);
+  vec3 e = pC[k] + pU[k] * (rnd() * 2.0 - 1.0) + pV[k] * (rnd() * 2.0 - 1.0) - p; float r2 = max(dot(e, e), 0.03); l = normalize(e);
+  float G = max(-dot(l, pN[k]), 0.0) / r2 * (surf ? max(dot(l, n), 0.0) : 1.0) * 4.0 * length(pU[k]) * length(pV[k]) * float(nPort); vec3 tint;
+  if (G <= 0.0 || !open(p, l, 1e9, tint)) return;
+  d = sky(0, l) * G * tint; g = sky(1, l) * G * tint;
+}
+#endif
 void main() {
   ivec2 px = ivec2(gl_FragCoord.xy); int row = first + px.y; st = uint(row) * 9781u + uint(px.x) * 6271u + 26699u; rnd(); rnd();
   ivec2 ts = textureSize(tProbe, 0); vec3 p = texelFetch(tProbe, ivec2(row % ts.x, row / ts.x), 0).xyz;
-#ifndef SUN
-  if (px.x >= nDir) { // light columns carry the direction (octahedral) in alpha
-    vec3 l; direct(p, vec3(0.0), false, oDay.rgb, oNight.rgb, l); l /= abs(l.x) + abs(l.y) + abs(l.z); vec2 o = l.y >= 0.0 ? l.xz : (1.0 - abs(l.zx)) * vec2(l.x >= 0.0 ? 1.0 : -1.0, l.z >= 0.0 ? 1.0 : -1.0); oDay.a = o.x; oNight.a = o.y; return;
-  }
+#ifdef SUN
+  bool in0 = indoors(p);
 #endif
+  if (px.x >= nDir) { // light columns carry the direction (octahedral) in alpha
+    vec3 l;
+#ifdef SUN
+    oDay.rgb = oNight.rgb = vec3(0.0); l = vec3(0.0, 1.0, 0.0); if (in0) portal(p, vec3(0.0), false, oDay.rgb, oNight.rgb, l);
+#else
+    direct(p, vec3(0.0), false, oDay.rgb, oNight.rgb, l);
+#endif
+    l /= abs(l.x) + abs(l.y) + abs(l.z); vec2 o = l.y >= 0.0 ? l.xz : (1.0 - abs(l.zx)) * vec2(l.x >= 0.0 ? 1.0 : -1.0, l.z >= 0.0 ? 1.0 : -1.0); oDay.a = o.x; oNight.a = o.y; return;
+  }
   float y = 1.0 - (float(px.x) + 0.5) * 2.0 / float(nDir), a = float(px.x) * 2.39996323; vec3 dir = vec3(cos(a) * sqrt(1.0 - y * y), y, sin(a) * sqrt(1.0 - y * y));
   vec3 thr = vec3(1.0), L = vec3(0.0), N = vec3(0.0); float flag = 1.0;
   int real = 0; // coloured glass is no bounce
   for (int b = 0; b < 8 && real < 4; b++) {
     uvec4 f; vec3 n; float side, t; if (!hitScene(p, dir, f, n, side, t)) {
 #ifdef SUN
-      L += thr * sky(0, dir); N += thr * sky(1, dir);
+      if (!in0) { L += thr * sky(0, dir); N += thr * sky(1, dir); }
 #endif
       break; }
     { vec4 q = texelFetch1D(tAlb, f.x); if (q.a < 0.5) { thr *= q.rgb; p += dir * (t + 0.004); continue; } }
@@ -258,6 +277,7 @@ void main() {
     p += dir * t + n * 0.002; vec3 alb = texelFetch1D(tAlb, f.x).rgb; vec3 d, g, l;
 #ifdef SUN
     d = g = vec3(0.0); for (int i = 0; i < 2; i++) { float c = dot(n, sDir[i]); vec3 tint; if (c > 0.0 && sSun[i].r > 0.0 && open(p, sDir[i], 1e9, tint)) { if (i == 0) d = sSun[i] * c * tint; else g = sSun[i] * c * tint; } }
+    in0 = indoors(p); if (in0) for (int i = 0; i < 2; i++) { vec3 a, c; portal(p, n, true, a, c, l); d += a * 0.5; g += c * 0.5; }
 #else
     L += thr * texelFetch1D(tDay, f.x).rgb; N += thr * texelFetch1D(tNight, f.x).rgb; direct(p, n, true, d, g, l);
 #endif
@@ -274,7 +294,7 @@ const t0 = performance.now(),
 async function trace(b: Builder, S: Scene, grid: Grid, name: string, pair?: [number, number]) {
   const { nx, ny, nz, pitch, origin: o } = grid,
     total = nx * ny * nz,
-    LIGHT_COLS = pair ? 0 : LIGHTS
+    LIGHT_COLS = pair && !b.portals.length ? 0 : LIGHTS
   const ids: number[] = [],
     where: number[] = []
   for (let k = 0; k < total; k++) {
@@ -286,6 +306,10 @@ async function trace(b: Builder, S: Scene, grid: Grid, name: string, pair?: [num
       where.push(x + 0.011, y + 0.013, z + 0.017, 1)
     }
   }
+  // points beyond the walls of the room take the light of their neighbours inside: otherwise daylight shines through the corners
+  const walls = !b.indoors.isEmpty(),
+    { min: lo, max: hi } = b.indoors,
+    outside = (x: number, y: number, z: number) => x < lo.x || x > hi.x || y < lo.y || y > hi.y || z < lo.z || z > hi.z
   const zr: [number, number] = [o.z, o.z + (nz - 1) * pitch]
   const pw = 1024,
     ph = Math.ceil(ids.length / pw),
@@ -331,7 +355,7 @@ async function trace(b: Builder, S: Scene, grid: Grid, name: string, pair?: [num
       HW: { value: Math.min(12, (b.lights.length - 1) >> 1) },
       zRange: { value: new THREE.Vector2(...zr) },
       first: { value: 0 },
-      ...(pair ? sunUniforms(pair) : {}),
+      ...(pair ? { ...sunUniforms(pair), ...portalUniforms(b) } : {}),
     },
   })
   const quad = new FullScreenQuad(m),
@@ -376,7 +400,7 @@ async function trace(b: Builder, S: Scene, grid: Grid, name: string, pair?: [num
           for (const s of [0, 1]) for (let c = 0; c < 3; c++) E[s][e + c] += buf[s][q + c] * w
         }
       }
-      ok[id] = back < DIRS * 0.2 ? 1 : 0
+      ok[id] = back < DIRS * 0.2 && !(walls && outside(where[(at + j) * 4], where[(at + j) * 4 + 1], where[(at + j) * 4 + 2])) ? 1 : 0
     }
     if (tick++ % 60 === 0) {
       console.log(`${name}: ${((at / ids.length) * 100).toFixed(0)}%  ${since()}`)
@@ -411,6 +435,11 @@ function sunUniforms(pair: [number, number]) {
     v = (k: 'sun' | 'zenith' | 'horizon' | 'glow') => ({ value: s.map((x) => new THREE.Vector3(...(x[k] as [number, number, number]))) })
   return { sDir: { value: s.map((x) => x.dir) }, sSun: v('sun'), sZen: v('zenith'), sHor: v('horizon'), sGlow: v('glow') }
 }
+function portalUniforms(b: Builder) {
+  const p = b.portals.slice(0, 12),
+    v = (k: 'c' | 'u' | 'v' | 'n') => ({ value: Array.from({ length: 12 }, (_, i) => p[i]?.[k] ?? new THREE.Vector3(0, 1, 0)) })
+  return { nPort: { value: p.length }, pC: v('c'), pU: v('u'), pV: v('v'), pN: v('n'), rLo: { value: b.indoors.min }, rHi: { value: b.indoors.max } }
+}
 async function bake() {
   await loadPrintAssets()
   const { b } = buildStatic(),
@@ -439,7 +468,7 @@ async function bake() {
 
 
 /** Fills buried probes from their open neighbours, then an edge-stopping 6-neighbour denoise, then half floats. */
-function pack(e: Float32Array, ok: Uint8Array, { nx, ny, nz }: Grid) {
+function pack(e: Float32Array, ok: Uint8Array, { nx, ny, nz, pitch }: Grid) {
   const total = nx * ny * nz,
     step = [1, -1, nx, -nx, nx * ny, -nx * ny],
     near = (k: number) => {
@@ -460,6 +489,9 @@ function pack(e: Float32Array, ok: Uint8Array, { nx, ny, nz }: Grid) {
       } else void 0
   }
   const f = new Float32Array(e.length)
+  // close points may share more of their light than far ones
+  for (let go = pitch < 0.2 ? 3 : 1; go > 0; go--) {
+    if (f.some((v) => v)) e.set(f)
   for (let k = 0; k < total; k++) {
     const n = near(k)
     for (let l = 0; l < 6; l++) {
@@ -477,6 +509,7 @@ function pack(e: Float32Array, ok: Uint8Array, { nx, ny, nz }: Grid) {
         }
       for (let c = 0; c < 3; c++) f[b + c] = s[c] / w
     }
+  }
   }
   const h = new Uint16Array(total * 24),
     one = THREE.DataUtils.toHalfFloat(1)

@@ -39,7 +39,8 @@ things    model  = a downloaded thing (npm run add); its real size is known: giv
           on     = the thing it stands on     y = height of its foot (things on the wall)     hangs = its top is at the ceiling;  "drop": 0.3 = that much lower, on a rod
           is     = only without a model: what it is made of, words for the whole thing or { "#colour": "words" } for each colour; "paint" = smooth lacquer
           reach  = "no" when nobody has to walk up to it
-camera    not needed: chosen by itself. Another one: "camera": { "pos": [x, 1.5, z], "look": [x, 1, z], "fov": 60 }`,
+camera    not needed: chosen by itself. Another one: "camera": { "pos": [x, 1.5, z], "look": [x, 1, z], "fov": 50 }   50 = as in a magazine; more than 58 looks like a computer game
+outside   the photograph seen through the windows: "outside": "<id>" from npm run find -- sky "city" ; without the line a garden`,
   stop = (m) => {
     record('room', false, { why: m })
     console.error('STOP: ' + m)
@@ -162,18 +163,24 @@ const big = T.filter((q) => !flat(q)), mass = big.map((q) => Math.cbrt(q.foot[0]
   aim = (p) => { let best = null; for (let k = 0; k < 16; k++) { const a = (k / 16) * 2 * Math.PI, look = [p[0] + 3 * Math.sin(a), p[1] + 3 * Math.cos(a)], s = worth(p, look); if (!best || s > best.s) best = { p, look, s } } return best },
   seen = free.map(aim), first = r.camera ?? null
 seen.sort((a, b) => b.s - a.s)
-const view = (name, q) => ({ name, pos: [+q.p[0].toFixed(2), 1.5, +q.p[1].toFixed(2)], look: [+q.look[0].toFixed(2), 0.95, +q.look[1].toFixed(2)], fov: 62 }),
+const view = (name, q) => ({ name, pos: [+q.p[0].toFixed(2), 1.5, +q.p[1].toFixed(2)], look: [+q.look[0].toFixed(2), 0.95, +q.look[1].toFixed(2)], fov: 50 }),
   // the camera stays where it was, or one cannot compare two pictures
   was = (() => { try { const s = readFileSync('src/room.ts', 'utf8'), c = JSON.parse(s.match(/^\/\/ camera (.*)$/m)[1]); return c.size === JSON.stringify(r.size) && !first && worth([c.hero.pos[0], c.hero.pos[2]], [c.hero.look[0], c.hero.look[2]]) > seen[0].s * 0.6 && free.some((p) => Math.hypot(p[0] - c.hero.pos[0], p[1] - c.hero.pos[2]) < 0.2) ? c.hero : null } catch { return null } })(),
-  hero = first ? { name: 'Room', fov: 62, ...first } : was ?? view('Room', seen[0]),
+  hero = first ? { name: 'Room', fov: 50, ...first } : was ?? view('Room', seen[0]),
   apart = (list) => seen.map((q) => ({ ...q, s: q.s * Math.min(1, Math.min(...list.map((v) => Math.hypot(v.pos[0] - q.p[0], v.pos[2] - q.p[1]) + 1.2 * Math.hypot(...[0, 2].map((k, i) => (v.look[k] - v.pos[k]) / 3 - (q.look[i] - q.p[i]) / 3)))) / 3.2) })).sort((a, b) => b.s - a.s)[0],
   other = view('Other side', apart([hero])), side = view('From the side', apart([hero, other]))
 if (process.argv.includes('--check')) { record('roomcheck', true); console.log(`PASS  ${T.length} things, one walks over ${go.reached.toFixed(1)} m2. Camera at ${hero.pos.join(', ')}`); process.exit(0) }
 // ---------------------------------------------------------------- write
+// the view out of the windows: a panorama photograph, fetched once
+const outside = r.outside === false || !openings.some((o) => o.kind !== 'door') ? null : r.outside ?? 'suburban_garden'
+if (outside && !readAssets().SKIES?.[outside]) {
+  const p = spawnSync(process.execPath, ['scripts/add.mjs', 'sky', outside], { encoding: 'utf8' })
+  if (p.status) stop(`the view "${outside}" was not found. npm run find -- sky "garden", then "outside": "<id>"  (or false)`)
+}
 const lamp = r.downlights === false ? 0 : num(r.downlights) ? r.downlights : 1, win = openings.find((o) => o.kind !== 'door'),
   sun = win ? { path: [[{ back: 28, front: 208, left: 298, right: 118 }[win.wall] % 360, r.sunHeight ?? 34], [300, -5]], evening: true, strength: 5, sky: 4 } : null,
   wallCol = Object.fromEntries(sides.map((s) => [s, col(r.walls?.[s], col(r.walls, '#eeebe4'))])),
-  plan = { x: W, z: L, h: H, floor: col(r.floor, '#b08a5e'), ceiling: col(r.ceiling, '#f7f6f3'), trim: HEX.test(r.trim ?? '') ? r.trim : '#f3f2ee', walls: wallCol, openings, downlights: lamp }
+  plan = { x: W, z: L, h: H, floor: col(r.floor, '#b08a5e'), ceiling: col(r.ceiling, '#f7f6f3'), trim: HEX.test(r.trim ?? '') ? r.trim : '#f3f2ee', outside, walls: wallCol, openings, downlights: lamp }
 const js = (v) => JSON.stringify(v).replace(/"(\w+)":/g, '$1: ')
 writeFileSync('src/room.ts', `// Written by npm run room from room.json. Do not edit: change room.json.
 // camera ${JSON.stringify({ size: JSON.stringify(r.size), hero })}
