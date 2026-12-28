@@ -17,6 +17,7 @@ const names = {
   light: 'Light data',
   check: 'Walking and controls',
   ...(existsSync('panel.json') && !existsSync('IMPROVE.md') ? { judge: 'The strict judge' } : {}),
+  walk: 'Visitor can walk everywhere',
   walkaround: 'No holes',
   stands: 'Nothing floats',
   objects: 'Objects photographed',

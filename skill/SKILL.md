@@ -146,7 +146,7 @@ Each time **stop and wait** for the answer. An error or a notice from the questi
 
 Use the official camera fit. A custom fit is diagnostic only. Missing coverage requires more independently supported points or a reported blocker. Open the actual model view on the approval sheet and inspect `refs/invented/visibility.json`. Red outlines do not establish that the subject is visible. Repair the geometry blocking the sightline. Keep the original viewpoint, collision and requested architecture, including open roofs.
 
-For the visitor route, mark important destinations `walkTo: true` in src/layout.ts. Model a passage by separating the solid sections on both sides. Use `through` for thin floor markings and overhead objects. If the photo is taken from an inaccessible position, preserve the first VIEWS entry for comparison and put a separate valid visitor view first in VIEW_KEYS. A floor plan tests horizontal connectivity. Walk the built route to check actual floors, elevation, moving barriers and collisions.
+The room must be WALKABLE, not only look right. `npm run panel` checks the ways before the picture is painted, `npm run plan` after every change, `npm run walk` in the built room. Large furniture stays where the approved layout has it. No view (keys 1 to 9) may start in a gap without a way out. Furniture and doors must be reachable without any mark; mark other important destinations `walkTo: true` in src/layout.ts. Model a passage by separating the solid sections on both sides. Use `through` for thin floor markings and overhead objects. If the photo is taken from an inaccessible position, preserve the first VIEWS entry for comparison and put a separate valid visitor view first in VIEW_KEYS. A floor plan tests horizontal connectivity. Walk the built route to check actual floors, elevation, moving barriers and collisions.
 
 ## Architectural checks
 
@@ -178,6 +178,7 @@ Use real dimensions and pixel coordinates from your own photo. Order corners nea
 | `npm run judge`, `-- "name"`, `-- --back` | Measures and names every fault; one thing only; back to the best state | 5 s |
 | `npm run size -- "maker and model"` | Real dimensions, looked up | 2 s |
 | `npm run space`, `-- sofa table` | How much space is between the things of the plan; how much there should be | 1 s |
+| `npm run walk` | Sends the real visitor through the room: stuck at the start, or furniture and doors one cannot reach? | 5 s |
 | `npm run plan` | Drawing from above; finds what overlaps, floats or is in the way | 3 s |
 | `npm run find -- model "stool"`, `npm run add -- model <id>` | Free models, textures, skies | 10 s |
 | `npm run item`, `npm run views` | The picture of one thing, and its missing sides | 5 s; 2 min |

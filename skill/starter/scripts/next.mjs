@@ -165,8 +165,9 @@ Look at the finished example first: ${guide.replace(/references\/$/, '')}example
 1. panel.json (npm run panel without the file shows its form): the room and its 10 to 25 most important things, in metres. "main" = the style photograph ${painted ? 'as it was' : main}. EVERY WISH IS A THING IN IT: ${kept.map(w => w.split('=')[0].trim()).join('; ')}. ${personal ? 'The user gave a picture: same walls, same things, same sides, judged by eye.' : ''}
    SIZES ARE LOOKED UP, NEVER GUESSED:  npm run size -- sofa armchair table lamp
    Doors, windows, lamps and what makes the place lived in belong to it too. A row of equal things is ONE line. Lines on a floor and outdoors the buildings are things as well.
+   LEAVE WAYS: a visitor walks in and up to the sofa, the chairs, the table, the shelf and the door, 0.6 m wide or more, not only one gap in front of the camera. npm run panel checks it NOW, because later the large things must stay where the painted picture shows them.
    "camera": the corner from which one sees most of it, at eye height. "differs": "own design", or what differs from the picture of the user.
-2. rough.mjs: 3 to 20 simple shapes for each thing, so that everybody recognizes it at once: cushions and arms on a sofa, folds in a curtain, leaves on a plant. The picture is painted over these shapes, so a plain box becomes nonsense.
+2. rough.mjs: 3 to 20 simple shapes for each thing, so that everybody recognizes it at once: folds in a curtain (k.cloth), leaves on a plant (k.leaves). Padded things are never boxes: k.sofa, k.armchair, k.soft, k.pillow, each with its own form (arms, legs, back), so that two chairs do not look the same. The picture is painted over these shapes, so a plain box becomes nonsense.
    Repeats and slopes: references/architecture.md in the skill (k.bay, k.repeat, k.stairFlight, k.stadiumStand).
 3. npm run panel     (seconds) OPEN refs/invented/sheet.jpg and use.jpg. Then  npm run space  : is every gap one that somebody uses? Correct and repeat until you would live there.`)
   say('4 of 9, part C: paint the main picture over the layout', `
@@ -310,6 +311,10 @@ if (!result('blockout')?.ok) say('5 of 9: put the large things where they stand 
 Run:  npm run match -- scene     (after npm run try -- 01)
 ${result('blockout') ? 'Not there yet: ' + result('blockout').bad.join(', ') : ''}
 ${better ? 'Move and resize the things that are there until it passes, and take away what the photograph does not have. A large thing that is missing altogether gets a line in src/layout.ts.' : 'Correct places and sizes in src/layout.ts until it passes.'} Then open shots/01-*.png beside refs/${main}.jpg.`)
+const steps = result('walk')
+if (!steps?.ok) say('5 of 9: walk through it', `
+Run:  npm run walk     It sends the real visitor through your room: away from the start, and up to every piece of furniture and every door.
+${steps ? 'The last run found: ' + steps.bad.slice(0, 5).join('; ') + '\nOpen the way in src/layout.ts, src/scene.ts (solid.push) or floorAt(). Never set through: true on something solid. Large things of the approved layout stay where they are: small ones move first.' : 'A picture can look right while nobody can take a step in it.'}`)
 if (!walk || (walk.share > 0.002 && !review.includes('## Surfaces'))) say('5 of 9: close the holes', holes)
 if (!result('stands')?.ok) say('5 of 9: does everything stand on something?', `
 Run:  npm run stands     It finds pieces of the finished scene that touch nothing, and cameras that stand inside something.

@@ -13,7 +13,7 @@ import { LIGHT, type Fixture } from './config'
 import type { Obstacle } from './scene'
 import { LAYOUT } from './layout'
 import { OBJECTS } from './objects'
-import { blocks, footprint, moves } from './engine/motion'
+import { FLAT, blocks, footprint, moves } from './engine/motion'
 import { hasRough, rough } from './engine/rough'
 import { P } from './engine/art'
 import { Builder, S, plan, print, type Surf } from './engine/kit'
@@ -83,7 +83,7 @@ export function placeAll(b: Builder, solid?: Obstacle[]) {
     b.owner = '#' + i
     if (p.ready) b.object(p.name, p.x, y, p.z, ry, () => make(b))
     else b.at(p.x, y, p.z, hasRough(p.name) ? 0 : ry, () => rough(b, p.name, p.size))
-    if (!solid || p.through || y > 1.9) continue
+    if (!solid || p.through || y > 1.9 || y + p.size[1] <= FLAT) continue // rugs, mats and lines are walked over
     solid.push(footprint(p))
   }
   b.owner = ''

@@ -47,6 +47,7 @@
     "around": "node scripts/around.mjs",
     "flicker": "node scripts/flicker.mjs",
     "match": "node scripts/match.mjs",
+    "walk": "node scripts/walk.mjs",
     "walkaround": "node scripts/walkaround.mjs",
     "stands": "node scripts/stands.mjs",
     "objects": "node scripts/objects.mjs",

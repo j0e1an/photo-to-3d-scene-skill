@@ -6,6 +6,8 @@ import { launch } from './browser.mjs'
 import { rows } from './items.mjs'
 import { sense } from './sense.mjs'
 import { routeStamp } from './gates.mjs'
+import { layoutFirst } from './evidence.mjs'
+import { movedAway, ways } from './ways.mjs'
 import { record } from './status.mjs'
 
 const vite = await createServer({ logLevel: 'error', server: { middlewareMode: true, ws: false, hmr: false, watch: null }, appType: 'custom' })
@@ -77,7 +79,7 @@ if (room?.x && room?.z) {
 }
 
 // ---------------------------------------------------------------- what moves
-const ways = []
+const paths = []
 for (const m of MOVES) {
   const b = B.find((b) => b.p.name === m.name)
   if (!b) {
@@ -105,48 +107,35 @@ for (const m of MOVES) {
   if (hit.size) bad.push(`${m.name} hits on its way: ${[...hit].join(', ')}`)
   if (m.kind === 'slide' && (m.speed > 3 || m.speed < 0.1)) hint.push(`${m.name}: ${m.speed} m/s. Automatic doors move with 0.4 to 0.7, lifts with 1 to 2.5`)
   if (m.kind === 'drive' && m.accel > 3) hint.push(`${m.name}: ${m.accel} m/s2 is too sudden. Trains 0.8 to 1.2, cars 1.5 to 2.5`)
-  ways.push({ i: b.i, path, text: `${m.name}: ${m.kind}${L ? `, ${L.toFixed(m.kind === 'swing' ? 2 : 1)} ${m.kind === 'swing' ? 'rad' : 'm'} in ${time.toFixed(1)} s` : ''}${m.trigger === 'near' ? `, when somebody comes within ${m.radius ?? 2} m` : ''}` })
+  paths.push({ i: b.i, path, text: `${m.name}: ${m.kind}${L ? `, ${L.toFixed(m.kind === 'swing' ? 2 : 1)} ${m.kind === 'swing' ? 'rad' : 'm'} in ${time.toFixed(1)} s` : ''}${m.trigger === 'near' ? `, when somebody comes within ${m.radius ?? 2} m` : ''}` })
 }
 
 // ---------------------------------------------------------------- can one walk to everything?
 const view = VIEWS[VIEW_KEYS[0]]
-const required = b => b.p.walkTo || /\b(bench|kiosk|counter|turnstile|ticket machine|vending machine|reception|entrance|exit|controls?)\b/i.test(b.p.name)
 for (const b of B) {
   if (b.p.through && b.y0 < 1.9 && b.y1 > 0.15 && !moving(b.p.name))
     bad.push(label(b) + ' occupies player height but uses through:true. Split the collision footprint around actual openings or raise it above the walking path.')
 }
-const g = 0.1,
-  nx = Math.ceil((R.x1 - R.x0) / g),
-  nz = Math.ceil((R.z1 - R.z0) / g),
-  shut = (x, z) => B.some((b) => !b.p.through && b.y0 < 1.9 && !moving(b.p.name) && x > b.x0 - 0.24 && x < b.x1 + 0.24 && z > b.z0 - 0.24 && z < b.z1 + 0.24),
-  free = new Uint8Array(nx * nz),
-  queue = []
-for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) free[j * nx + i] = shut(R.x0 + (i + 0.5) * g, R.z0 + (j + 0.5) * g) ? 0 : 1
-// Use the walker's actual entry point. A free cell elsewhere cannot rescue a blocked spawn.
-const [startX,startZ] = stepIn(view)
-const start = [Math.floor((startX - R.x0) / g), Math.floor((startZ - R.z0) / g)]
-const inside = (i, j) => i >= 0 && j >= 0 && i < nx && j < nz
-if (inside(...start) && free[start[1] * nx + start[0]]) {
-  queue.push(start)
-  free[start[1] * nx + start[0]] = 2
-  while (queue.length) {
-    const [i, j] = queue.pop()
-    for (const [u, v] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) if (inside(u, v) && free[v * nx + u] === 1) (free[v * nx + u] = 2), queue.push([u, v])
-  }
-  for (const b of B) {
-    if (!required(b) && (b.y0 > 0.4 || b.p.through || moving(b.p.name))) continue
-    const c = [(b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2]
-    if (!inside(Math.floor((c[0] - R.x0) / g), Math.floor((c[1] - R.z0) / g))) {
-      if (required(b)) bad.push(label(b) + ' is outside the walkable bounds')
-      continue
-    }
-    let near = false
-    for (let j = Math.floor((b.z0 - R.z0 - 0.6) / g); j <= (b.z1 - R.z0 + 0.6) / g && !near; j++) for (let i = Math.floor((b.x0 - R.x0 - 0.6) / g); i <= (b.x1 - R.x0 + 0.6) / g; i++) if (inside(i, j) && free[j * nx + i] === 2) { near = true; break }
-    if (!near) (required(b) ? bad : hint).push(`nobody can walk up to ${label(b)}`)
-  }
-  const cut = free.filter((v) => v === 1).length * g * g
-  if (cut > 1.5) hint.push(`${cut.toFixed(1)} m2 of the floor cannot be reached (dark in the plan)`)
-} else bad.push('visitor start is blocked. Give VIEW_KEYS[0] an open entry point. Preserve the measured first VIEWS camera.')
+const far = wish.filter((t) => /^no\b/i.test(t.reach ?? '')).map((t) => t.name.toLowerCase()),
+  walk = ways(B.map((b) => ({ ...b, name: label(b), kind: b.p.name, must: b.p.walkTo ?? (far.includes(b.p.name.toLowerCase()) ? false : undefined), open: !!b.p.through || !!moving(b.p.name) })), R, stepIn(view)),
+  { free, nx, nz, g } = walk
+bad.push(...walk.bad)
+hint.push(...walk.hint)
+// keys 2 to 9 put the visitor at the other views: none of them may be a gap without a way out
+for (const n of VIEW_KEYS.slice(1)) {
+  const v = VIEWS[n], [x, z] = stepIn(v)
+  if (v.pos[1] > 2.3 || x < R.x0 || x > R.x1 || z < R.z0 || z > R.z1) continue
+  let out = false
+  for (let j = 0; j < nz && !out; j++) for (let i = 0; i < nx; i++) if (free[j * nx + i] === 2 && Math.hypot(R.x0 + (i + 0.5) * g - x, R.z0 + (j + 0.5) * g - z) < 0.3) { out = true; break }
+  // only the measured camera of the photograph may stand where nobody can walk, if visitors enter elsewhere
+  if (!out) (n === Object.keys(VIEWS)[0] ? hint : bad).push(`view "${n}" in src/config.ts stands at x ${x.toFixed(2)}, z ${z.toFixed(2)}, where one cannot walk away. Move its pos onto the light green floor of shots/plan.jpg`)
+}
+// the main picture was painted over the approved layout: what is large stays where it stands in it
+if (layoutFirst && existsSync('panel.json')) {
+  const off = movedAway(wish, B.map((b) => ({ ...b, name: b.p.name })))
+  for (const m of off) bad.push(m.text)
+  if (off.length) bad.push('Put them back in src/layout.ts. Must one really move? Then change panel.json, run npm run panel, paint again (npm run panel -- --paint), and take the new places. Something small is in the way: move the small thing')
+}
 
 // ---------------------------------------------------------------- the order: what carries comes before what is carried
 const kind = (b) => (b.y0 < 0.03 ? 0 : b.y1 > H - 0.06 ? 3 : B.some((o) => o !== b && over(o, b, 0) && b.y0 > o.y0 - 0.01 && b.y0 < o.y1 + 0.04) ? 1 : 2),
@@ -214,7 +203,7 @@ const b = await launch(),
       return c.toDataURL('image/jpeg', 0.9)
     },
     {
-      B, R, H, ways, view: { pos: view.pos, look: view.look }, free: [...free], nx, nz, g,
+      B, R, H, ways: paths, view: { pos: view.pos, look: view.look }, free: [...free], nx, nz, g,
       list: [
         'ORDER OF BUILDING (blue = grey block, green = ready, yellow = raised, orange = moves)',
         ...order.flatMap((b, i) => {
@@ -225,7 +214,7 @@ const b = await launch(),
             ...(same[0] !== b ? [] : [`  ${same.length > 1 ? `${same.slice(0, 6).map((o) => o.i + 1).join(',')}${same.length > 6 ? '...' : ''} ${b.p.name}  (${same.length} times)` : `${label(b)}   x ${n(b.p.x)} z ${n(b.p.z)}`}${b.y0 ? ' y ' + n(b.y0) : ''}   ${b.p.size.map(n).join(' x ')} m${b.p.ready ? '   ready' : ''}`]),
           ]
         }),
-        ...(ways.length ? ['moves', ...ways.map((v) => '  ' + v.text)] : []),
+        ...(paths.length ? ['moves', ...paths.map((v) => '  ' + v.text)] : []),
       ],
     },
   )
@@ -235,7 +224,7 @@ for (const [i, n] of [...new Set(order.map((o) => o.p.name))].entries()) {
   const same = order.filter((o) => o.p.name === n)
   console.log(`${String(i + 1).padStart(2)}. ${n}${same.length > 1 ? `  x${same.length}` : ''}   ${title[kind(same[0])]}${same[0].p.ready ? '   ready' : ''}`)
 }
-for (const v of ways) console.log('moves  ' + v.text)
+for (const v of paths) console.log('moves  ' + v.text)
 for (const m of hint) console.log('look  ' + m)
 for (const m of bad) console.log('FAIL  ' + m)
 record('plan', !bad.length, { signature: routeStamp(), hint, order: [...new Set(order.map((o) => o.p.name))], bad })

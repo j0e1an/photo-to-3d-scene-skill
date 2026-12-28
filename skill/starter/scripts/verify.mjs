@@ -77,6 +77,7 @@ for (const [name, args] of [
   ['light', ['lint:probes']],
   ['check', ['check']],
   ...(existsSync('panel.json') && existsSync('rough.mjs') && !existsSync('IMPROVE.md') ? [['judge', ['judge']]] : []),
+  ['walk', ['walk']],
   ['walkaround', ['walkaround']],
   ['stands', ['stands']],
   ['objects', ['objects', '--', '--new']],

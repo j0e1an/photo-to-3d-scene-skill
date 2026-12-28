@@ -14,6 +14,7 @@ import { findServer, run, upload } from './comfy.mjs'
 import { people, sense } from './sense.mjs'
 import { oddSizes } from './sizes.mjs'
 import { sideCams } from './cams.mjs'
+import { ways } from './ways.mjs'
 import { record, result } from './status.mjs'
 
 const KEPT = 0.25 // least part of the layout's edges that a painting must keep
@@ -36,6 +37,7 @@ room    the same metres as match.json; the main photograph looks towards -z. Wal
 size    [along x, height, along z] as it stands in the room.   at = [middle x, height of its FOOT above the floor, middle z]
 A window or door in a wall is a thin block (0.05) in front of that wall. A curtain or sliding door that is open: only the part that is there, a gathered curtain is 0.2 to 0.3 wide. Leave out things thinner than 5 cm (curtain rails, wires); name them in the look of the thing they belong to.
 colour  the REAL colour of the thing.   guess = no photograph shows where it is
+"reach": "no, staff only" = a visitor need not be able to walk up to it. Everything else that people use must be reachable; ways are 0.6 m wide or more
 "key": true = small, but everybody looks at it (a shower, a coffee machine): it gets the same care as the largest things`,
   shapes = `rough.mjs: one function for each thing, 3 to 20 simple shapes, so that everybody recognizes it at once. Whole examples: examples/bathroom in the folder of the skill.
 export default {
@@ -49,6 +51,7 @@ export default {
     k.bar([0, 0.15, -0.02], [0, 0.15, 0.024], 0.135, '#fafafa')
   },
 }
+PADDED THINGS ARE NEVER BOXES (the picture is painted over these shapes: a hard box becomes a hard box): k.sofa  k.armchair  k.soft (seat, mattress, pouf)  k.pillow
 Also: k.cyl  k.tube  k.ball  k.lathe  k.cloth (curtains)  k.vessel (bathtub, sink, crate)  k.leaves  - see scripts/rough-kit.mjs`,
   stop = (m) => {
     console.error(`STOP: ${m}\n\nThe form of panel.json:\n${form}\n\n${shapes}`)
@@ -107,6 +110,13 @@ if (layoutFirst) {
     if (x < R.x[0] + 0.1 || x > R.x[1] - 0.1 || z < R.z[0] + 0.1 || z > R.z[1] - 0.1 || y < 0.5 || y > R.h - 0.1) bad.push('the camera must stand inside the room')
     const inside = T.find((t) => num(t.at, 3) && num(t.size, 3) && Math.abs(x - t.at[0]) < t.size[0] / 2 + 0.15 && Math.abs(z - t.at[2]) < t.size[2] / 2 + 0.15 && y > t.at[1] - 0.1 && y < t.at[1] + t.size[1] + 0.1)
     if (inside) bad.push(`the camera stands in ${inside.name}`)
+    // BEFORE anything is painted: can a visitor walk here? Later the furniture must not move any more. A little more room than needed, for what is added later
+    if (!bad.length) {
+      const go = ways(T.map((t) => ({ name: t.name, x0: t.at[0] - t.size[0] / 2, x1: t.at[0] + t.size[0] / 2, z0: t.at[2] - t.size[2] / 2, z1: t.at[2] + t.size[2] / 2, y0: t.at[1], y1: t.at[1] + t.size[1], must: /^no\b/i.test(t.reach ?? '') ? false : undefined, open: /\bdoor\b/i.test(t.name) })), { x0: R.x[0], x1: R.x[1], z0: R.z[0], z1: R.z[1] }, [x, z], 0.02)
+      bad.push(...go.bad.map((f) => `NOT WALKABLE: ${f}`))
+      if (go.bad.length) bad.push('One cannot come to a thing on purpose (behind a counter, on the tracks)? "reach": "no, <why>" in its line')
+      else console.log(`Walkable: a visitor reaches ${go.reached.toFixed(1)} m2 and everything one uses`)
+    }
   }
 }
 if (bad.length) stop('correct these in panel.json:\n  ' + bad.join('\n  '))
@@ -158,6 +168,11 @@ const made = await page.evaluate(
       const b = new T.Box3().setFromObject(g), e = 0.04, [w, h, d] = t.size
       if (g.children.length < 2) wrong.push(`${t.name}: only one shape. What makes people recognize it? Add it`)
       if (b.min.x < -w / 2 - e || b.max.x > w / 2 + e || b.min.y < -e || b.max.y > h + e || b.min.z < -d / 2 - e || b.max.z > d / 2 + e) wrong.push(`${t.name}: its shapes reach x ${b.min.x.toFixed(2)}..${b.max.x.toFixed(2)}, y ${b.min.y.toFixed(2)}..${b.max.y.toFixed(2)}, z ${b.min.z.toFixed(2)}..${b.max.z.toFixed(2)}, but its size is ${t.size.join(' x ')}: x and z go from minus half to plus half, y starts at 0`)
+      if (/\b(sofa|couch|armchair|easy chair|lounge chair|pouf|ottoman|bean ?bag|cushion|pillow|mattress|bed)\b/i.test(t.name) && !/\b(table|lamp|frame|runner|tray|shelf|side)\b/i.test(t.name)) {
+        let padded = false
+        g.traverse((m) => (padded ||= m.isMesh && !['BoxGeometry', 'CylinderGeometry'].includes(m.geometry.type)))
+        if (!padded) wrong.push(`${t.name}: a padded thing made of hard boxes. The picture is painted over it and the room is measured against that picture. Use k.sofa, k.armchair, k.soft or k.pillow`)
+      }
       const s = b.getSize(new T.Vector3())
       if (s.x < w * 0.7 - e || s.y < h * 0.7 - e || s.z < d * 0.7 - e) wrong.push(`${t.name}: its shapes are only ${[s.x, s.y, s.z].map((v) => v.toFixed(2)).join(' x ')}, but its size is ${t.size.join(' x ')}. One of them is wrong`)
       g.name = t.name

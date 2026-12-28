@@ -26,6 +26,8 @@ export function movers(): Moving[] {
     return { name: m.name, b, bake: m.kind !== 'drive', shadow: m.shadow }
   })
 }
+/** as in scripts/ways.mjs: up to this height one walks over a thing */
+export const FLAT = 0.06
 const boxes = new Map<string, Obstacle>(),
   at: Record<string, number> = {},
   since: Record<string, number> = {}

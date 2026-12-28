@@ -28,6 +28,11 @@ function listen(make) {
     vessel: (w, h, d, c, rim = 0.06, deep = h * 0.8, x = 0, y = 0, z = 0, o = { roughness: 0.15 }) => pieces.push({ t: 'vessel', w, h, d, c: hexOf(c), rim, deep, x, y, z, o }),
     cloth: (w, h, c) => stay.push(hexOf(c)),
     leaves: (w, h, d, c) => stay.push(hexOf(c)),
+    // padded things keep their stuffed shape: the kernel would make hard blocks of them
+    soft: (w, h, d, c) => stay.push(hexOf(c)),
+    pillow: (w, h, c) => stay.push(hexOf(c)),
+    sofa: (w, h, d, c, o = {}) => stay.push(...[c, o.cushions ?? c, o.legs === undefined ? '#5a4030' : o.legs].filter(Boolean).map(hexOf)),
+    armchair: (...a) => known.sofa(...a),
   }
   let own = false // it uses three.js directly: that cannot be written down
   const dummy = () => new Proxy(function () {}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : dummy()), set: () => ((own = true), true), apply: dummy, construct: dummy })
@@ -72,7 +77,7 @@ export async function startModels(only) {
       { need } = factOf(t)
     let list = pieces.filter((p) => !stay.includes(p.c))
     if (own || !list.length) {
-      left.push(`${t.name}: ${own ? 'its simple model uses three.js directly' : 'cloth, leaves or light'}, stays K.simple. Build on that in src/objects.ts`)
+      left.push(`${t.name}: ${own ? 'its simple model uses three.js directly' : 'cloth, padding, leaves or light'}, stays K.simple. Build on that in src/objects.ts`)
       continue
     }
     const L = [],
@@ -146,7 +151,7 @@ ${[...L, ...extra].join('\n')}
     }
     const src = readFileSync('src/objects.ts', 'utf8'),
       others = [...new Set(pieces.map((p) => p.c))].filter((c) => !stay.includes(c)),
-      line = `  '${t.name}': (b) => {\n${stay.length ? `    K.simple(b, '${t.name}', { ${others.map((c) => `'${c}': null`).join(', ')} }) // only its cloth, leaves or light\n` : ''}    K.model(b, '${id}', 0, 0, 0) // models/${id}.cad.mjs\n  },\n`,
+      line = `  '${t.name}': (b) => {\n${stay.length ? `    K.simple(b, '${t.name}', { ${others.map((c) => `'${c}': null`).join(', ')} }) // only its cloth, padding, leaves or light\n` : ''}    K.model(b, '${id}', 0, 0, 0) // models/${id}.cad.mjs\n  },\n`,
       head = src.match(/export const OBJECTS[^\n]*= \{\n/)
     const has = [`'${t.name}':`, `"${t.name}":`, `\n  ${t.name}:`].some((q) => src.split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n').includes(q))
     // the starter leaves the import as a comment

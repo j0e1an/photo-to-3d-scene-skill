@@ -3,6 +3,27 @@
 import { repeat, terraces, bay } from './architecture.mjs'
 import * as T from 'three'
 export const chrome = { metalness: 0.6, roughness: 0.25 }
+/** A padded body: rounded all round, and its faces bulge like stuffed cloth. It fills w x h x d exactly. puff 0 = flat faces, 0.3 = full cushion */
+function padded(w, h, d, round, puff, N = 12) {
+  const g = new T.BoxGeometry(2, 2, 2, N, N, N), p = g.attributes.position, half = [w / 2, h / 2, d / 2], r = Math.max(0.001, Math.min(round, ...half.map((v) => v * 0.98))), sums = new Map()
+  // a third of the grid lies in the rounded edge, whatever the size
+  const place = (u, a) => { const e = 1 - 4 / N, q = Math.abs(u), i = half[a] - r; return Math.sign(u) * (q <= e ? (q / e) * i : i + ((q - e) / (1 - e)) * r) }
+  for (let i = 0; i < p.count; i++) {
+    const u = [p.getX(i), p.getY(i), p.getZ(i)], v = u.map(place), inner = v.map((q, a) => Math.max(r - half[a], Math.min(half[a] - r, q))), n = v.map((q, a) => q - inner[a]), l = Math.hypot(...n) || 1,
+      s = inner.map((q, a) => q + (n[a] / l) * r)
+    // the middle of a face keeps the full size, towards the edges it goes back
+    const f = s.map((_, a) => { const [b, c] = [0, 1, 2].filter((k) => k !== a).map((k) => Math.min(1, Math.abs(s[k]) / half[k])); return 1 - puff * (1 - (1 - b ** 4) * (1 - c ** 4)) * (half[a] === Math.min(...half) ? 1 : 0.15) })
+    p.setXYZ(i, s[0] * f[0], s[1] * f[1], s[2] * f[2])
+  }
+  g.computeVertexNormals()
+  // one smooth skin over the six sides
+  const N3 = g.attributes.normal, key = (i) => [p.getX(i), p.getY(i), p.getZ(i)].map((q) => Math.round(q * 1e4)).join()
+  for (let i = 0; i < p.count; i++) { const k = key(i), s = sums.get(k) ?? [0, 0, 0]; s[0] += N3.getX(i); s[1] += N3.getY(i); s[2] += N3.getZ(i); sums.set(k, s) }
+  for (let i = 0; i < p.count; i++) { const s = sums.get(key(i)), l = Math.hypot(...s) || 1; N3.setXYZ(i, s[0] / l, s[1] / l, s[2] / l) }
+  g.type = 'PaddedGeometry'
+  return g
+}
+const TURN = { '+z': 0, '+x': Math.PI / 2, '-z': Math.PI, '-x': -Math.PI / 2 }
 export function kit(group) {
   const mat = (c, o = {}) => new T.MeshStandardMaterial({ color: c, roughness: 0.6, side: T.DoubleSide, ...o }),
     put = (g, c, x, y, z, o) => {
@@ -18,7 +39,49 @@ export function kit(group) {
       s.closePath()
       return s
     }
+  /** builds in a group whose front looks to +z, then turns the pieces to `face` */
+  const facing = (face, build) => {
+    if (!(face in TURN)) throw new Error(`face must be '+z', '-z', '+x' or '-x': where its front looks`)
+    const g = new T.Group(), m = new T.Matrix4().makeRotationY(TURN[face])
+    build(kit(g))
+    for (const c of [...g.children]) (c.applyMatrix4(m), group.add(c))
+  }
   const k = {
+    /** padded block: seat, back, mattress, pouf. x, z = middle, y = underside. round = radius of its edges, puff = how much it bulges (0 to 0.3) */
+    soft: (w, h, d, c, x = 0, y = 0, z = 0, { round = Math.min(w, h, d) * 0.35, puff = 0.1 } = {}) => put(padded(w, h, d, round, puff), c, x, y + h / 2, z, { roughness: 0.95 }),
+    /** loose cushion that stands on its lower edge and leans back. face = where its front looks, lean and turn in radians. It fits into a space of about w x h x (thick + 0.3 h) */
+    pillow: (w, h, c, x = 0, y = 0, z = 0, { thick = 0.14, face = '+z', lean = 0.25, turn = 0 } = {}) => {
+      const g = padded(w, h, thick, thick * 0.42, 0.62), p = g.attributes.position
+      // the seams between the corners draw in a little
+      for (let i = 0; i < p.count; i++) { const u = (p.getX(i) / w) * 2, v = (p.getY(i) / h) * 2; p.setX(i, p.getX(i) * (1 - 0.07 * (1 - v * v))); p.setY(i, p.getY(i) * (1 - 0.07 * (1 - u * u))) }
+      g.rotateX(-lean)
+      g.rotateY(TURN[face] + turn)
+      g.computeBoundingBox()
+      g.translate(0, -g.boundingBox.min.y, 0)
+      return put(g, c, x, y, z, { roughness: 0.95 })
+    },
+    /**
+     * a whole sofa in w x h x d (directions of the room, middle at 0). face = where one looks who sits on it.
+     * seats: number of seat cushions; arms: 'round' | 'slim' | 'none'; back: 'cushions' | 'tight'; seat = height of the seat; legs = colour of the legs, null = down to the floor; leg = their height
+     */
+    sofa: (w, h, d, c, { face = '+z', seats = 3, arms = 'round', back = 'cushions', seat = Math.min(0.44, h * 0.55), legs = '#5a4030', leg = 0.12, cushions = c } = {}) => {
+      const side = face[1] === 'x', W = side ? d : w, D = side ? w : d
+      facing(face, (q) => {
+        const foot = legs ? leg : 0.02, a = arms === 'none' ? 0 : arms === 'slim' ? Math.min(0.1, W * 0.12) : Math.min(0.2, W * 0.17), thick = Math.min(0.17, (seat - foot) * 0.55), base = seat - thick * 0.9 - foot, bd = Math.min(0.2, D * 0.24), inW = W - 2 * a, one = inW / seats
+        if (legs) for (const x of [-1, 1]) for (const z of [-1, 1]) q.cyl(0.016, foot + 0.02, legs, x * (W / 2 - 0.09), 0, z * (D / 2 - 0.09), {}, 0.024)
+        q.soft(W - (a ? 0.02 : 0), base, D - 0.03, c, 0, foot, 0, { round: 0.03, puff: 0.02 })
+        q.soft(W - (a ? a * 0.6 : 0), h - foot - 0.02 - (back === 'cushions' ? 0.06 : 0), bd, c, 0, foot + 0.02, -D / 2 + bd / 2, { round: bd * 0.42, puff: 0.06 })
+        for (let i = 0; i < seats; i++) {
+          const x = -inW / 2 + one * (i + 0.5)
+          q.soft(one - 0.008, thick, D - bd - 0.01, cushions, x, seat - thick, bd / 2, { round: thick * 0.4, puff: 0.14 })
+          if (back === 'cushions') q.pillow(one - 0.02, h - seat + 0.01, cushions, x, seat - 0.02, -D / 2 + bd + Math.min(0.1, D * 0.11), { thick: Math.min(0.2, D * 0.23), lean: 0.16 })
+        }
+        const top = arms === 'slim' ? seat + 0.16 : seat + 0.19
+        if (a) for (const s of [-1, 1]) q.soft(a, Math.min(h * 0.85, top) - foot, D, c, s * (W / 2 - a / 2), foot, 0, { round: a * (arms === 'round' ? 0.48 : 0.3), puff: 0.05 })
+      })
+    },
+    /** one seat, on visible legs; same words as k.sofa */
+    armchair: (w, h, d, c, o = {}) => k.sofa(w, h, d, c, { seats: 1, back: 'tight', leg: 0.17, ...o }),
     repeat,
     bay: spec => bay(k.box,spec),
     stadiumStand: spec => terraces(k.box,spec),

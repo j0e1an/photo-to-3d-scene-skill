@@ -33,9 +33,21 @@ export class Walker {
   view(name: string | View, exact = false) {
     const v: View = typeof name === 'string' ? (VIEWS[name] ?? VIEWS[VIEW_KEYS[0]]) : name,
       d = new THREE.Vector3(...v.look).sub(new THREE.Vector3(...v.pos))
-    const [x, z] = exact ? [v.pos[0], v.pos[2]] : stepIn(v)
-    this.pos.set(x, 0, z)
+    let [x, z] = exact ? [v.pos[0], v.pos[2]] : stepIn(v)
     this.floorY = floorAt(x, z, v.pos[1] - EYE) ?? 0
+    // the camera stood against a wall or over a table: a visitor who starts there could never move. Begin at the nearest free place
+    if (!exact && this.ground(x, z) === null)
+      search: for (let r = 0.05; r <= 1.5; r += 0.05)
+        for (let i = 0, n = Math.ceil(r * 60); i < n; i++) {
+          const u = x + r * Math.cos((i / n) * 2 * Math.PI),
+            w = z + r * Math.sin((i / n) * 2 * Math.PI)
+          if (this.ground(u, w) === null) continue
+          x = u
+          z = w
+          break search
+        }
+    this.pos.set(x, 0, z)
+    this.floorY = floorAt(x, z, this.floorY) ?? 0
     this.eye = v.pos[1] - this.floorY
     this.free = this.eye
     this.yaw = Math.atan2(-d.x, -d.z)

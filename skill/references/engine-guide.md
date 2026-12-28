@@ -136,7 +136,8 @@ Three lists make the scene. Each is changed on its own.
 { name: 'wall clock', x: 0, z: -4.96, y: 2.1, size: [0.3, 0.3, 0.06], ready: false },
 ```
 
-- `K.placeAll(b, solid)` in `buildStatic()` puts all of it into the scene and makes it solid. `through: true` for what one walks under or over.
+- `K.placeAll(b, solid)` in `buildStatic()` puts all of it into the scene and makes it solid, except what is 6 cm high or less (rugs, mats, lines). `through: true` for what one walks under.
+- `npm run walk` sends the real walker through the built room. Furniture and doors must be reachable; `walkTo: false` for what a visitor need not reach (behind a counter), `walkTo: true` for anything else that must be.
 - The same name may stand in many places, each with its own line. An object may be made of smaller ones: `b.at(x, y, z, ry, () => OBJECTS['cup'](b))`.
 - `npm run plan` needs `ROOM` or `ENV` to be the inside of the room. Things on a wall touch it (12 cm at most); things that hang include their rods up to the ceiling.
 
