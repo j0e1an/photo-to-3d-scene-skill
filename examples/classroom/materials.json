@@ -1,0 +1,372 @@
+[
+ {
+  "id": 1,
+  "on": "the building|#ece7dd",
+  "m2": 227.9,
+  "where": "upright (wall, front)",
+  "is": "paint",
+  "said": "paint"
+ },
+ {
+  "id": 3,
+  "on": "the building|#8a6240",
+  "m2": 133,
+  "where": "all sides",
+  "is": "parquet wood floor",
+  "said": "parquet wood floor",
+  "found": [
+   "acg_WoodFloor051",
+   "acg_WoodFloor043",
+   "acg_WoodFloor040",
+   "acg_WoodFloor041",
+   "acg_WoodFloor007",
+   "acg_WoodFloor039",
+   "acg_WoodFloor064",
+   "acg_WoodFloor044",
+   "acg_WoodFloor052",
+   "acg_WoodFloor034",
+   "herringbone_parquet",
+   "acg_WoodFloor035"
+  ],
+  "scan": "acg_WoodFloor007",
+  "mean": [
+   131,
+   96,
+   63
+  ],
+  "pattern": 0.097,
+  "motif": 0,
+  "strain": 0,
+  "scale": 0.55
+ },
+ {
+  "id": 4,
+  "on": "the building|#a9885d",
+  "m2": 22.6,
+  "where": "upright (wall, front)",
+  "is": "paint"
+ },
+ {
+  "id": 5,
+  "on": "the building|#d6d0c2",
+  "m2": 10.8,
+  "where": "upright (wall, front)",
+  "is": "painted wood sliding door",
+  "said": "painted wood sliding door",
+  "found": [
+   "acg_PaintedWood008C",
+   "dark_paneled_wood",
+   "wooden_panels",
+   "acg_Wood051",
+   "acg_Wood049",
+   "wood_table_001",
+   "acg_WoodFloor051",
+   "acg_Wood066",
+   "wood_floor",
+   "acg_Wood026",
+   "acg_Wood058",
+   "acg_Wood027"
+  ],
+  "scan": "acg_Wood049",
+  "mean": [
+   122,
+   98,
+   77
+  ],
+  "pattern": 0.078,
+  "motif": 0,
+  "strain": 1.84
+ },
+ {
+  "id": 6,
+  "on": "student chair|#c19a67",
+  "m2": 13.1,
+  "where": "all sides",
+  "is": "paint"
+ },
+ {
+  "id": 7,
+  "on": "the building|#f3f2ee",
+  "m2": 10.5,
+  "where": "upright (wall, front)",
+  "is": "paint"
+ },
+ {
+  "id": 8,
+  "on": "blackboard|#2f5d46",
+  "m2": 7.5,
+  "where": "upright (wall, front)",
+  "is": "paint"
+ },
+ {
+  "id": 9,
+  "on": "the building|#f4f3ef",
+  "m2": 6.1,
+  "where": "upright (wall, front)",
+  "is": "paint"
+ },
+ {
+  "id": 10,
+  "on": "fluorescent light|#dfe1e2",
+  "m2": 5.5,
+  "where": "all sides",
+  "is": "paint"
+ },
+ {
+  "id": 11,
+  "on": "bulletin board|#8f6f45",
+  "m2": 6.7,
+  "where": "upright (wall, front)",
+  "is": "paint"
+ },
+ {
+  "id": 12,
+  "on": "bulletin board|#5d8a5a",
+  "m2": 5.9,
+  "where": "upright (wall, front)",
+  "is": "paint"
+ },
+ {
+  "id": 13,
+  "on": "teacher desk|#8a6a45",
+  "m2": 4.4,
+  "where": "upright (wall, front)",
+  "is": "paint"
+ },
+ {
+  "id": 14,
+  "on": "transom band|#a9885d",
+  "m2": 4,
+  "where": "all sides",
+  "is": "paint"
+ },
+ {
+  "id": 15,
+  "on": "teacher desk|#b9874f",
+  "m2": 2.1,
+  "where": "all sides",
+  "is": "paint"
+ },
+ {
+  "id": 16,
+  "on": "waste bin|#7d8286",
+  "m2": 1.7,
+  "where": "upright (wall, front)",
+  "is": "paint"
+ },
+ {
+  "id": 17,
+  "on": "teacher desk|#9c7b4e",
+  "m2": 0.5,
+  "where": "upright (wall, front)",
+  "is": "paint"
+ },
+ {
+  "id": 18,
+  "on": "the building|#dcdcd6",
+  "m2": 0.4,
+  "where": "all sides",
+  "is": "paint"
+ },
+ {
+  "id": 19,
+  "on": "teacher chair|#c19a67",
+  "m2": 0.4,
+  "where": "all sides",
+  "is": "paint"
+ },
+ {
+  "id": 20,
+  "on": "waste bin|#6b7074",
+  "m2": 0.3,
+  "where": "all sides",
+  "is": "paint"
+ },
+ {
+  "id": 21,
+  "on": "globe|#4e7f96",
+  "m2": 0.3,
+  "where": "upright (wall, front)",
+  "is": "paint"
+ },
+ {
+  "id": 22,
+  "on": "bulletin board|#f7f5ee",
+  "m2": 0.2,
+  "where": "upright (wall, front)",
+  "is": "paint"
+ },
+ {
+  "id": 23,
+  "on": "bulletin board|#f4f2e9",
+  "m2": 0.2,
+  "where": "upright (wall, front)",
+  "is": "paint"
+ },
+ {
+  "id": 24,
+  "on": "globe|#8a6a45",
+  "m2": 0.1,
+  "where": "all sides",
+  "is": "paint"
+ },
+ {
+  "id": 25,
+  "on": "bulletin board|#f2ead6",
+  "m2": 0.2,
+  "where": "upright (wall, front)",
+  "is": "paint"
+ },
+ {
+  "id": 26,
+  "on": "bulletin board|#f0e4e6",
+  "m2": 0.1,
+  "where": "upright (wall, front)",
+  "is": "paint"
+ },
+ {
+  "id": 27,
+  "on": "bulletin board|#eef0ec",
+  "m2": 0.1,
+  "where": "upright (wall, front)",
+  "is": "paint"
+ },
+ {
+  "id": 28,
+  "on": "globe|#9c8a5f",
+  "m2": 0.1,
+  "where": "upright (wall, front)",
+  "is": "paint"
+ },
+ {
+  "id": 29,
+  "on": "bulletin board|#e8ebef",
+  "m2": 0.1,
+  "where": "upright (wall, front)",
+  "is": "paint"
+ },
+ {
+  "id": 30,
+  "on": "bulletin board|#e5d9c8",
+  "m2": 0.1,
+  "where": "upright (wall, front)",
+  "is": "paint"
+ },
+ {
+  "id": 31,
+  "on": "notice board|#8f6f45",
+  "m2": 1.8,
+  "where": "upright (wall, front)",
+  "is": "paint"
+ },
+ {
+  "id": 32,
+  "on": "notice board|#5d8a5a",
+  "m2": 1.4,
+  "where": "upright (wall, front)",
+  "is": "paint"
+ },
+ {
+  "id": 33,
+  "on": "notice board|#f7f5ee",
+  "m2": 0.1,
+  "where": "upright (wall, front)",
+  "is": "paint"
+ },
+ {
+  "id": 34,
+  "on": "notice board|#f4f2e9",
+  "m2": 0.1,
+  "where": "upright (wall, front)",
+  "is": "paint"
+ },
+ {
+  "id": 35,
+  "on": "notice board|#f2ead6",
+  "m2": 0.1,
+  "where": "upright (wall, front)",
+  "is": "paint"
+ },
+ {
+  "id": 36,
+  "on": "notice board|#f0e4e6",
+  "m2": 0.1,
+  "where": "upright (wall, front)",
+  "is": "paint"
+ },
+ {
+  "id": 37,
+  "on": "notice board|#eef0ec",
+  "m2": 0.1,
+  "where": "upright (wall, front)",
+  "is": "paint"
+ },
+ {
+  "id": 38,
+  "on": "notice board|#e8ebef",
+  "m2": 0.1,
+  "where": "upright (wall, front)",
+  "is": "paint"
+ },
+ {
+  "id": 40,
+  "on": "the building|#f0efe9",
+  "m2": 151.2,
+  "where": "all sides",
+  "is": "acoustic ceiling tiles",
+  "said": "acoustic ceiling tiles",
+  "found": [
+   "acg_Tiles107",
+   "acg_Tiles040",
+   "acg_Tiles036",
+   "acg_Tiles074",
+   "acg_Tiles078",
+   "acg_Tiles002"
+  ],
+  "scan": "acg_Tiles107",
+  "mean": [
+   251,
+   251,
+   251
+  ],
+  "pattern": 0.032,
+  "motif": 0,
+  "strain": 0,
+  "scale": 0.35
+ },
+ {
+  "id": 41,
+  "on": "slippers|#efece4",
+  "m2": 0.2,
+  "where": "all sides",
+  "is": "paint"
+ },
+ {
+  "id": 42,
+  "on": "slippers|#33475c",
+  "m2": 0.1,
+  "where": "all sides",
+  "is": "paint"
+ },
+ {
+  "id": 44,
+  "on": "desk hook|#8b8f92",
+  "m2": 0.4,
+  "where": "upright (wall, front)",
+  "is": "paint"
+ },
+ {
+  "id": 46,
+  "on": "desk hook|#767a7d",
+  "m2": 0.2,
+  "where": "all sides",
+  "is": "paint"
+ },
+ {
+  "id": 47,
+  "on": "desk hook|#6f7376",
+  "m2": 0,
+  "where": "upright (wall, front)",
+  "is": "paint"
+ }
+]

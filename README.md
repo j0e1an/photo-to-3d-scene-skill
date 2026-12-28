@@ -29,10 +29,15 @@ Then ask for a scene:
 | Scene | Built by | More |
 | --- | --- | --- |
 | **Modern home kitchen** (picture above) | Qwen 3.8 Flash Next in 19.5 minutes, then improved by Claude Opus 5.6 | [Prompt, code and who made what](examples/kitchen) · [Download the scene](https://github.com/j0e1an/photo-to-3d-scene-skill/releases/tag/kitchen-example) |
+| **Japanese high school classroom** | Qwen 3.8 Flash Next: first version alone in about 27 minutes, then changes asked for by a person | [Prompt, code and who made what](examples/classroom) · [Download the scene](https://github.com/j0e1an/photo-to-3d-scene-skill/releases/tag/classroom-example) |
 | **Olympic tennis court** | Qwen 3.8 Flash Next alone, in about two hours, with an early version of the skill | [About the court](docs/tennis-court.md) |
 | **Tokyo subway station** | Claude Opus 5.6 | [Run it, controls, how it is made](docs/station.md) |
 
 All pictures are unretouched captures of the running scenes.
+
+**Japanese high school classroom**
+
+![A classroom with rows of desks, a green board and school bags, by day and in the evening](https://cdn.jsdelivr.net/gh/j0e1an/photo-to-3d-scene-skill@SHA/docs/sheet-classroom.jpg)
 
 **Olympic tennis court**
 
@@ -90,7 +95,7 @@ Scanned materials and skies come from Poly Haven and ambientCG, people from [Mic
 | Folder | Contents |
 | --- | --- |
 | [`skill/`](skill) | The skill itself. This is all you need to install |
-| [`examples/kitchen/`](examples/kitchen) | Prompt, code and models of the kitchen |
+| [`examples/`](examples) | Prompt, code and models of the kitchen and the classroom |
 | [`docs/`](docs) | Pictures, and the pages about the tennis court and the station |
 | `src/`, `public/`, `scripts/` | The subway station |
 

@@ -1,0 +1,110 @@
+{
+  "name": "rubber plant",
+  "photo": "refs/10.jpg",
+  "height": 0.3,
+  "heightFrom": "succulentsbox product: Ficus elastica Burgundy in 10.5cm nursery pot; pot scale in photo gives ~0.30m total",
+  "subject": [
+    3,
+    9,
+    93,
+    80
+  ],
+  "parts": [
+    {
+      "name": "leaves",
+      "madeOf": "green burgundy",
+      "where": [
+        4,
+        10,
+        92,
+        62
+      ],
+      "is": "leaves",
+      "grows": "single",
+      "form": "oval",
+      "show": [
+        {
+          "from": [
+            44,
+            28
+          ],
+          "to": [
+            6,
+            16
+          ],
+          "width": 9
+        },
+        {
+          "from": [
+            60,
+            32
+          ],
+          "to": [
+            94,
+            18
+          ],
+          "width": 11
+        },
+        {
+          "from": [
+            47,
+            28
+          ],
+          "to": [
+            24,
+            26
+          ],
+          "width": 8
+        },
+        {
+          "from": [
+            54,
+            41
+          ],
+          "to": [
+            92,
+            43
+          ],
+          "width": 9
+        }
+      ]
+    },
+    {
+      "name": "pot",
+      "madeOf": "white plastic",
+      "where": [
+        37,
+        52,
+        29,
+        37
+      ],
+      "is": "round",
+      "hollow": true,
+      "depth": 1
+    },
+    {
+      "name": "stem",
+      "madeOf": "red bark",
+      "is": "tube",
+      "points": [
+        [
+          50,
+          60
+        ],
+        [
+          51,
+          50
+        ],
+        [
+          50,
+          42
+        ],
+        [
+          51,
+          30
+        ]
+      ],
+      "thick": 1.5
+    }
+  ]
+}
