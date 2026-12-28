@@ -292,7 +292,7 @@ The quickest way to a believable plant, pot, vase, bottle, bowl, lamp, kettle or
 - One photograph shows one side. The other sides are made up: turned parts stay round, plants grow all round.
 - Marks compare one side only. OPEN look.jpg and look at the lower picture, which is another side.
 - Not for chairs, machines or anything with many straight edges: scan or `npm run cad`.
-- The engine (Prisma, Apache-2.0) is fetched and built once, about 1 minute, into the cache folder of the user. Without a C++ compiler it uses a portable one through `uv`.
+- The engine, [Prisma](https://github.com/Mdx2025/prisma-render) by MDX (Apache-2.0), is fetched and built once, about 1 minute, into the cache folder of the user. Without a C++ compiler it uses a portable one through `uv`.
 
 ## Models made from a picture
 

@@ -34,7 +34,12 @@ List the 12 to 25 things of this room: the large ones, the lamps, and what makes
   npm run find -- model "bar stool" "dining table" "pendant light" "plant" "bowl" "kettle"      (one or two common words each; ${(found?.searches ?? []).filter((s) => s.startsWith('model')).length} searches so far, 10 or more are needed)
 OPEN downloads/sheet.jpg after each command. Take what fits together in ONE style and age; nothing worn or antique in a modern room. The size is printed: does it fit?
   npm run add -- model <id> <id> <id>        all at once; ${models} so far
-Nothing fitting for a thing after two words? You draw it in step 4. Fitted cabinets, wardrobes, sinks, ovens, fridges, taps, hoods: do not search long, rough.mjs has them ready.`)
+The order for EVERY thing:  1. a finished model (find)   2. no model, but photographs of it exist: build it out of ONE photograph (photo3d), a few minutes   3. only then draw it (step 4).
+photo3d is for plants (always a large one), vases, pots, bowls, bottles, lamps, kettles, fruit, figures: everything round, grown or soft, and kitchen machines with a smooth body (stand mixer, coffee maker): give each body its "outline", then it becomes smooth. Not for cabinets, shelves and chairs, those are straight boards: draw them.
+  npm run refs -- "rubber plant in pot white background"      OPEN refs/sheet.jpg, choose a photograph with the WHOLE thing from the side on a quiet background, for example 07
+  npm run evidence -- 07=detail      then   npm run photo3d -- "rubber plant" --photo=refs/07.jpg      and do what it says until PASS. Its model has the id  rubber_plant
+Several things: name them all in one photo3d command, then  npm run photo3d -- --all
+Nothing fitting for another thing after two words? You draw it in step 4. Fitted cabinets, wardrobes, sinks, ovens, fridges, taps, hoods: do not search long, rough.mjs has them ready.`)
 
 const plan = read('room.json'), shapes = read('rough.mjs'), digest = createHash('sha256').update(plan).update(shapes).digest('hex'), room = result('room')
 if (!room?.ok || room.digest !== digest) say('4 of 7: the room, in one file', `
@@ -43,7 +48,7 @@ ${room && !room.ok ? 'The last run said: ' + String(room.why ?? '').slice(0, 900
    Leave ways of 0.8 m or more. Every wish: ${line('Wishes')}
    Say for every surface what it is MADE OF ("is"): floor, doors, worktops, fronts. Real materials make the room; "paint" only for smooth lacquer and walls.
 2. rough.mjs: only the things without a model.  export default { 'base cabinets': (k, [w, h, d]) => k.cabinets(w, h, d, { units: ['drawers', ['sink', 0.8], ['dishwasher', 0.6], ['hob', 0.6], 'doors'], front: '#dfe3dc', top: '#efeeea' }) }
-   Ready: k.cabinets (kitchens, islands, wardrobes, washstands; also tall ones: 'fridge', 'oven'), k.hood, k.tap, k.sofa, k.armchair, k.soft, k.pillow, k.cloth (curtains), k.vessel (bath, basin), k.leaves, and k.box k.cyl k.bar k.tube k.lathe. All words: scripts/rough-kit.mjs
+   Ready: k.cabinets (kitchens, islands, wardrobes, washstands; also tall ones: 'fridge', 'oven'), k.hood, k.tap, k.sofa, k.armchair, k.soft, k.pillow, k.cloth (curtains), k.vessel (bath, basin), and k.box k.cyl k.bar k.tube k.lathe. All words: scripts/rough-kit.mjs
    k.cabinets makes the sink with its basin and tap, the hob and the oven itself: choose its colours, do not rebuild them. A lamp glows with { emissive: '#ffe9c8', emissiveIntensity: 1.5 }.
    This is all you need: do not read the engine files.
    A finished model beats a drawn thing. Do not draw what step 3 could find.
@@ -56,7 +61,7 @@ if (rounds.length < 3) {
   say(`5 of 7: look and improve, round ${n} of 3`, `
 ${n === 1 ? 'OPEN shots/01-hero-day.png' : 'Run:  npm run try -- 01 02 03 04     and OPEN all four pictures in shots/'} as a strict stranger would. Look for ALL of these, then change everything in one go:
   - a thing that looks wrong: turned to the wrong side, too large, through another one, a plain box${n === 1 ? '   (a model shows its back? "turn" by 180)' : ''}
-  - a drawn plant, fruit or cushion: it looks like a toy. Take scanned ones (npm run find -- model "potted plant"), rather several small ones
+  - a drawn plant, fruit or cushion: it looks like a toy. Take a scanned one (npm run find) or build it out of a photograph (npm run photo3d, step 3)
   - a surface that looks false: wrong material, too large pattern, too dark, plastic. OPEN downloads/materials.jpg:  npm run materials -- --pick 3=B   or  --scale 3=0.5
   - an empty place: bare worktops, bare walls, an empty corner, no plant, nothing on the table. People live here: add things (npm run find, "on": "...")
   - colours that do not belong together (quiet materials and ONE accent colour that comes back two or three times), light that is too dark or yellow ("downlights": 0 to 2)
@@ -70,5 +75,5 @@ ALL STEPS DONE
 STEP 7 of 7: tell the user, in their language and in short sentences:
   - how to walk in it:  npm run dev  in ${process.cwd()}  and the address it prints (W A S D and the mouse; key T = evening)
   - show shots/01-hero-day.png and the others
-  - which things are finished models (CREDITS.md must stay with the project) and which you drew yourself
+  - which things are finished models, which were built out of photographs (with Prisma by MDX, github.com/Mdx2025/prisma-render) and which you drew yourself. CREDITS.md must stay with the project
   - honestly: what is not good yet`)

@@ -85,7 +85,8 @@ for (const t of r.things ?? []) {
     foot = [own[0] * c + own[2] * s, own[1], own[0] * s + own[2] * c]
   } else {
     if (!(Array.isArray(t.size) && t.size.length === 3 && t.size.every((v) => v > 0))) { bad.push(`${n}: no model, so it needs "size": [along x, height, along z]`); continue }
-    if (!drawn(t.shape ?? n)) bad.push(`${n}: no model and no function '${t.shape ?? n}' in rough.mjs`)
+    if (/\b(plants?|tree|palm|fern|ficus|monstera|cactus|succulent|flowers?|bouquet|herbs?)\b/i.test(n) && !/\b(stand|shelf|table|box|pot|picture)\b/i.test(n)) bad.push(`${n}: a drawn plant looks like a toy. Build it out of a photograph:  npm run refs -- "${n} white background" , npm run evidence -- NN=detail , npm run photo3d -- "${n}" --photo=refs/NN.jpg , then "model": "<its id>". Or a scanned one: npm run find -- model "potted plant"`)
+    else if (!drawn(t.shape ?? n)) bad.push(`${n}: no model and no function '${t.shape ?? n}' in rough.mjs`)
     if (t.turn) bad.push(`${n}: "turn" is only for models. Draw it in rough.mjs as it stands in the room (k.cabinets, k.sofa: face)`)
     own = foot = t.size
   }

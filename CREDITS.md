@@ -13,6 +13,8 @@ All geometry, shaders, signage layouts, audio and the light baker are original t
 - Shinjuku (Shinjuku258)
 - Whiskey (Lagavulin 16) im Centrale in Tübingen
 
+**Objects out of a photograph** (`npm run photo3d`): shaped and pictured with the [Prisma Engine](https://github.com/Mdx2025/prisma-render) by [MDX (Mdx2025)](https://github.com/Mdx2025), Apache-2.0, © 2026 MDX. This product includes software developed by MDX (https://github.com/Mdx2025). It is fetched on first use; its licence: `skill/references/licenses/prisma-Apache-2.0.txt`.
+
 **Typeface**: Noto Sans JP (SIL Open Font License 1.1), via Fontsource.
 
 Advertisers, restaurants and products on the posters and machines are fictional. This is not affiliated with Tokyo Metro.

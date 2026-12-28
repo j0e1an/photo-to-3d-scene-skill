@@ -16,7 +16,7 @@ import { light, prisma, saveJson, setup } from './prisma.mjs'
 
 const args = process.argv.slice(2), name = args.find((a) => !a.startsWith('--')), opt = (k) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3)
 const IS = { round: 'turned round an axis: pot, vase, bottle, cup, lamp foot, plate, bowl. The tool takes the outline from the photograph', box: 'straight sides: case, book, shelf, table top', tube: 'bent or straight rod: handle, spout, leg, cable. Give "points" and "thick"', soft: 'no axis and no straight side: figure, fruit, cushion, stone, bag. Rounded out of its outline', flat: 'a thin thing with an outline: sign, tool, plate on edge', leaves: 'all leaves and twigs of a plant, as ONE part' }
-const MADE = [[/glaz|porcelain|ceramic|enamel|lacquer/i, 0, 0.2], [/terracotta|clay|stone|concrete|earth|soil|plaster/i, 0, 0.85], [/chrome|mirror/i, 1, 0.08], [/brass|gold|copper|bronze/i, 1, 0.28], [/steel|iron|alumin|metal|silver|tin/i, 1, 0.34], [/polish|varnish/i, 0, 0.3], [/wood|bamboo|wicker/i, 0, 0.6], [/rubber/i, 0, 0.75], [/plastic|vinyl/i, 0, 0.42], [/leather/i, 0, 0.5], [/fabric|cloth|wool|felt|paper|card/i, 0, 0.92], [/leaf|leaves|plant/i, 0, 0.45], [/fruit|food|wax|soap/i, 0, 0.45]]
+const MADE = [[/polish\w* (stainless |chrome )?(steel|metal|alumin|iron|silver)/i, 1, 0.13], [/glaz|porcelain|ceramic|enamel|lacquer/i, 0, 0.2], [/terracotta|clay|stone|concrete|earth|soil|plaster/i, 0, 0.85], [/chrome|mirror/i, 1, 0.08], [/brass|gold|copper|bronze/i, 1, 0.28], [/steel|iron|alumin|metal|silver|tin/i, 1, 0.34], [/polish|varnish/i, 0, 0.3], [/wood|bamboo|wicker/i, 0, 0.6], [/rubber/i, 0, 0.75], [/plastic|vinyl/i, 0, 0.42], [/leather/i, 0, 0.5], [/fabric|cloth|wool|felt|paper|card/i, 0, 0.92], [/leaf|leaves|plant/i, 0, 0.45], [/fruit|food|wax|soap/i, 0, 0.45]]
 const stop = (t) => { console.log(t); process.exit(1) }
 const names = args.filter((a) => !a.startsWith('--'))
 if (args.includes('--all') || names.length > 1) {
@@ -80,6 +80,9 @@ Fill in ${F}:
     is             one of:
 ${Object.entries(IS).map(([k, t]) => `                   ${k.padEnd(8)}${t}`).join('\n')}
     more, only when needed:
+      outline: [[x,y],...]  soft, flat: 5 to 24 places along its WHOLE edge, one after the other all round, also where another part hides it. The line through them becomes smooth.
+                            round: 3 to 12 places along ONE side edge, from top to bottom. Use it for every part that something else covers, and for every smooth body of a machine
+      round: 1              box: how round its upright edges are, seen from above. 0 = sharp, 1 = half circles
       hollow: true          round and open at the top (pot, cup, vase)
       depth: 0.5            how deep it is compared with its width (1 = as deep as wide)
       back: 0.3             lies behind (+) or before (-) the middle, in widths of the whole object
@@ -105,10 +108,17 @@ if (!O.parts?.length) bad.push('no parts')
 for (const [i, p] of (O.parts ?? []).entries()) {
   const n = `part ${i + 1}${p.name ? ` "${p.name}"` : ''}: `
   if (!p.name) bad.push(n + 'needs a name')
+  else p.name = String(p.name).normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || `part_${i + 1}` // the engine knows only simple names
   if (!IS[p.is]) bad.push(n + `"is" must be one of ${Object.keys(IS).join(', ')}`)
+  if (p.outline) {
+    const ok = Array.isArray(p.outline) && p.outline.length >= (p.is === 'round' ? 3 : 5) && p.outline.every((q) => Array.isArray(q) && q.length === 2 && q.every((v) => v >= 0 && v <= 100))
+    if (!ok || !['round', 'soft', 'flat'].includes(p.is)) bad.push(n + '"outline": only for round (3 or more places along ONE edge, from top to bottom), soft and flat (5 or more places all round), each [x,y] in %')
+    else if (p.is !== 'round') { const xs = p.outline.map((q) => q[0]), ys = p.outline.map((q) => q[1]); p.where = [Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)] }
+  }
   if (!okBox(p.where) && p.is !== 'tube') bad.push(n + '"where" must be [left, top, width, height] in %')
   if (String(p.madeOf ?? '').length < 3) bad.push(n + '"madeOf" is missing')
   if (p.is === 'tube' && !(p.points?.length >= 2 && [p.thick].flat().every((v) => v > 0))) bad.push(n + 'a tube needs "points" and "thick"')
+  if (p.is === 'soft' && !p.outline && /enamel|lacquer|steel|metal|chrome|alumin|plastic|glass|polish/i.test(p.madeOf ?? '')) bad.push(n + 'a smooth body needs its "outline": 8 to 24 places [x,y] along its WHOLE edge, one after the other all round, read off the grid. Cut out of the photograph it becomes lumpy')
   if (p.is === 'leaves') {
     if (!FORMS.includes(p.form)) bad.push(n + `"form" must be one of ${FORMS.join(', ')}`)
     if (!GROWS.includes(p.grows)) bad.push(n + `"grows" must be one of ${GROWS.join(', ')}`)
@@ -170,7 +180,7 @@ const cut = await page.evaluate(async ([src, box, parts, N]) => {
   }
   // turned things (pot, vase): both sides have an edge at the same distance from the axis. That is found even when white stands before white
   const turned = {}
-  for (const q of parts) if (q.is === 'round') {
+  for (const q of parts) if (q.is === 'round' && !q.outline) {
     const a = Math.max(1, Math.round((q.where[0] / 100) * w)), z = Math.min(w - 2, Math.round(((q.where[0] + q.where[2]) / 100) * w)), t = Math.max(0, Math.round((q.where[1] / 100) * h)), u = Math.min(h, Math.round(((q.where[1] + q.where[3]) / 100) * h)), top = Math.ceil(((z - a) / 2) * 1.12), I = (x, y) => (Math.max(0, Math.min(h - 1, y)) * w + Math.max(0, Math.min(w - 1, x))) * 4
     const step = (x, y) => { let v = 0; for (let e = 0; e < 3; e++) { let m = 0; for (const j of [-1, 0, 1]) m += d[I(x + 2, y + j) + e] + d[I(x + 1, y + j) + e] - d[I(x - 1, y + j) + e] - d[I(x - 2, y + j) + e]; v += Math.abs(m) } return Math.min(90, v / 6) }
     let best = null
@@ -218,6 +228,15 @@ const cut = await page.evaluate(async ([src, box, parts, N]) => {
   return { turned, w, h, mask: m, rgb: btoa(raw), how, check, x0, x1: x1 + 1, y0, y1: y1 + 1, share: count / ((B[2] - B[0]) * (B[3] - B[1])), touches: x0 <= 1 || y0 <= 1 || x1 >= w - 2 || y1 >= h - 2 }
 }, [url(given), O.subject, O.parts, N])
 writeFileSync(DIR + 'cut.jpg', bytes(cut.check))
+/** a smooth line through the places that were pointed at */
+const curve = (P, closed) => P.flatMap((_, i) => {
+  if (!closed && i === P.length - 1) return [P[i]]
+  const g = (k) => (closed ? P[(k + P.length) % P.length] : P[Math.max(0, Math.min(P.length - 1, k))]), [a, b, c, d] = [g(i - 1), g(i), g(i + 1), g(i + 2)]
+  // an edge that turns sharply stays sharp: the tangent becomes shorter there
+  const bend = (o, p, q) => { const u = [p[0] - o[0], p[1] - o[1]], v = [q[0] - p[0], q[1] - p[1]], k = (u[0] * v[0] + u[1] * v[1]) / (Math.hypot(...u) * Math.hypot(...v) || 1); return k > 0.35 ? 0.5 : k > 0 ? 0.25 : 0.05 }, L = Math.hypot(c[0] - b[0], c[1] - b[1]), way = (o, q, k) => { const m = Math.hypot(q[0] - o[0], q[1] - o[1]) || 1; return [((q[0] - o[0]) / m) * L * 2 * k, ((q[1] - o[1]) / m) * L * 2 * k] }
+  const t0 = way(a, c, bend(a, b, c)), t1 = way(b, d, bend(b, c, d))
+  return Array.from({ length: 12 }, (_, j) => { const t = j / 12, t2 = t * t, t3 = t2 * t; return [0, 1].map((e) => (2 * t3 - 3 * t2 + 1) * b[e] + (t3 - 2 * t2 + t) * t0[e] + (3 * t2 - 2 * t3) * c[e] + (t3 - t2) * t1[e]) })
+})
 const { w, h } = cut, M = Uint8Array.from(cut.mask, (c) => +c), RGB = Buffer.from(cut.rgb, 'base64')
 if (!(cut.share > 0.04) || cut.share > 0.985) await end(`FAIL  the object could not be cut out of its background. OPEN ${DIR}cut.jpg (pink = background).
 Another photograph with a quiet background helps most. Find a reviewed detail photograph or model the approved design with CAD.`)
@@ -271,8 +290,15 @@ for (const p of O.parts) {
   }
   let [a, t, z, u] = px(p.where)
   const rows = []
+  const loop = p.outline && p.is !== 'round' ? curve(p.outline, true).map((q) => [(q[0] / 100) * w, (q[1] / 100) * h]) : null
+  if (loop) [a, t, z, u] = [Math.floor(Math.min(...loop.map((q) => q[0]))), Math.floor(Math.min(...loop.map((q) => q[1]))), Math.ceil(Math.max(...loop.map((q) => q[0]))), Math.ceil(Math.max(...loop.map((q) => q[1])))]
+  if (p.outline && p.is === 'round') {
+    const l = curve(p.outline, false).map((q) => [(q[0] / 100) * w, (q[1] / 100) * h]).sort((q, o) => q[1] - o[1]), axis = ((p.where[0] + p.where[2] / 2) / 100) * w, y0 = Math.round(l[0][1]), n = Math.max(4, Math.round(l.at(-1)[1]) - y0)
+    cut.turned[p.name] = { axis, t: y0, R: Array.from({ length: n }, (_, i) => { const y = y0 + i, k = Math.max(1, l.findIndex((q) => q[1] >= y)), [q, o] = [l[k - 1], l[k] ?? l.at(-1)]; return Math.abs(q[0] + (o[0] - q[0]) * Math.max(0, Math.min(1, (y - q[1]) / (o[1] - q[1] || 1))) - axis) }) }
+  }
+  const inside = (x, y) => { let v = false; for (let i = 0, j = loop.length - 1; i < loop.length; j = i++) { const [p0, p1] = [loop[i], loop[j]]; if (p0[1] > y !== p1[1] > y && x < ((p1[0] - p0[0]) * (y - p0[1])) / (p1[1] - p0[1]) + p0[0]) v = !v } return v }
   const others = ['soft', 'flat'].includes(p.is) ? O.parts.filter((q) => q !== p && q.where).map((q) => [px(q.where), tone(points(q), 0.3, 0.8)]) : [], own = others.length && tone(P, 0.2, 0.75), away = (i, c) => Math.hypot(RGB[i] - c[0], RGB[i + 1] - c[1], RGB[i + 2] - c[2]),
-    mineAt = (x, y) => at(x, y) && !others.some(([s, c]) => x >= s[0] && x < s[2] && y >= s[1] && y < s[3] && away(((y | 0) * w + (x | 0)) * 3, c) < away(((y | 0) * w + (x | 0)) * 3, own))
+    mineAt = loop ? inside : (x, y) => at(x, y) && !others.some(([s, c]) => x >= s[0] && x < s[2] && y >= s[1] && y < s[3] && away(((y | 0) * w + (x | 0)) * 3, c) < away(((y | 0) * w + (x | 0)) * 3, own))
   for (let y = t; y < u; y++) { let l = -1, r = -1; for (let x = a; x < z; x++) if (mineAt(x, y)) { if (l < 0) l = x; r = x + 1 } if (l >= 0) rows.push([y, l, r]) }
   if (rows.length < 4) { bad.push(`part "${p.name}": nothing of the object lies in its "where"`); continue }
   t = rows[0][0]; u = rows.at(-1)[0] + 1
@@ -303,8 +329,8 @@ for (const p of O.parts) {
     if (p.hollow && leafy) { const lie = top[1] - (top[1] - y0) * 0.09, k = Math.max(1, prof.findIndex((q) => q[1] >= lie)), [g0, g1] = [prof[k - 1], prof[k]], e = [g0[0] + ((g1[0] - g0[0]) * (lie - g0[1])) / (g1[1] - g0[1] || 1), lie], r = Math.max(1, e[0] - wall * 0.9); scene.parts['earth'] = { shape: 'lathe', smooth: true, sides: 40, material: 'one', profile: [[0, 0], [r, 0], [r, 2], [r * 0.5, 2 + r * 0.05], [0, 2 + r * 0.07]], pos: [X(axis), e[1] - 2, back] }; info.earth = { p: { name: 'earth', skin: 'plain' }, colour: [0.035, 0.024, 0.016], metal: 0, rough: 0.95 }; info[p.name].top = [X(axis), e[1], back, r] }
   } else {
     const wide = (full[1] - full[0]) * mm, high = (u - t) * mm, deep = wide * (p.depth ?? (p.is === 'flat' ? 0.06 : p.is === 'soft' ? 0.8 : 0.6)), pos = [X((full[0] + full[1]) / 2), Y((t + u) / 2), back]
-    if (p.is === 'box') scene.parts[p.name] = { shape: 'box', material: 'one', size: [wide, high, deep], corner: Math.min(wide, deep) * 0.06, bevel: Math.min(wide, deep, high) * 0.02, pos }
-    else { const q = Math.min(1, 150 / Math.max(full[1] - full[0], u - t)), nx = Math.max(4, Math.round((full[1] - full[0]) * q)), ny = Math.max(4, Math.round((u - t) * q)); scene.parts[p.name] = { shape: p.is === 'soft' ? 'inflate' : 'hull', material: 'one', size: [wide, high, deep], resolution: 44, front: Array.from({ length: ny }, (_, y) => Array.from({ length: nx }, (_, x) => (mineAt(full[0] + (x + 0.5) / q, t + (y + 0.5) / q) ? 1 : 0)).join('')), pos: [pos[0], Y(u), pos[2]] } }
+    if (p.is === 'box') scene.parts[p.name] = { shape: 'box', material: 'one', size: [wide, high, deep], corner: Math.min(wide, deep) * (p.round > 0 ? Math.min(1, p.round) * 0.495 : 0.06), bevel: Math.min(wide, deep, high) * 0.02, pos }
+    else { const q = Math.min(1, 150 / Math.max(full[1] - full[0], u - t)), nx = Math.max(4, Math.round((full[1] - full[0]) * q)), ny = Math.max(4, Math.round((u - t) * q)); scene.parts[p.name] = { shape: p.is === 'soft' ? 'inflate' : 'hull', material: 'one', size: [wide, high, deep], resolution: 88, front: Array.from({ length: ny }, (_, y) => Array.from({ length: nx }, (_, x) => (mineAt(full[0] + (x + 0.5) / q, t + (y + 0.5) / q) ? 1 : 0)).join('')), pos: [pos[0], Y(u), pos[2]] } }
   }
 }
 if (bad.length) await end(bad.map((t) => 'FAIL  ' + t).join('\n') + `\nOPEN ${DIR}cut.jpg and ${DIR}grid.jpg, correct ${F}, then ${again}`)
@@ -397,10 +423,25 @@ const strip = async (show, form, whole) => {
   return { pic: o.pic && bytes(o.pic), tones: o.tones }
 }
 const parts = []
-for (const s of rods) { const q = info[s.name], p = q.p; parts.push({ ...s, mat: { color: tone(q.P, 0.3, 0.8).map(lin), metal: q.metal, rough: q.rough } }); if (!q.metal && p.skin !== 'plain' && q.P.length > 150) { const o = parts.at(-1); const g = await strip([{ from: p.points[0], to: p.points.at(-1), width: Math.min(...[p.thick].flat()) * 0.9 }], () => 1, true); if (g.pic) (o.mat.pic = g.pic), (o.mat.color = [1, 1, 1]) } }
+/** Clean metal has the colour of the metal; what the photograph shows on it is the room around it, a black stripe for instance. */
+const metalTone = (c, p) => { if (/black|dark|old|rust|patina|burnt|gun/i.test(p.madeOf)) return c; const l = c[0] * 0.3 + c[1] * 0.6 + c[2] * 0.1, grey = /steel|iron|alumin|chrome|silver|tin|metal/i.test(p.madeOf), k = Math.max(1, 0.55 / Math.max(l, 0.01)); return c.map((v) => Math.min(0.95, grey ? 0.8 * Math.max(l, 0.55) + 0.2 * Math.min(1, v * k) : v * k)) }
+/** The engine builds soft bodies out of small cells, which leaves waves. The surface is drawn smooth without becoming smaller (Taubin). */
+const smooth = (pos, idx, turns = 30) => {
+  const key = new Map(), of = [], P = []
+  for (let i = 0; i < pos.length; i += 3) { const k = [0, 1, 2].map((e) => Math.round(pos[i + e] * 2e5)).join(); if (!key.has(k)) { key.set(k, P.length); P.push([pos[i], pos[i + 1], pos[i + 2]]) } of.push(key.get(k)) }
+  const near = P.map(() => new Set())
+  for (let i = 0; i < idx.length; i += 3) for (let k = 0; k < 3; k++) { const a = of[idx[i + k]], b = of[idx[i + ((k + 1) % 3)]]; if (a !== b) near[a].add(b), near[b].add(a) }
+  let Q = P
+  for (let t = 0; t < turns * 2; t++) { const f = t % 2 ? -0.52 : 0.5; Q = Q.map((p, i) => { const n = near[i]; if (!n.size) return p; const m = [0, 0, 0]; for (const j of n) for (let e = 0; e < 3; e++) m[e] += Q[j][e] / n.size; return p.map((v, e) => v + (m[e] - v) * f) }) }
+  const N = Q.map(() => [0, 0, 0])
+  for (let i = 0; i < idx.length; i += 3) { const [a, b, c] = [0, 1, 2].map((k) => of[idx[i + k]]), u = Q[b].map((v, e) => v - Q[a][e]), v = Q[c].map((q, e) => q - Q[a][e]), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; for (const k of [a, b, c]) for (let e = 0; e < 3; e++) N[k][e] += n[e] }
+  return { pos: of.flatMap((i) => Q[i]), nor: of.flatMap((i) => { const l = Math.hypot(...N[i]) || 1; return N[i].map((v) => v / l) }) }
+}
+for (const s of rods) { const q = info[s.name], p = q.p; parts.push({ ...s, mat: { color: q.metal ? metalTone(tone(q.P, 0.3, 0.8).map(lin), p) : tone(q.P, 0.3, 0.8).map(lin), metal: q.metal, rough: q.rough } }); if (!q.metal && p.skin !== 'plain' && q.P.length > 150) { const o = parts.at(-1); const g = await strip([{ from: p.points[0], to: p.points.at(-1), width: Math.min(...[p.thick].flat()) * 0.9 }], () => 1, true); if (g.pic) (o.mat.pic = g.pic), (o.mat.color = [1, 1, 1]) } }
 for (const s of solids) {
-  const n = O.parts.find((p) => s.name === p.name || s.name.startsWith(p.name))?.name ?? (s.name.startsWith('earth') ? 'earth' : O.parts[0].name), q = info[n], p = q.p, o = { name: n, pos: s.pos.map((v) => v * scale), nor: s.nor, idx: s.idx }
-  const flat = q.colour ?? tone(q.P, 0.35, 0.85).map(lin), use = (!q.metal || /old|worn|brush|rust|patina|hammer|dirty/i.test(p.madeOf)) && p.skin !== 'plain' && ['round', 'soft', 'flat', 'box'].includes(p.is) && q.P.length > 400
+  const n = (O.parts.find((p) => s.name === p.name) ?? O.parts.filter((p) => s.name.startsWith(p.name)).sort((a, b) => b.name.length - a.name.length)[0])?.name ?? (s.name.startsWith('earth') ? 'earth' : O.parts[0].name), q = info[n], p = q.p, o = { name: n, pos: s.pos.map((v) => v * scale), nor: s.nor, idx: s.idx }
+  if (p.is === 'soft') Object.assign(o, smooth(o.pos, o.idx))
+  const mean = q.colour ?? tone(q.P, 0.35, 0.85).map(lin), flat = q.metal && !q.colour ? metalTone(mean, p) : mean, use = (!q.metal || /old|worn|brush|rust|patina|hammer|dirty/i.test(p.madeOf)) && p.skin !== 'plain' && ['round', 'soft', 'flat', 'box'].includes(p.is) && q.P.length > 400
   o.mat = { color: flat, metal: q.metal, rough: q.rough }
   if (use) {
     const [a, t, z, u] = q.box, y0 = Y(u) / 1000, y1 = Y(t) / 1000, x0 = X(a) / 1000, x1 = X(z) / 1000
@@ -465,7 +506,7 @@ const R = await page.evaluate(async ([P, W, H, cutMask, rgb, dist, leafy]) => {
         if (u < 0 || v < 0 || s < 0) continue
         const z = s * az + u * bz + v * cz, o = y * W + x
         if (z >= Z[o]) continue
-        Z[o] = z; who[o] = 1
+        Z[o] = z; who[o] = p.shiny ? 2 : 1
         let n = [0, 1, 2].map((e) => s * p.nor[a * 3 + e] + u * p.nor[b * 3 + e] + v * p.nor[c * 3 + e])
         if (n[2] < 0 && p.both) n = n.map((q) => -q)
         const l = 0.6 + 0.34 * Math.max(0, n[0] * -0.35 + n[1] * 0.65 + n[2] * 0.67) + 0.2 * Math.max(0, n[2])
@@ -477,7 +518,7 @@ const R = await page.evaluate(async ([P, W, H, cutMask, rgb, dist, leafy]) => {
     }
   }
   const raw = atob(rgb), T = 24, lab = (r, g, b) => { const [x, y, z] = [r, g, b].map((v) => (v / 255) ** 2.2), f = (t) => Math.cbrt(Math.max(1e-5, t)), X = f((0.4124 * x + 0.3576 * y + 0.1805 * z) / 0.95), Y = f(0.2126 * x + 0.7152 * y + 0.0722 * z), Q = f((0.0193 * x + 0.1192 * y + 0.9505 * z) / 1.09); return [116 * Y - 16, 500 * (X - Y), 200 * (Y - Q)] }
-  let both = 0, any = 0, miss = 0, more = 0
+  let both = 0, any = 0, miss = 0, more = 0, calm = 0 // calm: what does not mirror the room. A mirrored window is no detail of the thing
   const cell = Array.from({ length: T * T }, () => ({ a: [0, 0, 0], b: [0, 0, 0], n: 0, miss: 0, more: 0 })), D = new ImageData(W, H), edge = [0, 0]
   const La = (i) => 0.3 * raw.charCodeAt(i * 3) + 0.6 * raw.charCodeAt(i * 3 + 1) + 0.1 * raw.charCodeAt(i * 3 + 2), Lb = (i) => 0.3 * out[i * 4] + 0.6 * out[i * 4 + 1] + 0.1 * out[i * 4 + 2]
   // no leaf stands exactly where the real one does: a gap or a tip of a few points among leaves is no fault
@@ -486,7 +527,7 @@ const R = await page.evaluate(async ([P, W, H, cutMask, rgb, dist, leafy]) => {
     const a0 = cutMask[i] === '1', b0 = who[i], a = a0 && (b0 || !nearB[i]), b = b0 && (a0 || !nearA[i]), q = cell[(((i / W) | 0) * T / H | 0) * T + ((i % W) * T / W | 0)]
     D.data.set(a && b ? [225, 225, 225, 255] : a ? [0, 190, 230, 255] : b ? [255, 130, 20, 255] : [24, 24, 24, 255], i * 4)
     if (a || b) any++
-    if (a && b) { both++; q.n++; for (let e = 0; e < 3; e++) (q.a[e] += raw.charCodeAt(i * 3 + e)), (q.b[e] += out[i * 4 + e]); if (cutMask[i + 1] === '1' && who[i + 1] && cutMask[i + W] === '1' && who[i + W]) (edge[0] += Math.min(60, Math.abs(La(i) - La(i + 1)) + Math.abs(La(i) - La(i + W)))), (edge[1] += Math.min(60, Math.abs(Lb(i) - Lb(i + 1)) + Math.abs(Lb(i) - Lb(i + W)))) } else if (a) miss++, q.miss++
+    if (a && b) { both++; q.n++; for (let e = 0; e < 3; e++) (q.a[e] += raw.charCodeAt(i * 3 + e)), (q.b[e] += out[i * 4 + e]); if (who[i] === 1) calm++; if (who[i] === 1 && who[i + 1] !== 2 && who[i + W] !== 2 && cutMask[i + 1] === '1' && who[i + 1] && cutMask[i + W] === '1' && who[i + W]) (edge[0] += Math.min(60, Math.abs(La(i) - La(i + 1)) + Math.abs(La(i) - La(i + W)))), (edge[1] += Math.min(60, Math.abs(Lb(i) - Lb(i + 1)) + Math.abs(Lb(i) - Lb(i + W)))) } else if (a) miss++, q.miss++
     else if (b) more++, q.more++
   }
   let e = 0, n = 0
@@ -500,8 +541,8 @@ const R = await page.evaluate(async ([P, W, H, cutMask, rgb, dist, leafy]) => {
   const my = new ImageData(W, H); for (let i = 0; i < W * H; i++) my.data.set(who[i] ? [out[i * 4], out[i * 4 + 1], out[i * 4 + 2], 255] : [205, 205, 205, 255], i * 4)
   g.putImageData(ph, 0, 30); g.putImageData(my, W + 8, 30); g.putImageData(D, 2 * W + 16, 30)
   g.fillStyle = '#fff'; g.font = 'bold 16px sans-serif'; g.fillText('PHOTOGRAPH', 6, 20); g.fillText('YOURS, same place', W + 14, 20); g.fillText('blue = missing    orange = too much', 2 * W + 22, 20)
-  return { iou: both / any, colour: e / Math.max(1, n), tone: la.map((v, k) => (lb[k] - v) / Math.max(1, n)), detail: Math.min(edge[0], edge[1]) / Math.max(edge[0], edge[1], 1), busy: edge[1] / Math.max(1, edge[0]), miss: spots('miss'), more: spots('more'), sheet: c.toDataURL('image/jpeg', 0.9) }
-}, [parts.map((p) => ({ pos: p.pos, nor: p.nor, uv: p.uv, idx: p.idx, color: p.mat.color, both: p.mat.both, pic: p.mat.pic ? 'data:image/jpeg;base64,' + p.mat.pic.toString('base64') : null, k: 1000 / mm, cx: (w / 2 - mid) * (mm / 1000), cy: O.height / 2, y0: ground, sin })), w, h, cut.mask, cut.rgb, O.height * 7, leafy ? px(leafy.where) : null])
+  return { iou: both / any, colour: e / Math.max(1, n), tone: la.map((v, k) => (lb[k] - v) / Math.max(1, n)), detail: calm < both * 0.12 ? 1 : Math.min(edge[0], edge[1]) / Math.max(edge[0], edge[1], 1), busy: edge[1] / Math.max(1, edge[0]), miss: spots('miss'), more: spots('more'), sheet: c.toDataURL('image/jpeg', 0.9) }
+}, [parts.map((p) => ({ pos: p.pos, nor: p.nor, uv: p.uv, idx: p.idx, color: p.mat.color, shiny: !p.mat.pic && (p.mat.metal > 0 || p.mat.rough <= 0.22), both: p.mat.both, pic: p.mat.pic ? 'data:image/jpeg;base64,' + p.mat.pic.toString('base64') : null, k: 1000 / mm, cx: (w / 2 - mid) * (mm / 1000), cy: O.height / 2, y0: ground, sin })), w, h, cut.mask, cut.rgb, O.height * 7, leafy ? px(leafy.where) : null])
 const mark = (v) => Math.max(0, Math.min(100, Math.round(v))), shape = mark(R.iou * 100), colour = mark(100 - R.colour * 2.2), detail = mark(R.detail * 100), total = Math.round(shape * 0.5 + colour * 0.3 + detail * 0.2), need = { shape: leafy ? 84 : 88, colour: 72, detail: leafy ? 42 : 42 }
 
 // 6. a photograph of it, by Prisma
@@ -541,6 +582,9 @@ if (pass || tired) {
     for (let i = 0; i < 100; i++) { try { mkdirSync('photo3d/.lock'); break } catch { try { if (Date.now() - statSync('photo3d/.lock').mtimeMs > 15000) rmdirSync('photo3d/.lock') } catch {} await new Promise((r) => setTimeout(r, 200)) } }
     try { execFileSync(process.execPath, ['scripts/add.mjs', 'file', DIR + id + '.glb', `${name}, made from a photograph (shape measured, not copied)`], { stdio: 'pipe' }) } catch (e) { console.log('NOTE  not put into the scene: ' + String(e.stderr ?? e.message).slice(0, 200)) } finally { try { rmdirSync('photo3d/.lock') } catch {} }
   }
+  // the author of the engine is named in every project that uses it
+  const thanks = '- Models built out of photographs (`npm run photo3d`): shaped with the [Prisma Engine](https://github.com/Mdx2025/prisma-render) by [MDX](https://github.com/Mdx2025), Apache-2.0, © 2026 MDX.', had = existsSync('CREDITS.md') ? readFileSync('CREDITS.md', 'utf8') : '# Credits\n'
+  if (!had.includes('Mdx2025/prisma-render')) writeFileSync('CREDITS.md', had.trimEnd() + '\n' + thanks + '\n')
   console.log(`${pass ? 'PASS' : `STOP: three tries brought nothing. The best version (${st.best.total}) is used. Say its marks to the user`}. The model: ${f}${inScene ? `   In the scene:  K.model(b, '${id}', x, y, z, ry)` : ''}
 Marks only compare one side. Look at the lower picture: would you take it for the real thing? One thing still wrong there: change it in ${F} and run again.${pass ? `  A finer picture: ${again} --fine` : ''}`)
 } else {
