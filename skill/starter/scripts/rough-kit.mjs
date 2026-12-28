@@ -99,6 +99,7 @@ export function kit(group) {
         const steel = { metalness: 0.85, roughness: 0.28 }, black = { roughness: 0.08 }, f0 = plinth ? foot : 0, t = top ? thick : 0, zb = -D / 2 + over[1], zf = D / 2 - over[0] - 0.02, deep = zf - zb, H = h - f0 - t, gap = 0.003
         const list = units.map((u) => (Array.isArray(u) ? u : [u, 0])), rest = list.filter((u) => !u[1]).length, given = list.reduce((s, u) => s + u[1], 0), one = rest ? (W - given) / rest : 0, scale = rest ? 1 : W / given
         if (rest && one < 0.15) throw new Error('k.cabinets: the units are wider than the furniture')
+        if (!rest && Math.abs(given - W) > 0.08) throw new Error(`k.cabinets: the units are ${given.toFixed(2)} m wide together, the furniture ${W.toFixed(2)} m. Leave the width out for one of them ('doors' instead of ['doors', 0.6]): it takes the rest`)
         if (plinth) q.box(W - 0.01, f0, deep - 0.08, plinth, 0, 0, zb + 0.03 + (deep - 0.08) / 2)
         if (back) q.box(W, h - t, 0.018, back, 0, 0, zb - 0.0095)
         const holes = []
@@ -132,7 +133,12 @@ export function kit(group) {
               q.box(u - 0.09, H - 0.09, 0.005, '#dfe8e8', c, y + 0.045, zf + 0.008, { transparent: true, opacity: 0.15, roughness: 0.05 })
             }
           } else {
-            q.box(u, H, deep, body, c, y, zb + deep / 2)
+            // under a basin the cupboard is open at the top, or its block would fill the basin
+            const cut = kind === 'sink' && top ? Math.min(0.24, H * 0.6) : 0
+            q.box(u, H - cut, deep, body, c, y, zb + deep / 2)
+            if (cut) {
+              for (const s of [-1, 1]) (q.box(0.016, cut, deep, body, c + s * (u / 2 - 0.008), y + H - cut, zb + deep / 2), q.box(u - 0.032, cut, 0.016, body, c, y + H - cut, zb + deep / 2 + s * (deep / 2 - 0.008)))
+            }
             if (kind === 'drawers') { const n = H > 0.5 ? 3 : 2, p = n === 3 ? [0.4, 0.38, 0.22] : [0.6, 0.4]; let v = y; for (const s of p) (leaf(c, v, u, H * s), (v += H * s)) }
             else if (kind === 'oven' || kind === 'hob') {
               if (kind === 'hob') { leaf(c, y, u, H * 0.5); leaf(c, y + H * 0.5, u, H * 0.5) }

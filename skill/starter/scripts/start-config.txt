@@ -21,8 +21,8 @@ export const ECHO: { seconds: number; lo?: [number, number, number]; hi?: [numbe
 export interface LightConfig {
   /** Boxes with finer baked light, where many small things stand together (shelves, counters, bar). Pitch 0.15 to 0.25 m. */
   fine: { lo: [number, number, number]; hi: [number, number, number]; pitch: number }[]
-  /** Daylight. path = [azimuth, height] in degrees; one entry = the sun stands still, 3 to 6 = it moves. azimuth 0 = -z, 90 = +x. */
-  sun: null | { path: [number, number][]; strength?: number; sky?: number; seconds?: number; start?: number }
+  /** Daylight. path = [azimuth, height] in degrees; one entry = the sun stands still, 3 to 6 = it moves. azimuth 0 = -z, 90 = +x. evening: path has two entries, day and evening, and the mood (key T) chooses. */
+  sun: null | { path: [number, number][]; strength?: number; sky?: number; seconds?: number; start?: number; evening?: boolean }
   /** Hand torch on key F, with one bounce of light. */
   torch: boolean
   /** The eye adapts: looking at bright windows darkens the picture. Use it with sun or torch. */

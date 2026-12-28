@@ -610,7 +610,7 @@ export class Optics {
         c.mulAssign(mix(1.42, 1.62, nightMix))
         c.mulAssign(mix(vec3(1.012, 1, 0.985), vec3(0.985, 1, 1.02), nightMix))
         // half of the difference to a normally lit room is taken back: dark rooms stay darker than bright ones
-        if (LIGHT.adapt) c.mulAssign(clamp(exp(float(Math.log(0.26)).sub(expo.sample(vec2(0.5)).level(0).r).mul(0.6)), 0.12, 5))
+        if (LIGHT.adapt) c.mulAssign(clamp(exp(float(Math.log(0.26)).sub(nightMix.mul(LIGHT.sun?.evening ? 1.1 : 0)).sub(expo.sample(vec2(0.5)).level(0).r).mul(0.6)), 0.12, 5))
         const y: N = luminance(c)
         c.assign(mix(c, vec3(y), smoothstep(0.7, 5, y).mul(0.55)))
         const t: N = curve(c).toVar(),

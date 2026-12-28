@@ -311,7 +311,10 @@ export function three(b: Builder, root: THREE.Object3D, o: { height?: number; su
         }
         for (let i = 0; i < uv.count; i++) uv.setXY(i, Math.min(1, Math.max(0, (uv.getX(i) - ou) / nu)), Math.min(1, Math.max(0, (uv.getY(i) - ov) / nv)))
         surf = { ...print(c, rough), color: colour, metal, cut: m.alphaTest > 0 || m.transparent }
-      } else surf = S(colour, rough, metal)
+      } else {
+        const e = m.emissive && Math.max(m.emissive.r, m.emissive.g, m.emissive.b) > 0.05 ? m.emissiveIntensity : 0
+        surf = S(e > 0 ? m.emissive.getHex() : colour, rough, metal, e > 0 ? { gain: Math.min(3, e), fixture: 'main' } : {})
+      }
       const other = o.surf?.(colour)
       if (other === null) continue // left out
       if (other) surf = other

@@ -128,6 +128,8 @@ for (const q of T) {
 for (const [i, a] of T.entries()) for (const b of T.slice(i + 1)) {
   const p = box(a), q = box(b)
   if (Math.min(p.y1, q.y1) - Math.max(p.y0, q.y0) < 0.015 || flat(a) || flat(b) || a.t.on === b.name || b.t.on === a.name) continue
+  // a stool pushed under a counter: its box is mostly air, what lies on the counter is not in its way
+  if ((tucks.test(a.name) && b.t.on && desk.test(b.t.on)) || (tucks.test(b.name) && a.t.on && desk.test(a.t.on))) continue
   // a chair may be pushed under a table
   const g = (tucks.test(a.name) && desk.test(b.name)) || (tucks.test(b.name) && desk.test(a.name)) ? 0.36 : 0.025
   if (over(p, q, g)) bad.push(`${a.name} (x ${a.x.toFixed(2)}, z ${a.z.toFixed(2)}) and ${b.name} (x ${b.x.toFixed(2)}, z ${b.z.toFixed(2)}) stand in each other`)
@@ -161,20 +163,23 @@ const big = T.filter((q) => !flat(q)), mass = big.map((q) => Math.cbrt(q.foot[0]
   seen = free.map(aim), first = r.camera ?? null
 seen.sort((a, b) => b.s - a.s)
 const view = (name, q) => ({ name, pos: [+q.p[0].toFixed(2), 1.5, +q.p[1].toFixed(2)], look: [+q.look[0].toFixed(2), 0.95, +q.look[1].toFixed(2)], fov: 62 }),
-  hero = first ? { name: 'Room', fov: 62, ...first } : view('Room', seen[0]),
+  // the camera stays where it was, or one cannot compare two pictures
+  was = (() => { try { const s = readFileSync('src/room.ts', 'utf8'), c = JSON.parse(s.match(/^\/\/ camera (.*)$/m)[1]); return c.size === JSON.stringify(r.size) && !first && worth([c.hero.pos[0], c.hero.pos[2]], [c.hero.look[0], c.hero.look[2]]) > seen[0].s * 0.6 && free.some((p) => Math.hypot(p[0] - c.hero.pos[0], p[1] - c.hero.pos[2]) < 0.2) ? c.hero : null } catch { return null } })(),
+  hero = first ? { name: 'Room', fov: 62, ...first } : was ?? view('Room', seen[0]),
   apart = (list) => seen.map((q) => ({ ...q, s: q.s * Math.min(1, Math.min(...list.map((v) => Math.hypot(v.pos[0] - q.p[0], v.pos[2] - q.p[1]) + 1.2 * Math.hypot(...[0, 2].map((k, i) => (v.look[k] - v.pos[k]) / 3 - (q.look[i] - q.p[i]) / 3)))) / 3.2) })).sort((a, b) => b.s - a.s)[0],
   other = view('Other side', apart([hero])), side = view('From the side', apart([hero, other]))
 if (process.argv.includes('--check')) { record('roomcheck', true); console.log(`PASS  ${T.length} things, one walks over ${go.reached.toFixed(1)} m2. Camera at ${hero.pos.join(', ')}`); process.exit(0) }
 // ---------------------------------------------------------------- write
 const lamp = r.downlights === false ? 0 : num(r.downlights) ? r.downlights : 1, win = openings.find((o) => o.kind !== 'door'),
-  sun = win ? { path: [[{ back: 28, front: 208, left: 298, right: 118 }[win.wall] % 360, r.sunHeight ?? 34]], strength: 5, sky: 4 } : null,
+  sun = win ? { path: [[{ back: 28, front: 208, left: 298, right: 118 }[win.wall] % 360, r.sunHeight ?? 34], [300, -5]], evening: true, strength: 5, sky: 4 } : null,
   wallCol = Object.fromEntries(sides.map((s) => [s, col(r.walls?.[s], col(r.walls, '#eeebe4'))])),
   plan = { x: W, z: L, h: H, floor: col(r.floor, '#b08a5e'), ceiling: col(r.ceiling, '#f7f6f3'), trim: HEX.test(r.trim ?? '') ? r.trim : '#f3f2ee', walls: wallCol, openings, downlights: lamp }
 const js = (v) => JSON.stringify(v).replace(/"(\w+)":/g, '$1: ')
 writeFileSync('src/room.ts', `// Written by npm run room from room.json. Do not edit: change room.json.
+// camera ${JSON.stringify({ size: JSON.stringify(r.size), hero })}
 import type { RoomPlan } from './engine/shell'
 export const PLAN: RoomPlan = ${js(plan)}
-export const SUN: { path: [number, number][]; strength?: number; sky?: number } | null = ${js(sun)}
+export const SUN: { path: [number, number][]; strength?: number; sky?: number; evening?: boolean } | null = ${js(sun)}
 export const CAMERAS: { middle: [number, number]; views: Record<string, { name: string; pos: [number, number, number]; look: [number, number, number]; fov?: number }> } = ${js({ middle: free.reduce((a, p) => (Math.hypot(...p) < Math.hypot(...a) ? p : a), free[0] ?? [0, 0]), views: { hero, other, side } })}
 `)
 const old = readFileSync('src/layout.ts', 'utf8'), f3 = (v) => +v.toFixed(3)

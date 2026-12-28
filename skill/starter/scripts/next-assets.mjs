@@ -44,10 +44,12 @@ ${room && !room.ok ? 'The last run said: ' + String(room.why ?? '').slice(0, 900
    Say for every surface what it is MADE OF ("is"): floor, doors, worktops, fronts. Real materials make the room; "paint" only for smooth lacquer and walls.
 2. rough.mjs: only the things without a model.  export default { 'base cabinets': (k, [w, h, d]) => k.cabinets(w, h, d, { units: ['drawers', ['sink', 0.8], ['dishwasher', 0.6], ['hob', 0.6], 'doors'], front: '#dfe3dc', top: '#efeeea' }) }
    Ready: k.cabinets (kitchens, islands, wardrobes, washstands; also tall ones: 'fridge', 'oven'), k.hood, k.tap, k.sofa, k.armchair, k.soft, k.pillow, k.cloth (curtains), k.vessel (bath, basin), k.leaves, and k.box k.cyl k.bar k.tube k.lathe. All words: scripts/rough-kit.mjs
+   k.cabinets makes the sink with its basin and tap, the hob and the oven itself: choose its colours, do not rebuild them. A lamp glows with { emissive: '#ffe9c8', emissiveIntensity: 1.5 }.
+   This is all you need: do not read the engine files.
    A finished model beats a drawn thing. Do not draw what step 3 could find.
 3. npm run room     checks the plan, builds, puts on the materials and takes the picture. Correct until it says PASS.`)
 
-const polish = read('POLISH.md'), rounds = polish.split('\n').filter((l) => /^- Round \d/.test(l) && !l.includes('___') && l.length > 90)
+const polish = read('POLISH.md'), rounds = polish.replace(/\n+(?![-*#\s]*\**Round \d)/gi, ' ').split('\n').filter((l) => /^[-*#\s]*\**Round \d/i.test(l) && !l.includes('___') && l.length > 90)
 if (rounds.length < 3) {
   if (!polish) writeFileSync('POLISH.md', '# What I saw in the pictures and changed\n\n- Round 1. Wrong or empty: ___ Changed: ___\n- Round 2. Wrong or empty: ___ Changed: ___\n- Round 3. Wrong or empty: ___ Changed: ___\n')
   const n = rounds.length + 1

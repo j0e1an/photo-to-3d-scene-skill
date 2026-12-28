@@ -89,6 +89,10 @@ if (existsSync('room.json')) {
     if (is && m.said !== is) { delete m.scan; delete m.skin; delete m.found; delete skins[m.on]; m.is = is; m.said = is }
     if (!m.is) m.is = 'paint'
   }
+  for (const t of r.things ?? []) if (t.is && typeof t.is === 'object') {
+    const have = seen.map((v) => v.key.split('|')).filter(([n]) => n === t.name).map(([, c]) => c), none = Object.keys(t.is).filter((c) => !have.includes(c.toLowerCase()))
+    if (none.length && have.length) console.log(`NOTE  ${t.name}: ${none.join(', ')} in "is" changes nothing. Metal, lamps and glass get their look in rough.mjs. Its other colours: ${have.join(', ')}`)
+  }
 }
 
 // ---------------------------------------------------------------- 2. find, colour, put on
@@ -158,7 +162,7 @@ async function putOn(m, id) {
 }
 for (const p of opt('--off')) { const m = by(p); delete skins[m.on]; delete m.scan; delete m.skin; delete m.art; m.is = 'paint' }
 for (const p of opt('--scale')) { const [i, v] = p.split('='), m = by(i); if (!m.scan || !(+v > 0.02 && +v < 50)) { console.error('STOP: --scale 3=0.5, for a surface that has a material'); process.exit(1) } m.scale = +v; await putOn(m, m.scan) }
-for (const p of opt('--pick')) { const [i, v] = p.split('='), m = by(i), id = m.found?.[(v ?? '').toUpperCase().charCodeAt(0) - 65]; if (!id) { console.error(`STOP: surface ${i} has no ${v}`); process.exit(1) } await putOn(m, id) }
+for (const p of opt('--pick')) { const [i, v] = p.split('='), m = by(i), id = m.found?.includes(v) ? v : /^[a-z]$/i.test(v ?? '') ? m.found?.[v.toUpperCase().charCodeAt(0) - 65] : undefined; if (!id) { console.error(`STOP: surface ${i} has no ${v}`); process.exit(1) } await putOn(m, id) }
 // ---------------------------------------------------------------- pictures, glass and metal are no scans
 const PIC = /^\s*(glowing |lit |bright )?(picture|billboard|poster|screen|advert\w*|sign|display|photo\w*)\b\s*:?\s*/i, pics = []
 for (const m of list.filter((q) => q.is && !q.scan && !q.skin)) {
@@ -169,7 +173,9 @@ for (const m of list.filter((q) => q.is && !q.scan && !q.skin)) {
     const art = json('art.json', []).filter((d) => d.id !== m.art)
     save('art.json', [...art, { id: m.art, form: h > w * 1.15 ? 'poster' : w > h * 1.9 ? 'banner' : 'picture', look }])
   } else if (/^(\w+ )?(glass|mirror glass|window)$/i.test(m.is.trim())) (m.skin = 'glass'), (skins[m.on] = { rough: 0.04 })
-  else if (/^(\w+ )?(steel|chrome|aluminium|aluminum|metal)$/i.test(m.is.trim())) (m.skin = 'metal'), (skins[m.on] = { rough: 0.32, metal: 1 })
+  // a pot or a basin of ceramic has a glaze, no tiles
+  else if (known && !m.on.startsWith('the building|') && /\b(ceramic|porcelain|enamel|earthenware|stoneware)\b/i.test(m.is) && !/tile/i.test(m.is)) (m.skin = 'glaze'), (skins[m.on] = { rough: 0.16, metal: 0 })
+  else if (/^(\w+ )?(steel|chrome|aluminium|aluminum|metal|brass|copper|bronze|gold|nickel|iron)$/i.test(m.is.trim())) (m.skin = 'metal'), (skins[m.on] = { rough: 0.32, metal: 1 })
 }
 const PAINT = /^(paint|painted|plain|plastic|lacquer|varnish|none|smooth paint)$/i, failed = []
 // paint stays paint: without this line it would take the material of the nearest colour of the same thing
@@ -180,7 +186,7 @@ for (const m of list) if (m.is && PAINT.test(m.is.trim()) && softThing.test(m.on
   m.is = 'woven fabric'
 }
 for (const m of list.filter((q) => q.is && !q.scan && !q.skin && !PIC.test(q.is) && !PAINT.test(q.is.trim()))) {
-  const words = m.is.toLowerCase().replace(/[^\p{L}\d ]/gu, ' ').split(/\s+/).filter((w) => w.length > 2 && !/^(the|and|with|court|wall|floor|surface|colou?r(ed)?|red|green|blue|grey|gray|white|black|brown|beige|orange|yellow|tan|light|dark)$/.test(w)),
+  const words = m.is.toLowerCase().replace(/[^\p{L}\d ]/gu, ' ').split(/\s+/).filter((w) => w.length > 2 && !/^(the|and|with|court|wall|floor|surface|slabs?|panels?|sheets?|solid|smooth|polished|honed|glossy|matt?e?|satin|glazed|modern|natural|real|fine|colou?r(ed)?|red|green|blue|grey|gray|white|black|brown|beige|orange|yellow|tan|light|dark)$/.test(w)),
     hits = new Map(), lists = async (q) => (await Promise.all(SOURCES.filter((s) => s.kinds.includes('texture')).map((s) => s.list('texture', q).catch(() => [])))).flat()
   // all words together first, then each alone: "brushed concrete", then "concrete"
   for (const q of [...new Set([words.join(' '), ...[...words].reverse(), ...(CLOTH.test(m.is) ? (/rug|carpet|jute|sisal/i.test(m.is) ? ['carpet', 'wool', 'fabric'] : ['fabric']) : [])])].filter(Boolean)) {

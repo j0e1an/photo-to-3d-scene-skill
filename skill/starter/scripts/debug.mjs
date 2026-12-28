@@ -67,7 +67,7 @@ if (args.pixel)
               `   ${i.distance.toFixed(2)} m  ${i.object.name.split('|').slice(0, 2).join(' ').padEnd(18)} at (${i.point
                 .toArray()
                 .map((v) => v.toFixed(3))
-                .join(', ')})  colour ${new THREE.Color(c.getX(k), c.getY(k), c.getZ(k)).getHexString()}`,
+                .join(', ')})  colour ${c ? new THREE.Color(c.getX(k), c.getY(k), c.getZ(k)).getHexString() : '-'}`,
             )
           })
       }

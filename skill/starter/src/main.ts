@@ -140,6 +140,8 @@ async function start() {
   if (moving.some((m) => m.shadow)) light.liveShadows()
   let sunAt = Math.min(Math.max(0, FRAMES - 1), +(q.get('sun') ?? LIGHT.sun?.start ?? 0)),
     sunSeen = sunAt
+  const evening = !!LIGHT.sun?.evening && FRAMES > 1
+  if (evening) sunAt = sunSeen = night
   light.day(sunAt)
   light.mood(night)
   // the room may be cut open for a camera behind the wall; mirrors must still see the whole room
@@ -234,12 +236,13 @@ async function start() {
       night += (target - night) * (1 - Math.exp(-dt * 3.2))
       if (Math.abs(night - target) < 0.004) night = target
       light.mood(night)
+      if (evening) light.day((sunAt = sunSeen = night))
     }
     if (night === target && captured !== target) {
       captured = target
       capture()
     }
-    if (FRAMES > 1 && !frozen) {
+    if (FRAMES > 1 && !evening && !frozen) {
       // there and back: the path ends where it began only if you wrote it that way
       const k = (t / (LIGHT.sun!.seconds ?? 240)) * (FRAMES - 1) + (LIGHT.sun!.start ?? 0),
         n = FRAMES - 1
@@ -316,6 +319,7 @@ async function start() {
         layout()
         target = night = captured = nightNow ? 1 : 0
         light.mood(night)
+        if (evening) light.day((sunAt = sunSeen = night))
         if (!alone) animate(t, 0, parts, cam.position, frozen)
         rest()
         for (const o of [...room.children, ...crowd.children]) o.visible = true

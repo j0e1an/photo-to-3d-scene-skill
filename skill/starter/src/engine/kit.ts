@@ -294,7 +294,7 @@ export class Builder {
         g = picture(g, m ? _m.multiplyMatrices(this.top, m) : this.top)
         s = print(pic, 0.35, k!.glow ?? 0, 'sign')
       } else if (k?.scan) s = S(parseInt(k.tint!.slice(1), 16), s.rough, 0, { kind: 'scan', scan: k.scan, scale: k.scale ?? 1, lift: k.lift, grain: k.grain, mean: k.mean })
-      else if (k?.rough !== undefined) s = { ...s, rough: k.rough, metal: k.metal ?? 0, color: k.metal ? s.color : new THREE.Color(s.color).multiplyScalar(0.35).getHex() }
+      else if (k?.rough !== undefined) s = { ...s, rough: k.rough, metal: k.metal ?? 0, color: k.metal !== undefined ? s.color : new THREE.Color(s.color).multiplyScalar(0.35).getHex() }
     }
     const bake = s.kind === 'print' || s.kind === 'interior' ? (s.canvas ? idOf(s.canvas) : 0) : 0
     const key = [
