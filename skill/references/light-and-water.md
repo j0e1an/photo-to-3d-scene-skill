@@ -5,6 +5,7 @@ Everything here is tested and **off** until you use it. Use what the photographs
 | You see in the photographs | Use |
 | --- | --- |
 | Many small things close together with soft shadows between them | [Finer light](#finer-light) |
+| A room in the evening, lit by its lamps; day and evening of the same room | [Lamps of a room](#lamps-of-a-room) |
 | Sunlight on the floor, bright windows, a street by day | [Daylight](#daylight), with [the eye](#the-eye-and-bright-displays) |
 | Morning to evening, or "the sun should move" | [Daylight](#daylight) with 3 to 6 positions |
 | A dark place that one explores | [Hand torch](#hand-torch) |
@@ -28,6 +29,21 @@ export const LIGHT = { ...,  fine: [{ lo: [-2.2, 0, -4.9], hi: [2.2, 2.1, -3.6],
 - Pitch 0.15 to 0.25 m. At most 90,000 points in a box, the bake says when it is too many. Two to four boxes are enough; do not fill the whole room.
 - The box should reach 0.2 m past the things in it.
 
+## Lamps of a room
+
+A room made with `npm run room` needs nothing for this. Up to 25 small lamps shine live, each from its own place: a shadow falls away from the lamp, is sharp at the foot of a thing and soft farther away. Only the light that comes back from walls, floor and furniture is baked. With more lamps (a hall, a station) all of it is baked.
+
+| In `room.json` | Effect |
+| --- | --- |
+| `"lamps": "evening"` | By day all lamps are off and only the windows light the room: clear direction, deep shadows. Key `T` = evening, lamps only. For rooms with large windows |
+| `"downlights": 0.7` | Strength of the ceiling spots, 0 to 2. Without a number: 1, and 0.7 when a thing `hangs` from the ceiling, because the hanging lamp is then the main light |
+
+- **A glowing globe or bulb in `rough.mjs` is a real lamp:** `k.ball(0.11, '#fffdf4', x, y, z, { emissive: '#ffefcf', emissiveIntensity: 1.6 })`. Round things of 3 to 60 cm count. A glowing panel or strip only gives a little light: add `b.light(...)`.
+- **A downloaded lamp model does not shine by itself.** Put a small glowing `k.ball` where its bulb is, or a `b.light(...)`.
+- In your own code: `b.light(..., 'main', { beam: 3 })` is a spot of about 65 degrees, `10` a narrow one, `{ ball: true }` shines all round.
+- **Evening looks flat, no shadows?** Too many lamps fill each other's shadows. Fewer and stronger ones, `"downlights"` lower, one clear main light over the table.
+- To check the shadows alone: open the page with `?mood=night&lamps=only`.
+
 ## Daylight
 
 ```ts
@@ -38,7 +54,7 @@ sun: { path: [[75, 12], [95, 28], [120, 46]], seconds: 240, start: 1 } // moves 
 - Each position is `[direction, height]` in degrees. Direction 0 = -z, 90 = +x, 180 = +z, 270 = -x. Read both from the shadows in the photograph: a shadow as long as the thing is high means 45 degrees. Never more than 40 degrees between two positions, or shadows and soft light do not fit together.
 - `strength` 8 = clear day. 3 = hazy. `sky` 1 = brightness of the blue sky beside the sun.
 - The sun comes in through real openings only, and through `glass`. Build the outside: ground, the house opposite. The sky is drawn for you; do not add `K.sky()`, or use it only for distant buildings.
-- For a room lit mainly by the sun, set the lamps in `LEVELS` low for the first mood and `KEY.day` to `[0, 0, 0]`: that light stands for ceiling lamps.
+- For a room lit mainly by the sun, set the lamps in `LEVELS` low for the first mood and `KEY.day` to `[0, 0, 0]`: that light stands for ceiling lamps. In a room made with `npm run room`, `"lamps": "evening"` does it.
 - A bright line or dots on the floor where no window is: the sun comes through a gap between wall and roof. Close it: walls and roof must overlap by a few centimetres.
 - `app.sun(1.5)` in a test shows the place halfway between the second and third position.
 

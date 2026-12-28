@@ -58,7 +58,7 @@ export function shell(b: Builder, r: RoomPlan, _solid?: Obstacle[]) {
   // the roof reaches over the walls, or the sun shines through the joint
   b.span(S(hex(r.ceiling), 0.9), -W - OUT, W + OUT, H, H + 0.2, -L - OUT, L + OUT, 0)
   if (r.downlights > 0) {
-    const nx = Math.max(1, Math.round((2 * W) / 1.7)), nz = Math.max(1, Math.round((2 * L) / 1.7))
+    const nx = Math.max(1, Math.round((2 * W) / 2.3)), nz = Math.max(1, Math.round((2 * L) / 2.3)) // few and strong: many weak ones wash out each other's shadows
     for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) K.downlight(b, -W + (2 * W * (i + 0.5)) / nx, -L + (2 * L * (j + 0.5)) / nz, H, 'alt', 0xffeedd, r.downlights)
   }
   // outside: a photograph all round; without one a lawn, and a hedge that closes the view

@@ -181,7 +181,8 @@ if (outside && !readAssets().SKIES?.[outside]) {
   const p = spawnSync(process.execPath, ['scripts/add.mjs', 'sky', outside], { encoding: 'utf8' })
   if (p.status) stop(`the view "${outside}" was not found. npm run find -- sky "garden", then "outside": "<id>"  (or false)`)
 }
-const lamp = r.downlights === false ? 0 : num(r.downlights) ? r.downlights : 1, win = openings.find((o) => o.kind !== 'door'),
+const lamp = r.downlights === false ? 0 : num(r.downlights) ? r.downlights : r.things.some((t) => t.hangs) ? 0.7 : 1, // a lamp that hangs over the table is the main light
+  win = openings.find((o) => o.kind !== 'door'),
   sun = win ? { path: [[{ back: 28, front: 208, left: 298, right: 118 }[win.wall] % 360, r.sunHeight ?? 34], [300, -5]], evening: true, strength: 5, sky: 4, ...(r.lamps === 'evening' ? { lamps: false } : {}) } : null,
   wallCol = Object.fromEntries(sides.map((s) => [s, col(r.walls?.[s], col(r.walls, '#eeebe4'))])),
   plan = { x: W, z: L, h: H, floor: col(r.floor, '#b08a5e'), ceiling: col(r.ceiling, '#f7f6f3'), trim: HEX.test(r.trim ?? '') ? r.trim : '#f3f2ee', outside, walls: wallCol, openings, downlights: lamp }

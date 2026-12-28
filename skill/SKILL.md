@@ -198,7 +198,7 @@ Use real dimensions and pixel coordinates from your own photo. Order corners nea
 | File | When |
 | --- | --- |
 | [references/engine-guide.md](references/engine-guide.md) | Before step 5: config, walls, lamps, downloaded assets, painted pictures, goods, prints, doors, stairs, tests |
-| [references/light-and-water.md](references/light-and-water.md) | Before step 5: daylight, finer light, water, wear, clutter, coloured glass, torch, several rooms, own surfaces |
+| [references/light-and-water.md](references/light-and-water.md) | Before step 5: lamps of a room, day and evening, daylight, finer light, water, wear, clutter, coloured glass, torch, several rooms, own surfaces |
 | [references/realism.md](references/realism.md) | Before steps 4 and 6: sizes, colours, **how to build an object** |
 | [references/debugging.md](references/debugging.md) | Something looks wrong or a command fails |
 | [references/how-it-works.md](references/how-it-works.md) | Only to change the renderer |

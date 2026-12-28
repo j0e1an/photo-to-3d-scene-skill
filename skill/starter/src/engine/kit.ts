@@ -80,6 +80,10 @@ export interface AreaLight {
   n: THREE.Vector3
   rad: number[]
   fixture: Fixture
+  /** 0 = shines to all sides of its face, 3 = a spot of about 65 degrees, 10 = a narrow one */
+  beam?: number
+  /** a glowing ball: shines all round, u and v are its radius */
+  ball?: boolean
 }
 
 const _m = new THREE.Matrix4(),
@@ -453,7 +457,7 @@ export class Builder {
   /** Windows of the room `indoors`: the bake aims at them. c = middle, u and v = half sides, n = into the room. */
   portals: { c: THREE.Vector3; u: THREE.Vector3; v: THREE.Vector3; n: THREE.Vector3 }[] = []
   indoors = new THREE.Box3()
-  light(c: number[], u: number[], v: number[], n: number[], rad: number[], fixture: Fixture) {
+  light(c: number[], u: number[], v: number[], n: number[], rad: number[], fixture: Fixture, o: { beam?: number; ball?: boolean } = {}) {
     if (studio.only) return
     const V = (a: number[]) => new THREE.Vector3(a[0], a[1], a[2])
     this.lights.push({
@@ -463,6 +467,7 @@ export class Builder {
       n: V(n).transformDirection(this.top),
       rad,
       fixture,
+      ...o,
     })
   }
 }

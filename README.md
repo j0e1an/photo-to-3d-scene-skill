@@ -56,7 +56,10 @@ The agent runs `npm run next`. It names one small step, checks the result, and t
 1. The agent asks for your own picture and your wishes. A picture is welcome but not needed.
 2. It searches for real photographs as a reference, and for finished 3D models.
 3. It writes the room down as a list: size, windows, and every thing with its place.
-4. One command builds the room, puts scanned materials on floor, walls and furniture, and works out the light. Every wall, floor and table top gets its own light picture, about 4 cm per pixel, with bounced light and soft shadows.
+4. One command builds the room, puts scanned materials on floor, walls and furniture, and works out the light. Every wall, floor and table top gets its own light picture, about 4 cm per pixel, with bounced light and soft shadows. By day the sun comes through the windows; in the evening every lamp shines from its own place and throws its own shadows (key `T`).
+
+   ![The same kitchen by day, lit by the windows only, and in the evening, lit by its lamps only](docs/light-day-evening.jpg)
+
 5. It looks at its own pictures and repairs the worst faults, in up to three rounds.
 6. A final test checks the scene: can one walk to everything, does nothing float, are there no holes?
 

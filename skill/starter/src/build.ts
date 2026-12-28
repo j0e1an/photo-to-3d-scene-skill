@@ -182,7 +182,7 @@ export function downlight(b: Builder, x: number, z: number, y: number, fixture: 
     k = 58 * strength
   b.geo(C.white, new THREE.TorusGeometry(0.066, 0.008, 8, 28), new THREE.Matrix4().makeRotationX(Q).setPosition(x, y - 0.002, z))
   b.disc(lit(color, 13, fixture, true), x, y - 0.0035, z, 0.06, 0, Q)
-  b.light([x, y - 0.022, z], [0.052, 0, 0], [0, 0, 0.052], [0, -1, 0], [k * c.r, k * c.g, k * c.b], fixture)
+  b.light([x, y - 0.022, z], [0.052, 0, 0], [0, 0, 0.052], [0, -1, 0], [k * c.r, k * c.g, k * c.b], fixture, { beam: 3 })
 }
 /** Hanging lamp with a metal shade. y = height of the shade's lower edge. */
 export function pendant(

@@ -4,7 +4,7 @@ Read this only to change `src/engine/` or `scripts/bake.ts`. Everything here is 
 
 ## One frame
 
-1. `lighting.ts`: fog, one shadow-casting overhead light (floors only, contact shadows), one 384-pixel reflection cube of the lit scene, filtered with PMREM. No ambient light of any kind.
+1. `lighting.ts`: fog, one shadow-casting overhead light (floors only, contact shadows; only where the lamps are not live, see below), one 384-pixel reflection cube of the lit scene, filtered with PMREM. No ambient light of any kind.
 2. `materials.ts`: every material gets diffuse light from the baked probes and specular light from the reflection cube.
 3. `optics.ts`, all in linear HDR: scene with 8-sample jitter; linear depth; half-size ambient occlusion; half-size screen-space reflections on `REFLECTORS`; combine; temporal anti-aliasing (closest-depth reprojection, Catmull-Rom history, YCoCg variance clipping); dust; five-level bloom; film stage (lens, vignette, tone curve, desaturation, shadow lift, sRGB, grain).
 
@@ -17,6 +17,8 @@ Read this only to change `src/engine/` or `scripts/bake.ts`. Everything here is 
 - Cells inside solids are detected and filled from their neighbours, so walls do not go dark.
 - Lamps registered with `nee = true` are not counted again when a ray hits them by chance.
 - **Light pictures** (`src/engine/lightmap.ts`): every flat surface larger than 0.1 m2 (floor, wall, ceiling, table top, cupboard) gets a picture of its own light, 4 cm per pixel, coarser in very large places. `findCharts()` finds the surfaces during the bake, `applyLightmap()` puts them on when the scene starts; both compare planes, so nothing has to be named. The light points then only serve small, round and moving things and the small bumps of a material. Light straight from a lamp or window and bounced light are kept apart: only the second is smoothed, and never across a wall. Pixels hidden behind a wall or inside a thing take their neighbour's light; where nothing is known the light points stay. Compare with `?lightmap=0`. Bake switches: `--texel=0.04 --rays=256 --surfaces=0`.
+- **Live lamps** (`src/engine/lamps.ts`): in a room (`b.indoors`) with at most 25 small lamps the straight light of each lamp is worked out for every pixel. All lamps share one shadow sheet of 4096 pixels, drawn once at the start: one texture, because WebGL2 allows 16. 12 looks find what stands in the way, 28 more blur the edge by lamp size and distance. The surface's own plane is taken into account, so it does not shade itself. Beyond 60 to 70 degrees from the axis the bake takes over (`EDGE`); bake and viewer ask the same `liveLamps()`. `public/bake/lamps.json` says how many lamps the bake left out: an older bake has no such file, and then nothing is added twice.
+- `BOUNCE` in `bake.ts` = 0.35: this much of the reflected lamp light stays in such rooms. Not physics but taste: in a white room the full amount fills every shadow.
 - `auditLamps()` compares glowing surfaces with registered lamps. It replaced a statistic on bright cells, which missed planted faults and also flagged good bakes.
 
 ## Extras

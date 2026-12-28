@@ -8,6 +8,7 @@ import { dayU, nightMix, rng } from './state'
 import { FRAMES, fineGrids, type Grid } from './sun'
 import { torchLight } from './torch'
 import { lightmap } from './lightmap'
+import { lampLight, lampsOnly } from './lamps'
 import { waterMaterial } from './water'
 import { TEXTURES } from '../assets'
 import type { Surf } from './kit'
@@ -299,7 +300,8 @@ class ProbeLight extends LightingNode {
     const ctx = builder.context,
       n: N = normalWorld,
       p: N = positionWorld
-    let e: N
+    let e: N,
+      base: N = null // what the bake knows, to compare with the place of the reflection picture
     if (this.kind === 'interior')
       e = mix(vec3(0.3, 0.292, 0.275), vec3(0.72, 0.705, 0.665), smoothstep(-1, 1, n.y))
         .mul(mix(1, 0.5, smoothstep(1.1, 0.05, p.y)))
@@ -321,6 +323,9 @@ class ProbeLight extends LightingNode {
         })
       }
       e.addAssign(movingLight(p, n).div(Math.PI))
+      base = e.toVar()
+      if (lampsOnly) e.assign(lampLight(p, n, Ng))
+      else e.addAssign(lampLight(p, n, Ng))
     }
     ctx.irradiance.addAssign(e.mul(Math.PI))
     if (envU.tex) {
@@ -334,7 +339,7 @@ class ProbeLight extends LightingNode {
         hit: N = q.add(r.mul(min(t.x, min(t.y, t.z)))).sub(vec3(envU.pos.x, envU.pos.y, envU.pos.z))
       const dir: N = p.y.greaterThan(ENV.hi.y + 0.4).select(r, hit.normalize()) // other storeys: plain direction
       // localise: scale the single capture by how bright it really is here
-      const local: N = clamp(e.div(envU.avg), vec3(0.02), vec3(3))
+      const local: N = clamp((base ?? e).div(envU.avg), vec3(0.02), vec3(3))
       let rad: N = pmremTexture(envU.tex, dir, roughness).mul(envU.gain).mul(local)
       if (this.glassAlpha) rad = rad.div(this.glassAlpha)
       if (this.kind === 'floor') rad = rad.mul(0.42) // the screen-space trace supplies the rest

@@ -77,7 +77,7 @@ import * as K from './build'
 },
 ```
 
-`K.three` keeps shape, colour, roughness, metal, glass and canvas pictures, gives baked light and shadows, and works with groups and `InstancedMesh`. It leaves out lamps (use `b.light`), relief maps, own shaders and animation (use `src/moves.ts`). A picture from a file must be loaded already: draw it with `K.art` instead.
+`K.three` keeps shape, colour, roughness, metal, glass and canvas pictures, gives baked light and shadows, and works with groups and `InstancedMesh`. A glowing round thing (`emissive`, 3 to 60 cm) becomes a real lamp; other lamps need `b.light`. It leaves out relief maps, own shaders and animation (use `src/moves.ts`). A picture from a file must be loaded already: draw it with `K.art` instead.
 
 **More help for one important object:** [img2threejs](https://github.com/img2threejs/img2threejs) (Apache-2.0) is a whole skill for rebuilding the object in one picture as three.js code; the advice above follows some of its ideas. It is large and has its own steps and state. Use it only if it is installed already or the user wants it, for a single object, in a folder outside this project, with its procedural profile (its textured one uses a paid service). Then copy the finished function into `src/`, hand its group to `K.three`, and go on with `npm run next` here.
 

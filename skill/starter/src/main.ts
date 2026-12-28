@@ -17,6 +17,7 @@ import { loadProbes, loadScans, makeMaterial } from './engine/materials'
 import { Lighting } from './engine/lighting'
 import { Optics } from './engine/optics'
 import { applyLightmap, loadLightmap } from './engine/lightmap'
+import { drawLampShadows, loadLamps, setLamps } from './engine/lamps'
 import { Walker } from './engine/walker'
 import { timeU } from './engine/state'
 import { Perf, fail, finishLoading, progress, report, setMoodLabel } from './engine/hud'
@@ -84,6 +85,7 @@ async function start() {
     loadPrintAssets(),
     loadProbes(),
     loadLightmap(),
+    loadLamps(),
     loadScans(() => progress(0.06 + 0.24 * (++n / 15), 'Bringing in materials')),
   ])
   progress(0.34, 'Building the room')
@@ -94,6 +96,7 @@ async function start() {
   const alone = (studio.only = q.get('studio') ?? '')
   const { b, solid } = alone ? stage(alone) : buildStatic()
   applyLightmap(b)
+  setLamps(b)
   const room = batch(b, atlas, makeMaterial),
     crowd = swarms(b, atlas, makeMaterial)
   const all = new ClippingGroup()
@@ -151,6 +154,7 @@ async function start() {
     light.capture(night, hide)
     all.enabled = cut
   }
+  drawLampShadows(renderer, scene)
   capture()
   setMoodLabel(night > 0.5)
   showWater(cam)

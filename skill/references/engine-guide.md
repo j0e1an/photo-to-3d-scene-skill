@@ -89,6 +89,7 @@ b.light([x, y - .03, z], [.05, 0, 0], [0, 0, .55], [0, -1, 0], [15, 15, 14], 'ma
 - A place shown "at night" still uses the first mood for its normal lighting: a shop at 23:00 is bright. The second mood is the closed or power-saving state.
 - Total light = strength x area. A small lamp needs a high number: 0.15 m downlight `[62, 36, 14]`, 3 m twin tube `[15, 15, 14]`, 1.2 m panel `[10, 9.5, 8]`.
 - Visible `gain`: tubes 8 to 15, panels 6 to 9, small LEDs 1 to 3, lit signs 0.9, lit posters 0.85 to 1.2. A gain above 1.3 on a print burns the text out.
+- A last argument gives the shape of the light: `{ beam: 3 }` a spot, `{ ball: true }` all round. Rooms: [Lamps of a room](light-and-water.md#lamps-of-a-room).
 - Prints and dim panels do not need `b.light`. Anything with gain 3 or more does.
 
 ## Prints

@@ -248,6 +248,9 @@ function reversed(g: THREE.BufferGeometry) {
   r.setIndex(ix)
   return r
 }
+/** Light of a glowing globe with emissiveIntensity 1, whatever its size: the main light of an evening. */
+const GLOBE = 0.09
+
 /** Any ordinary three.js model made in code: a Mesh or a Group, front to +z, foot at y = 0, metres. It is placed as it was made.
  *  Its colours, roughness, metal and canvas pictures are kept; its lamps, shaders, relief maps and animations are not. */
 export function three(b: Builder, root: THREE.Object3D, o: { height?: number; surf?: (colour: number) => Surf | null | undefined } = {}) {
@@ -280,7 +283,8 @@ export function three(b: Builder, root: THREE.Object3D, o: { height?: number; su
         metal = (m.metalness ?? 0) > 0.5 ? 0.9 : 0,
         colour = m.color.getHex(),
         pic = m.map?.image as (CanvasImageSource & { width: number; height: number }) | undefined
-      let surf: Surf
+      let surf: Surf,
+        bulb = false
       if (m.transmission > 0 || (m.transparent && m.opacity < 0.9 && !m.map)) surf = S(colour, 0.05, 0, { kind: 'glass', opacity: 0.12 })
       else if (m.map && pic?.width && geo.attributes.uv) {
         const uv = geo.attributes.uv as THREE.BufferAttribute,
@@ -313,7 +317,11 @@ export function three(b: Builder, root: THREE.Object3D, o: { height?: number; su
         surf = { ...print(c, rough), color: colour, metal, cut: m.alphaTest > 0 || m.transparent }
       } else {
         const e = m.emissive && Math.max(m.emissive.r, m.emissive.g, m.emissive.b) > 0.05 ? m.emissiveIntensity : 0
-        surf = S(e > 0 ? m.emissive.getHex() : colour, rough, metal, e > 0 ? { gain: Math.min(3, e), fixture: 'main' } : {})
+        // a glowing globe or bulb is a real lamp: it lights the room and throws shadows
+        geo.computeBoundingBox()
+        const d = geo.boundingBox!.clone().applyMatrix4(size.clone().multiply(mesh.matrixWorld)).getSize(new THREE.Vector3())
+        bulb = e > 0 && !(mesh as THREE.InstancedMesh).isInstancedMesh && Math.min(d.x, d.y, d.z) > 0.03 && Math.max(d.x, d.y, d.z) < 0.6 && Math.max(d.x, d.y, d.z) < 1.8 * Math.min(d.x, d.y, d.z)
+        surf = S(e > 0 ? m.emissive.getHex() : colour, rough, metal, e > 0 ? { gain: Math.min(3, e), fixture: 'main', nee: bulb } : {})
       }
       const other = o.surf?.(colour)
       if (other === null) continue // left out
@@ -326,6 +334,11 @@ export function three(b: Builder, root: THREE.Object3D, o: { height?: number; su
         if (many.isInstancedMesh) many.getMatrixAt(i, one)
         b.geo(surf, geo, size.clone().multiply(mesh.matrixWorld).multiply(one))
         if (back) b.geo(surf, back, size.clone().multiply(mesh.matrixWorld).multiply(one))
+        if (bulb && surf.nee) {
+          const box = geo.boundingBox!.clone().applyMatrix4(size.clone().multiply(mesh.matrixWorld)), c = box.getCenter(new THREE.Vector3()), v = box.getSize(new THREE.Vector3()),
+            r = (v.x + v.y + v.z) / 6, power = (Math.min(3, m.emissiveIntensity) * GLOBE) / (r * r)
+          b.light(c.toArray(), [r, 0, 0], [0, 0, r], [0, -1, 0], m.emissive.toArray().map((k) => k * power), 'main', { ball: true })
+        }
       }
     }
   })

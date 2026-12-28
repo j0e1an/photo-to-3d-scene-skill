@@ -10,6 +10,7 @@ import { BVHShaderGLSL, FloatVertexAttributeTexture, MeshBVH, MeshBVHUniformStru
 import { buildMoving, buildStatic } from '../src/scene'
 import { loadPrintAssets } from '../src/engine/draw'
 import { GRID, LEVELS, LIGHT, bakeCell } from '../src/config'
+import { EDGE, liveLamps } from '../src/engine/lamps'
 import { FRAMES, fineGrids, sunBetween, type Grid } from '../src/engine/sun'
 import { textureMean } from '../src/engine/models'
 import type { Builder, Bucket } from '../src/engine/kit'
@@ -168,6 +169,10 @@ function auditLamps(st: Builder) {
 }
 
 let zs: number[] = []
+/** lamps that the viewer draws live: their straight light stays out of the bake */
+let live = new Set<unknown>()
+/** In a white room the light that comes back from ceiling and walls fills every shadow. Photographs of rooms in the evening show more contrast: this much of it stays. */
+const BOUNCE = 0.35
 function lightTable(st: Builder) {
   // sorted along the hall, so a window of indices is a neighbourhood of lights
   st.lights.sort((a, b) => a.c.z - b.c.z)
@@ -178,13 +183,13 @@ function lightTable(st: Builder) {
     d.set(
       [
         ...l.c.toArray(),
-        0,
+        l.ball ? l.u.length() : 0,
         ...l.u.toArray(),
-        0,
+        l.beam ?? 0,
         ...l.v.toArray(),
         4 * l.u.length() * l.v.length(),
         ...l.n.toArray(),
-        0,
+        live.has(l) ? 1 : 0,
         ...l.rad.map((r, k) => r * a[k]),
         0,
         ...l.rad.map((r, k) => r * n[k]),
@@ -211,7 +216,7 @@ vec3 sky(int i, vec3 d) { float up = max(d.y, 0.0), a = max(dot(d, sDir[i]), 0.0
 uniform int nPort; uniform vec3 pC[12], pU[12], pV[12], pN[12], rLo, rHi;
 bool indoors(vec3 p) { return nPort > 0 && all(greaterThan(p, rLo)) && all(lessThan(p, rHi)); }
 #endif
-uniform BVH bvh; uniform sampler2D tAlb, tDay, tNight, tLight, tProbe; uniform int nLight, nDir, first, HW; uniform vec2 zRange; uniform int zBin[256];
+uniform BVH bvh; uniform sampler2D tAlb, tDay, tNight, tLight, tProbe; uniform int nLive, nLight, nDir, first, HW; uniform vec2 zRange; uniform int zBin[256];
 uint st;
 float rnd() { st = st * 747796405u + 2891336453u; uint w = ((st >> ((st >> 28u) + 4u)) ^ st) * 277803737u; return float((w >> 22u) ^ w) / 4294967296.0; }
 bool hitScene(vec3 o, vec3 d, out uvec4 f, out vec3 n, out float side, out float t) { vec3 b; f = uvec4(0u); n = vec3(0.0); side = 1.0; t = 0.0; return bvhIntersectFirstHit(bvh, o, d, f, n, b, side, t); }
@@ -226,22 +231,22 @@ bool open(vec3 o, vec3 d, float D, out vec3 tint) {
   return false;
 }
 // direct light at p (n = 0 for a probe): RIS over 8 light points, then one shadow ray
-void direct(vec3 p, vec3 n, bool surf, out vec3 d, out vec3 g, out vec3 l) {
-  float sum = 0.0, ph = 0.0; vec3 fd = vec3(0.0), fg = vec3(0.0), q = p; d = g = vec3(0.0); l = vec3(0.0, 1.0, 0.0);
+void direct(vec3 p, vec3 n, bool surf, bool first, out vec3 d, out vec3 g, out vec3 l) {
+  float sum = 0.0, ph = 0.0, ball = 0.0; vec3 fd = vec3(0.0), fg = vec3(0.0), q = p; d = g = vec3(0.0); l = vec3(0.0, 1.0, 0.0);
   int c0 = zBin[clamp(int((p.z - zRange.x) / (zRange.y - zRange.x) * 256.0), 0, 255)], w0 = clamp(c0 - HW, 0, max(0, nLight - 2 * HW - 1)), wn = 2 * HW + 1;
   for (int i = 0; i < 8; i++) {
     int k = rnd() < 0.8 ? w0 + min(int(rnd() * float(wn)), wn - 1) : min(int(rnd() * float(nLight)), nLight - 1);
     float pk = 0.2 / float(nLight) + (k >= w0 && k < w0 + wn ? 0.8 / float(wn) : 0.0);
-    vec4 v = texelFetch(tLight, ivec2(2, k), 0); vec3 ln = texelFetch(tLight, ivec2(3, k), 0).xyz;
-    vec3 y = texelFetch(tLight, ivec2(0, k), 0).xyz + texelFetch(tLight, ivec2(1, k), 0).xyz * (rnd() * 2.0 - 1.0) + v.xyz * (rnd() * 2.0 - 1.0);
+    vec4 v = texelFetch(tLight, ivec2(2, k), 0); vec4 ln = texelFetch(tLight, ivec2(3, k), 0), lc = texelFetch(tLight, ivec2(0, k), 0), lu = texelFetch(tLight, ivec2(1, k), 0);
+    vec3 y = lc.xyz + lu.xyz * (rnd() * 2.0 - 1.0) + v.xyz * (rnd() * 2.0 - 1.0);
     vec3 e = y - p; float r2 = max(dot(e, e), 0.01); vec3 w = e / sqrt(r2);
-    float G = max(-dot(w, ln), 0.0) / r2 * (surf ? max(dot(w, n), 0.0) : 1.0), inv = v.w / (8.0 * pk);
+    float away = max(-dot(w, lc.w > 0.0 ? vec3(0.0, -1.0, 0.0) : ln.xyz), 0.0), G = (lc.w > 0.0 ? mix(0.3, 1.0, smoothstep(-0.5, 0.34, w.y)) : away * (lu.w > 0.0 ? pow(max(away, 1e-4), lu.w) * (lu.w + 2.0) * 0.5 : 1.0)) / r2 * (first && ln.w > 0.5 ? 1.0 - smoothstep(EDGE0, EDGE1, away) : 1.0) * (surf ? max(dot(w, n), 0.0) : 1.0), inv = v.w / (8.0 * pk);
     vec3 a = texelFetch(tLight, ivec2(4, k), 0).rgb * G, b = texelFetch(tLight, ivec2(5, k), 0).rgb * G; float t = dot(a + b * 2.0, vec3(0.3, 0.5, 0.2)), wt = t * inv; sum += wt;
-    if (wt > 0.0 && rnd() * sum <= wt) { fd = a; fg = b; ph = t; q = y; }
+    if (wt > 0.0 && rnd() * sum <= wt) { fd = a; fg = b; ph = t; q = y; ball = lc.w; }
   }
   if (ph <= 0.0) return;
   vec3 e = q - p; float D = length(e); l = e / D; vec3 tint;
-  if (!open(p, l, D - 0.05, tint)) return; // blocked (tolerance clears the tube and its reflector)
+  if (!open(p, l, D - 0.05 - ball * 1.5, tint)) return; // blocked (tolerance clears the tube and its reflector)
   d = tint * fd * (sum / ph); g = tint * fg * (sum / ph);
 }
 #ifdef SUN
@@ -271,7 +276,8 @@ void follow(vec3 p, vec3 dir, bool in0, out vec3 L, out vec3 N, out float flag) 
     d = g = vec3(0.0); for (int i = 0; i < 2; i++) { float c = dot(n, sDir[i]); vec3 tint; if (c > 0.0 && sSun[i].r > 0.0 && open(p, sDir[i], 1e9, tint)) { if (i == 0) d = sSun[i] * c * tint; else g = sSun[i] * c * tint; } }
     in0 = indoors(p); if (in0) for (int i = 0; i < 2; i++) { vec3 a, c; portal(p, n, true, a, c, l); d += a * 0.5; g += c * 0.5; }
 #else
-    L += thr * texelFetch1D(tDay, f.x).rgb; N += thr * texelFetch1D(tNight, f.x).rgb; direct(p, n, true, d, g, l);
+    if (b == 0 && nLive > 0) thr *= BOUNCE;
+    L += thr * texelFetch1D(tDay, f.x).rgb; N += thr * texelFetch1D(tNight, f.x).rgb; direct(p, n, true, false, d, g, l);
 #endif
     thr *= alb; L += thr * d * 0.31830989; N += thr * g * 0.31830989;
     float z = rnd() * 2.0 - 1.0, h = rnd() * 6.2831853; dir = normalize(n * 1.0001 + vec3(sqrt(1.0 - z * z) * vec2(cos(h), sin(h)), z));
@@ -291,7 +297,7 @@ void main() {
 #ifdef SUN
     oDay.rgb = oNight.rgb = vec3(0.0); l = vec3(0.0, 1.0, 0.0); if (in0) portal(p, vec3(0.0), false, oDay.rgb, oNight.rgb, l);
 #else
-    direct(p, vec3(0.0), false, oDay.rgb, oNight.rgb, l);
+    direct(p, vec3(0.0), false, true, oDay.rgb, oNight.rgb, l);
 #endif
     l /= abs(l.x) + abs(l.y) + abs(l.z); vec2 o = l.y >= 0.0 ? l.xz : (1.0 - abs(l.zx)) * vec2(l.x >= 0.0 ? 1.0 : -1.0, l.z >= 0.0 ? 1.0 : -1.0); oDay.a = o.x; oNight.a = o.y; return;
   }
@@ -323,7 +329,7 @@ void main() {
 #ifdef SUN
   d = g = vec3(0.0); if (in0) portal(p, n, true, d, g, l);
 #else
-  direct(p, n, true, d, g, l);
+  direct(p, n, true, true, d, g, l);
 #endif
   oDay.rgb += min(d * 0.31830989, vec3(40.0)) * 0.25; oNight.rgb += min(g * 0.31830989, vec3(40.0)) * 0.25; }
   float r = sqrt((float(pass) + r0) / float(passes)), a = float(pass) * 2.39996323 + r1 * 6.2831853;
@@ -374,7 +380,7 @@ async function trace(b: Builder, S: Scene, grid: Grid, name: string, pair?: [num
     })
   const m = new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3,
-    defines: pair ? { SUN: 1 } : {},
+    defines: { EDGE0: EDGE[0].toFixed(3), EDGE1: EDGE[1].toFixed(3), BOUNCE: BOUNCE.toFixed(2), ...(pair ? { SUN: 1 } : {}) },
     vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}',
     fragmentShader: FRAG,
     depthTest: false,
@@ -396,7 +402,7 @@ async function trace(b: Builder, S: Scene, grid: Grid, name: string, pair?: [num
         }),
       },
       tProbe: { value: tProbe },
-      nLight: { value: b.lights.length },
+      nLive: { value: live.size }, nLight: { value: b.lights.length },
       nDir: { value: DIRS },
       HW: { value: Math.min(12, (b.lights.length - 1) >> 1) },
       zRange: { value: new THREE.Vector2(...zr) },
@@ -525,7 +531,7 @@ async function traceSurfaces(b: Builder, S: Scene, f: LightmapFile, pts: ReturnT
     two = make()
   const m = new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3,
-    defines: { SPAN, ...(pair ? { SUN: 1 } : {}) },
+    defines: { SPAN, EDGE0: EDGE[0].toFixed(3), EDGE1: EDGE[1].toFixed(3), BOUNCE: BOUNCE.toFixed(2), ...(pair ? { SUN: 1 } : {}) },
     vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}',
     fragmentShader: SURFACE,
     depthTest: false,
@@ -533,7 +539,7 @@ async function traceSurfaces(b: Builder, S: Scene, f: LightmapFile, pts: ReturnT
     uniforms: {
       bvh: { value: S.bvh }, tAlb: { value: S.alb }, tDay: { value: S.day }, tNight: { value: S.night }, tLight: { value: lights },
       zBin: { value: Int32Array.from({ length: 256 }, (_, i) => { const z = lo + ((i + 0.5) / 256) * (hi - lo); let q = 0; zs.forEach((v, j) => { if (Math.abs(v - z) < Math.abs(zs[q] - z)) q = j }); return q }) },
-      tProbe: { value: tPos }, tNormal: { value: tNor }, nLight: { value: b.lights.length }, nDir: { value: 0 }, HW: { value: Math.min(12, (b.lights.length - 1) >> 1) },
+      tProbe: { value: tPos }, tNormal: { value: tNor }, nLive: { value: live.size }, nLight: { value: b.lights.length }, nDir: { value: 0 }, HW: { value: Math.min(12, (b.lights.length - 1) >> 1) },
       zRange: { value: new THREE.Vector2(lo, hi) }, first: { value: 0 }, pass: { value: 0 }, passes: { value: RAYS },
       was0: { value: null }, was1: { value: null }, was2: { value: null }, was3: { value: null },
       ...(pair ? { ...sunUniforms(pair), ...portalUniforms(b) } : {}),
@@ -687,6 +693,8 @@ async function bake() {
     S = flatten(b),
     grids: [Grid, string][] = [[GRID, ''], ...fineGrids().map((g, i): [Grid, string] => [g, `fine${i}-`])],
     out: Record<string, string> = {}
+  live = new Set(liveLamps(b))
+  out['lamps.json'] = btoa(JSON.stringify({ live: live.size }))
   console.log(`scene ${S.tris} triangles, ${b.lights.length} area lights, BVH ready in ${since()}`)
   if (!b.lights.length && !LIGHT.sun) throw new Error('no area lights: every luminaire needs b.light(...)')
   const wrong = auditLamps(b)
