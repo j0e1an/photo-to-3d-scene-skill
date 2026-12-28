@@ -11,10 +11,11 @@ export { repeat } from '../scripts/architecture.mjs'
 import * as THREE from 'three'
 import { LIGHT, type Fixture } from './config'
 import type { Obstacle } from './scene'
-import { LAYOUT } from './layout'
+import { LAYOUT, type Place } from './layout'
 import { OBJECTS } from './objects'
 import { FLAT, blocks, footprint, moves } from './engine/motion'
 import { hasRough, rough } from './engine/rough'
+import { model } from './engine/models'
 import { P } from './engine/art'
 import { Builder, S, plan, print, type Surf } from './engine/kit'
 
@@ -67,6 +68,15 @@ export function grey(b: Builder, x0: number, x1: number, y0: number, y1: number,
   b.span(S(color, 0.7), x0, x1, y0, y1, z0, z1, 0.004)
 }
 
+/** A thing called lamp, pendant or chandelier shines: light leaves its shade downwards (hanging) or up and down (standing). */
+function lampLight(b: Builder, p: Place, y: number) {
+  if (!/\b(lamp|pendant|chandelier|sconce|lantern)\b/i.test(p.name)) return
+  const r = Math.min(0.14, Math.min(p.size[0], p.size[2]) * 0.3),
+    c = [30, 22, 13.5],
+    hangs = y > 1.2
+  b.light([p.x, hangs ? y - 0.012 : y + p.size[1] + 0.012, p.z], [r, 0, 0], [0, 0, hangs ? r : -r], [0, hangs ? -1 : 1, 0], c.map((v) => (v * 0.0144) / (r * r)), 'main')
+}
+
 /** Puts everything from src/layout.ts into the scene: the real object when it is ready, a grey block until then. */
 export function placeAll(b: Builder, solid?: Obstacle[]) {
   plan.placing = true
@@ -79,10 +89,16 @@ export function placeAll(b: Builder, solid?: Obstacle[]) {
     const y = p.y ?? 0,
       ry = p.ry ?? 0,
       make = OBJECTS[p.name]
-    if (p.ready && !make) throw new Error(`src/layout.ts says "${p.name}" is ready, but src/objects.ts has no object of this name`)
+    if (p.ready && !make && !p.model) throw new Error(`src/layout.ts says "${p.name}" is ready, but src/objects.ts has no object of this name`)
     b.owner = '#' + i
-    if (p.ready) b.object(p.name, p.x, y, p.z, ry, () => make(b))
-    else b.at(p.x, y, p.z, hasRough(p.name) ? 0 : ry, () => rough(b, p.name, p.size))
+    if (p.model) {
+      b.object(p.name, p.x, y, p.z, ry, () => model(b, p.model!, 0, 0, 0, 0, { height: p.size[1] }))
+      lampLight(b, p, y)
+    } else if (p.ready) b.object(p.name, p.x, y, p.z, ry, () => make(b))
+    else {
+      b.at(p.x, y, p.z, hasRough(p.shape ?? p.name) ? 0 : ry, () => rough(b, p.shape ?? p.name, p.size))
+      lampLight(b, p, y)
+    }
     if (!solid || p.through || y > 1.9 || y + p.size[1] <= FLAT) continue // rugs, mats and lines are walked over
     solid.push(footprint(p))
   }

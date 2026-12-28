@@ -9,6 +9,8 @@ export interface Place {
   ry?: number // turn: 0 = its front looks to +z, Math.PI / 2 = to +x, Math.PI = to -z, -Math.PI / 2 = to -x
   size: [number, number, number] // width, height, depth, seen from its front
   ready: boolean
+  model?: string // a downloaded thing of src/assets.ts stands here as it is, size[1] high
+  shape?: string // the function in rough.mjs, when it has another name
   walkTo?: boolean // true: a visitor must get there. false: need not (behind a counter). Left out: decided by its name, furniture and doors must be reachable
   through?: boolean // one can walk through or under it (hanging signs, lamps, mats)
   floats?: string // it hangs free on purpose: why (balloon, bird)

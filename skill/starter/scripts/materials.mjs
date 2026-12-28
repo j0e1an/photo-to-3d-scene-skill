@@ -48,13 +48,15 @@ for (let go = 1; !seen; go++)
 await vite.close()
 const hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16))
 seen.sort((a, b) => b.area - a.area)
+// the short way knows every surface: all of them are listed, and the lawn outside does not count
+const known = existsSync('room.json')
 const total = seen.reduce((t, v) => t + v.area, 0)
 let sum = 0
 for (const v of seen) {
   const old = list.find((m) => m.on === v.key)
   const most = [v.up, v.down, v.side].indexOf(Math.max(v.up, v.down, v.side)), where = v.area * 0.6 > [v.up, v.down, v.side][most] ? 'all sides' : ['seen from above', 'seen from below (ceiling)', 'upright (wall, front)'][most]
   if (old) (old.m2 = +v.area.toFixed(1)), (old.where = where)
-  else if (((sum < total * 0.93 && v.area > total * 0.002) || (softThing.test(v.key.split('|')[0]) && v.area > 0.25)) && list.length < 48) list.push({ id: Math.max(0, ...list.map((m) => m.id)) + 1, on: v.key, m2: +v.area.toFixed(1), where, is: '' })
+  else if (known ? v.area > 0.04 : ((sum < total * 0.93 && v.area > total * 0.002) || (softThing.test(v.key.split('|')[0]) && v.area > 0.25)) && list.length < (known ? 150 : 48)) list.push({ id: Math.max(0, ...list.map((m) => m.id)) + 1, on: v.key, m2: +v.area.toFixed(1), where, is: '' })
   sum += v.area
 }
 // a colour that was changed a little is still the same surface
@@ -69,6 +71,25 @@ for (const m of list) if (!seen.some((v) => v.key === m.on)) {
   m.on = v.key
 }
 list = list.filter((m) => !m.gone && seen.some((v) => v.key === m.on)) // things that are gone or got another material in src/
+
+// the short way: room.json says already what everything is made of
+if (existsSync('room.json')) {
+  const r = json('room.json', {}), house = {}, put = (o, or) => { const c = /^#[0-9a-f]{6}$/i.test(o?.colour ?? '') ? o.colour.toLowerCase() : or; if (c && o?.is) house[c] ??= o.is }
+  put(r.floor, '#b08a5e'); put(r.walls, '#eeebe4'); put(r.ceiling, '#f7f6f3')
+  for (const s of ['back', 'front', 'left', 'right']) put(r.walls?.[s])
+  for (const o of r.openings ?? []) put(o, '#f1efe9')
+  house['#7f9560'] ??= 'grass lawn'
+  house['#64804a'] ??= 'paint'
+  const largest = new Map()
+  for (const m of [...list].sort((a, b) => b.m2 - a.m2)) {
+    const [n, c] = m.on.split('|'), t = (r.things ?? []).find((q) => q.name === n)
+    const is = n === 'the building' ? house[c] : typeof t?.is === 'string' ? (largest.has(n) ? 'paint' : t.is) : Object.entries(t?.is ?? {}).find(([k]) => k.toLowerCase() === c)?.[1]
+    largest.set(n, 1)
+    // other words in room.json: another material is searched
+    if (is && m.said !== is) { delete m.scan; delete m.skin; delete m.found; delete skins[m.on]; m.is = is; m.said = is }
+    if (!m.is) m.is = 'paint'
+  }
+}
 
 // ---------------------------------------------------------------- 2. find, colour, put on
 const lin = (v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4),
@@ -151,6 +172,8 @@ for (const m of list.filter((q) => q.is && !q.scan && !q.skin)) {
   else if (/^(\w+ )?(steel|chrome|aluminium|aluminum|metal)$/i.test(m.is.trim())) (m.skin = 'metal'), (skins[m.on] = { rough: 0.32, metal: 1 })
 }
 const PAINT = /^(paint|painted|plain|plastic|lacquer|varnish|none|smooth paint)$/i, failed = []
+// paint stays paint: without this line it would take the material of the nearest colour of the same thing
+if (known) for (const m of list) if (PAINT.test(m.is.trim()) && !softThing.test(m.on.split('|')[0])) skins[m.on] = {}
 for (const m of list) if (m.is && PAINT.test(m.is.trim()) && softThing.test(m.on.split('|')[0]) && m.m2 > 0.15 && !/^(metal|leg)/i.test(m.on)) {
   // a painted sofa does not exist
   console.log(`NOTE  ${m.id} ${m.on.split('|')[0]}: "${m.is}" is no material for a soft thing; "woven fabric" is taken. Better: say which cloth it is (linen, wool, velvet, jute)`)
@@ -164,7 +187,9 @@ for (const m of list.filter((q) => q.is && !q.scan && !q.skin && !PIC.test(q.is)
     const need = q.split(' ')
     for (const v of await lists(q)) {
       const name = `${v.id} ${v.title}`.toLowerCase().replace(/_/g, ' '), rest = `${v.tags} ${v.about}`.toLowerCase(), has = (t, w) => new RegExp('(^|[^a-z])' + w.replace(/s$/, '')).test(t) // whole words: a rug is not in corRUGated iron
-      const s = words.reduce((t, w) => t + (has(name, w) ? 5 : has(rest, w) ? 2 : 0), 0)
+      // a floor is laid of boards, a plain piece of wood is not
+      const laid = /\bfloor\b/i.test(m.is) && /floor|parquet/.test(name) ? 6 : 0
+      const s = laid + words.reduce((t, w) => t + (has(name, w) ? 5 : has(rest, w) ? 2 : 0), 0)
       if (!need.every((w) => has(name + ' ' + rest + ' ' + v.text.toLowerCase(), w))) continue
       // cloth stays cloth, whatever word was found
       if (CLOTH.test(m.is) && !CLOTH.test(name + ' ' + rest)) continue
@@ -174,9 +199,9 @@ for (const m of list.filter((q) => q.is && !q.scan && !q.skin && !PIC.test(q.is)
       dull.lastIndex = 0
       if (!hits.has(v.id) || hits.get(v.id).score < score) hits.set(v.id, { v, score })
     }
-    if (hits.size >= 6) break
+    if (hits.size >= (known ? 12 : 6)) break
   }
-  const best = [...hits.values()].sort((a, b) => b.score - a.score).slice(0, CLOTH.test(m.is) ? 16 : 6).map((h) => h.v)
+  const best = [...hits.values()].sort((a, b) => b.score - a.score).slice(0, CLOTH.test(m.is) ? 16 : known ? 12 : 6).map((h) => h.v)
   if (!best.length) { failed.push(`${m.id} "${m.is}"`); continue }
   mkdirSync('downloads/thumbs', { recursive: true })
   await Promise.all(best.filter((v) => v.thumb && !existsSync(`downloads/thumbs/${v.id}.img`)).map(async (v) => { const d = await get(v.thumb, 2).catch(() => null); if (d) writeFileSync(`downloads/thumbs/${v.id}.img`, d) }))
@@ -184,13 +209,13 @@ for (const m of list.filter((q) => q.is && !q.scan && !q.skin && !PIC.test(q.is)
   const twin = list.find((q) => q !== m && q.scan && q.is === m.is && q.on.split('|')[0] === m.on.split('|')[0] && !(strain(q.mean ?? [128, 128, 128], colourOf(m)) >= 0.8))
   if (twin) { await putOn(m, twin.scan); m.found = twin.found; continue }
   // a blue denim cannot become beige: what needs a strong other colour turns green or violet. The small pictures show it before anything large is loaded
-  if (CLOTH.test(m.is)) {
-    const mark = new Map()
+  if (CLOTH.test(m.is) || (known && !OWN.test(m.is) && !/grass|lawn/.test(m.is))) {
+    const cloth = CLOTH.test(m.is), mark = new Map()
     for (const [i, v] of best.entries()) {
       const f = `downloads/thumbs/${v.id}.img`
       if (!existsSync(f) || !readFileSync(f).length) { mark.set(v.id, 50 + i); continue }
       const mean = await meanOf(jpg(readFileSync(f)), true).catch(() => null)
-      mark.set(v.id, mean ? i * 0.15 + 4 * strain(mean, colourOf(m)) + (/denim|jeans|leather|lace|sequin/i.test(v.id + v.title) && !/denim|jeans|leather|lace/i.test(m.is) ? 4 : 0) : 50 + i)
+      mark.set(v.id, mean ? i * (cloth ? 0.15 : 0.5) + 4 * strain(mean, colourOf(m)) + (/denim|jeans|leather|lace|sequin/i.test(v.id + v.title) && !/denim|jeans|leather|lace/i.test(m.is) ? 4 : 0) : 50 + i)
     }
     best.sort((a, b) => mark.get(a.id) - mark.get(b.id)).splice(6)
   }

@@ -7,7 +7,9 @@ description: Turn what the user wishes for, in words or with a picture, into a w
 
 The result is judged by two things: is everything the user wished for there, and do the objects, materials and light feel real when one walks among them?
 
-**The normal way is layout first** (`Start: layout` in CHOICE.md). You design the room as a simple 3D model with real sizes, choose the camera in it, and an image generator paints a photograph over that view (`npm run panel -- --paint`). So the picture holds everything the user wants, it fits the 3D room from the start, and no camera has to be measured. Photographs are still searched, as reference: they show what the things look like, what they are made of and how the light falls. A picture from the user leads: the layout follows it by eye. Only when the user wants an EXACT copy of one photograph, write `Start: photo`; then its camera is measured, which is slow, and everything below about fitting, regions and landmarks applies.
+**The normal way for a room is finished things first** (`Start: assets` in CHOICE.md). Thousands of scanned, textured models are free: sofas, stools, tables, lamps, plants, dishes. Search them first, put them straight into the room, and draw only what does not exist (fitted cabinets, sinks, ovens and hoods are ready in `rough.mjs`). Floor, walls, doors, windows, worktops and fronts get real scanned materials by saying what they are made of. Everything stands in one file, `room.json`; `npm run room` checks it, builds the room and takes the picture. Seven short steps, about 20 minutes. `npm run next` leads through them; the rest of this file is for the two longer ways and for special things.
+
+**Layout first** (`Start: layout`) is for places that no collection furnishes: streets, stations, shops, halls. You design the room as a simple 3D model with real sizes, choose the camera in it, and an image generator paints a photograph over that view (`npm run panel -- --paint`). So the picture holds everything the user wants, it fits the 3D room from the start, and no camera has to be measured. Photographs are still searched, as reference: they show what the things look like, what they are made of and how the light falls. A picture from the user leads: the layout follows it by eye. Only when the user wants an EXACT copy of one photograph, write `Start: photo`; then its camera is measured, which is slow, and everything below about fitting, regions and landmarks applies.
 
 **Keep observations and design separate.** Put uploads in `refs/mine/`. For words, search for original photographs with `npm run refs`. Open each candidate and its source. Use `npm run evidence` as directed by `next`. A generated image, render, painting or uncertain source is a concept even after user approval. Approval establishes intent, never photographic evidence.
 
@@ -41,7 +43,9 @@ The scene, the photographs and the plan stay; engine and tools become new, and t
 
 The skill is for any place: shop, station, church, pool, workshop, street. Daylight, a moving sun, water, coloured glass, a hand torch, loose clutter, several rooms and wear are ready to switch on ([references/light-and-water.md](references/light-and-water.md)); take what your photographs show.
 
-The nine steps:
+The seven steps of the short way: the user's picture, how such a room looks, finished things, `room.json`, three rounds of looking and improving, last test, report.
+
+The nine steps of the longer ways:
 
 1. The tools work.
 2. Photographs, chosen with the user.

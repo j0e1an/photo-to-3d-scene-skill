@@ -670,7 +670,7 @@ export class Optics {
         .mul(2.2)
         .add(0.25)
     const glow: N = varying(
-      (LIGHT.torch ? probeLight(w, vec3(0, 1, 0)).add(torchBeam(w)) : probeLight(w, vec3(0, 1, 0)))
+      (Fn(() => (LIGHT.torch ? probeLight(w, vec3(0, 1, 0)).add(torchBeam(w)) : probeLight(w, vec3(0, 1, 0))))() as N)
         .mul(phase)
         .mul(size.div(s).pow(2))
         .mul(smoothstep(0.25, 0.9, d))

@@ -23,6 +23,13 @@ function padded(w, h, d, round, puff, N = 12) {
   g.type = 'PaddedGeometry'
   return g
 }
+const put2 = (q, r, x, y, z) => { const m = new T.Mesh(new T.RingGeometry(r - 0.004, r, 48), new T.MeshStandardMaterial({ color: '#8b8f92', roughness: 0.3, side: T.DoubleSide })); m.position.set(x, y, z); q.group.add(m); return m }
+const k0tap = (q, x, y, z, c, o) => {
+  q.cyl(0.026, 0.012, c, x, y, z, o)
+  q.cyl(0.016, 0.2, c, x, y + 0.01, z, o)
+  q.tube([[x, y + 0.2, z], [x, y + 0.31, z + 0.012], [x, y + 0.355, z + 0.09], [x, y + 0.325, z + 0.17], [x, y + 0.25, z + 0.19]], 0.011, c, o)
+  q.bar([x + 0.012, y + 0.12, z], [x + 0.075, y + 0.15, z], 0.006, c, o)
+}
 const TURN = { '+z': 0, '+x': Math.PI / 2, '-z': Math.PI, '-x': -Math.PI / 2 }
 export function kit(group) {
   const mat = (c, o = {}) => new T.MeshStandardMaterial({ color: c, roughness: 0.6, side: T.DoubleSide, ...o }),
@@ -78,6 +85,114 @@ export function kit(group) {
         }
         const top = arms === 'slim' ? seat + 0.16 : seat + 0.19
         if (a) for (const s of [-1, 1]) q.soft(a, Math.min(h * 0.85, top) - foot, D, c, s * (W / 2 - a / 2), foot, 0, { round: a * (arms === 'round' ? 0.48 : 0.3), puff: 0.05 })
+      })
+    },
+    /**
+     * Fitted furniture in w x h x d (directions of the room, middle at 0): kitchen runs, islands, wall cabinets, wardrobes, washstands, sideboards, office cupboards.
+     * units, from left to right as one stands before it: 'door' 'doors' 'drawers' 'open' 'glass' 'oven' 'dishwasher' 'sink' 'hob' 'tall' 'fridge' 'blank', or ['drawers', 0.8] with its width in metres.
+     * front = colour of the doors, body = of the carcass, top = of the worktop (null for wall cabinets and wardrobes), plinth = colour or null, style 'flat' | 'shaker',
+     * handle 'bar' | 'knob' | 'groove' | 'none', face = where the fronts look, back = colour of a finished back side (island), over = how far the worktop reaches out in front and behind [front, back]
+     */
+    cabinets: (w, h, d, { units = ['doors', 'drawers'], front = '#e9e7e1', body = '#d8d5cd', top = '#efeeea', plinth = '#3a3a3a', style = 'flat', handle = 'bar', metal = '#b9bbbb', face = '+z', back = null, over = [0.02, 0], thick = 0.03, foot = 0.1 } = {}) => {
+      const side = face[1] === 'x', W = side ? d : w, D = side ? w : d
+      facing(face, (q) => {
+        const steel = { metalness: 0.85, roughness: 0.28 }, black = { roughness: 0.08 }, f0 = plinth ? foot : 0, t = top ? thick : 0, zb = -D / 2 + over[1], zf = D / 2 - over[0] - 0.02, deep = zf - zb, H = h - f0 - t, gap = 0.003
+        const list = units.map((u) => (Array.isArray(u) ? u : [u, 0])), rest = list.filter((u) => !u[1]).length, given = list.reduce((s, u) => s + u[1], 0), one = rest ? (W - given) / rest : 0, scale = rest ? 1 : W / given
+        if (rest && one < 0.15) throw new Error('k.cabinets: the units are wider than the furniture')
+        if (plinth) q.box(W - 0.01, f0, deep - 0.08, plinth, 0, 0, zb + 0.03 + (deep - 0.08) / 2)
+        if (back) q.box(W, h - t, 0.018, back, 0, 0, zb - 0.0095)
+        const holes = []
+        // one front with its frame and handle. y = its lower edge
+        const leaf = (x, y, lw, lh, grip = 'top', c = front, o = { roughness: 0.42 }) => {
+          const a = lw - gap, b = lh - gap
+          q.box(a, b, 0.019, c, x, y + gap / 2, zf + 0.0095, o)
+          if (style === 'shaker' && a > 0.2 && b > 0.16) {
+            const r = Math.min(0.07, b * 0.24)
+            for (const s of [-1, 1]) (q.box(r, b, 0.008, c, x + s * (a / 2 - r / 2), y + gap / 2, zf + 0.023, o), q.box(a - 2 * r, r, 0.008, c, x, y + gap / 2 + (s > 0 ? b - r : 0), zf + 0.023, o))
+          }
+          const z = zf + 0.019 + (style === 'shaker' ? 0.008 : 0), out = z + 0.028
+          if (handle === 'none' || grip === 'no') return
+          const up = grip === 'left' || grip === 'right', L = Math.min(up ? 0.32 : 0.5, (up ? b : a) * 0.5), hx = up ? x + (grip === 'left' ? -1 : 1) * (a / 2 - 0.04) : x, high = y + b, hy = up ? (y > 1 ? y + 0.06 + L / 2 : high - 0.06 - L / 2) : high - Math.min(0.045, b * 0.3)
+          if (handle === 'knob') return void q.ball(0.014, metal, hx, up ? (y > 1 ? y + 0.08 : high - 0.08) : hy, z + 0.016, steel)
+          if (handle === 'groove') return void (up ? q.box(0.012, b, 0.004, '#4a4846', hx + (grip === 'left' ? -0.03 : 0.03), y, z) : q.box(a, 0.014, 0.004, '#4a4846', x, high - 0.012, z))
+          const ends = up ? [[hx, hy - L / 2], [hx, hy + L / 2]] : [[hx - L / 2, hy], [hx + L / 2, hy]]
+          q.bar([...ends[0], out], [...ends[1], out], 0.0055, metal, steel)
+          for (const e of ends) { const m = [hx + (e[0] - hx) * 0.86, hy + (e[1] - hy) * 0.86]; q.bar([...m, z - 0.002], [...m, out], 0.0045, metal, steel) }
+        }
+        let x = -W / 2
+        for (const [kind, given] of list) {
+          const u = given ? given * scale : one, c = x + u / 2, y = f0
+          if (kind === 'open' || kind === 'glass') {
+            for (const s of [-1, 1]) q.box(0.018, H, deep, body, c + s * (u / 2 - 0.009), y, zb + deep / 2)
+            q.box(u - 0.036, H, 0.012, body, c, y, zb + 0.006)
+            const n = Math.max(2, Math.round(H / 0.34) + 1)
+            for (let i = 0; i < n; i++) q.box(u - 0.036, 0.02, deep - 0.02, body, c, y + ((H - 0.02) * i) / (n - 1), zb + deep / 2)
+            if (kind === 'glass') {
+              for (const s of [-1, 1]) (q.box(0.045, H - gap, 0.019, front, c + s * (u / 2 - 0.024), y, zf + 0.0095), q.box(u - 0.093, 0.045, 0.019, front, c, y + (s > 0 ? H - 0.048 : 0), zf + 0.0095))
+              q.box(u - 0.09, H - 0.09, 0.005, '#dfe8e8', c, y + 0.045, zf + 0.008, { transparent: true, opacity: 0.15, roughness: 0.05 })
+            }
+          } else {
+            q.box(u, H, deep, body, c, y, zb + deep / 2)
+            if (kind === 'drawers') { const n = H > 0.5 ? 3 : 2, p = n === 3 ? [0.4, 0.38, 0.22] : [0.6, 0.4]; let v = y; for (const s of p) (leaf(c, v, u, H * s), (v += H * s)) }
+            else if (kind === 'oven' || kind === 'hob') {
+              if (kind === 'hob') { leaf(c, y, u, H * 0.5); leaf(c, y + H * 0.5, u, H * 0.5) }
+              else {
+                // in a tall cupboard the oven sits at the height of the hands, with a door above it
+                const oh = Math.min(0.595, H), rise = H > 1.3 ? 0.78 : H - oh, above = H - rise - oh
+                if (rise > 0.05) leaf(c, y, u, rise)
+                if (above > 0.08) leaf(c, y + rise + oh, u, above, 'left')
+                q.box(u - 0.006, oh - 0.004, 0.02, '#101113', c, y + rise + 0.002, zf + 0.01, black)
+                q.box(u - 0.006, 0.09, 0.004, '#3b3d3f', c, y + rise + oh - 0.094, zf + 0.022, steel)
+                q.box(0.11, 0.035, 0.002, '#0a2a33', c, y + rise + oh - 0.067, zf + 0.025, black)
+                for (const s of [-1, 1]) q.bar([c + s * u * 0.33, y + rise + oh - 0.049, zf + 0.02], [c + s * u * 0.33, y + rise + oh - 0.049, zf + 0.046], 0.017, metal, steel)
+                q.bar([c - u * 0.4, y + rise + oh - 0.135, zf + 0.062], [c + u * 0.4, y + rise + oh - 0.135, zf + 0.062], 0.009, metal, steel)
+                for (const s of [-1, 1]) q.bar([c + s * u * 0.36, y + rise + oh - 0.135, zf + 0.018], [c + s * u * 0.36, y + rise + oh - 0.135, zf + 0.062], 0.007, metal, steel)
+              }
+              if (top) {
+                q.box(Math.min(0.59, u - 0.02), 0.006, 0.51, '#0d0e10', c, h, zb + deep / 2, black)
+                for (const [a, b, r] of [[-0.15, -0.11, 0.09], [0.15, -0.11, 0.075], [-0.15, 0.13, 0.075], [0.15, 0.13, 0.1]]) { const ring = put2(q, r, c + a, h + 0.0068, zb + deep / 2 + b); ring.rotation.x = -Math.PI / 2 }
+              }
+            } else if (kind === 'fridge') {
+              const low = H * 0.36
+              for (const [v, lh] of [[y, low], [y + low, H - low]]) q.box(u - 0.005, lh - 0.005, 0.045, metal, c, v + 0.0025, zf + 0.0225, { metalness: 0.75, roughness: 0.36 })
+              for (const [a, b] of [[y + low * 0.45, y + low - 0.05], [y + low + 0.05, y + low + (H - low) * 0.5]]) {
+                q.bar([c - u / 2 + 0.06, a, zf + 0.085], [c - u / 2 + 0.06, b, zf + 0.085], 0.01, '#d5d6d6', steel)
+                for (const e of [a + 0.03, b - 0.03]) q.bar([c - u / 2 + 0.06, e, zf + 0.04], [c - u / 2 + 0.06, e, zf + 0.085], 0.008, '#d5d6d6', steel)
+              }
+            } else if (kind === 'dishwasher') leaf(c, y, u, H)
+            else if (kind === 'blank') leaf(c, y, u, H, 'no')
+            else if (kind === 'doors' || (kind === 'sink' && u > 0.65)) (leaf(c - u / 4, y, u / 2, H, 'right'), leaf(c + u / 4, y, u / 2, H, 'left'))
+            else leaf(c, y, u, H, c > 0 ? 'left' : 'right')
+            if (kind === 'sink' && top) holes.push([c, Math.min(0.72, u - 0.08)])
+          }
+          x += u
+        }
+        if (!top) return
+        // the worktop, with real basins
+        const z0 = -D / 2, z1 = D / 2, sd = Math.min(0.42, D * 0.7), sz = zb + deep / 2 + 0.02, st = { roughness: 0.3 }
+        let from = -W / 2
+        for (const [c, sw] of holes.sort((a, b) => a[0] - b[0])) {
+          const a = c - sw / 2, b = c + sw / 2
+          q.box(a - from, t, D, top, (from + a) / 2, h - t, 0, st)
+          q.box(sw, t, z1 - (sz + sd / 2), top, c, h - t, (z1 + sz + sd / 2) / 2, st)
+          q.box(sw, t, sz - sd / 2 - z0, top, c, h - t, (z0 + sz - sd / 2) / 2, st)
+          q.vessel(sw + 0.02, 0.2, sd + 0.02, '#c3c6c6', 0.012, 0.185, c, h - t - 0.2, sz, steel)
+          k0tap(q, c, h, sz - sd / 2 - 0.035, metal, steel)
+          from = b
+        }
+        q.box(W / 2 - from, t, D, top, (from + W / 2) / 2, h - t, 0, st)
+      })
+    },
+    /** kitchen or basin tap: swan neck, 0.36 high. x, z = its foot; it reaches 0.2 towards +z */
+    tap: (c = '#b9bbbb', x = 0, y = 0, z = 0) => k0tap(k, x, y, z, c, { metalness: 0.9, roughness: 0.2 }),
+    /** extractor hood on a wall: slim canopy and chimney in w x h x d, its back at the wall. face = where it looks */
+    hood: (w, h, d, { colour = '#b9bbbb', face = '+z', chimney = 0.26 } = {}) => {
+      const side = face[1] === 'x', W = side ? d : w, D = side ? w : d, o = { metalness: 0.8, roughness: 0.32 }
+      facing(face, (q) => {
+        q.box(W, 0.06, D, colour, 0, 0, 0, o)
+        q.box(W - 0.08, 0.004, D - 0.1, '#6f7272', 0, -0.0035 + 0.0035, 0.01, o)
+        q.box(chimney, h - 0.06, Math.min(chimney, D * 0.6), colour, 0, 0.06, -D / 2 + Math.min(chimney, D * 0.6) / 2, o)
+        for (const s of [-1, 0, 1]) q.bar([s * 0.05, 0.03, D / 2], [s * 0.05, 0.03, D / 2 + 0.004], 0.008, '#2a2b2c')
       })
     },
     /** one seat, on visible legs; same words as k.sofa */

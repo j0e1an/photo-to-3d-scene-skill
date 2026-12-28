@@ -1,0 +1,71 @@
+// The short way ("Start: assets" in CHOICE.md, the normal one): finished things are searched first and put straight into the room; only what does not exist is drawn.
+// Seven steps. npm run next prints the one that is due.
+import { createHash } from 'node:crypto'
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { readAssets } from './asset-list.mjs'
+import { result } from './status.mjs'
+import { changedTools } from './tools.mjs'
+
+const read = (f) => (existsSync(f) ? readFileSync(f, 'utf8') : ''), choice = read('CHOICE.md'),
+  line = (k) => (choice.split('\n').find((l) => l.startsWith('- ' + k)) ?? '').replace(/^.*?: /, '').trim(), open = (k) => !line(k) || line(k).includes('___'),
+  say = (step, text) => {
+    console.log(`\nSTEP ${step}\n${text.trim()}\n\nWhen this is done, run "npm run next" again. This command is your only list. The whole room should take about 20 minutes: do not write long plans.`)
+    process.exit(0)
+  }
+const told = read('REVIEW.md').split('\n').filter((l) => /^TOOL CHANGED:/.test(l)).join('\n'), touched = (changedTools() ?? []).filter((f) => !told.includes(f.split('/').pop()))
+if (touched.length) say('0: a tool was changed', `These tools are not the original ones: ${touched.join(', ')}. Copy the originals back from the skill folder, starter/scripts/.
+Only if a tool really has a bug on this computer: keep the repair and write a line into REVIEW.md:  TOOL CHANGED: <file>: <what was broken, and what you changed>`)
+
+if (open('Asked for own photographs')) say('1 of 7: a picture from the user', `
+Did the user give a picture? Save it into refs/mine/ and OPEN it: the room follows it by eye.
+No picture: ask once, in their language: "Do you have a picture of a room you like? Otherwise I choose the look myself."  Then END YOUR TURN and wait.
+Only if they said already that they have none, or that they cannot answer: do not ask.
+Write their words into CHOICE.md, line "Asked for own photographs", and fill in the line "Wishes": every thing and property they named, separated by ;`)
+if (open('Wishes')) say('1 of 7: the wishes', `Fill in the line "Wishes" in CHOICE.md: every thing and every property the user named, separated by ;   Each one must be in the room at the end.`)
+
+const own = existsSync('refs/mine') && readdirSync('refs/mine').some((f) => !f.startsWith('.'))
+if (!own && !existsSync('refs/sheet.jpg')) say('2 of 7: see how such a room looks', `
+Run ONE search:  npm run refs -- "<kind and style of the room> interior"      and OPEN refs/sheet.jpg.
+Choose the picture you like best as an example for style, colours, materials and WHICH THINGS such a room has. Nothing is measured or copied from it.`)
+
+const found = result('find'), A = readAssets(), models = Object.keys(A.MODELS).length
+if (!found?.offline && ((found?.searches ?? []).filter((s) => s.startsWith('model')).length < 10 || models < 5)) say('3 of 7: take finished things', `
+List the 12 to 25 things of this room: the large ones, the lamps, and what makes it lived in (plants, bowls, books, kitchen things, pictures). Search ALL of them, several in one command:
+  npm run find -- model "bar stool" "dining table" "pendant light" "plant" "bowl" "kettle"      (one or two common words each; ${(found?.searches ?? []).filter((s) => s.startsWith('model')).length} searches so far, 10 or more are needed)
+OPEN downloads/sheet.jpg after each command. Take what fits together in ONE style and age; nothing worn or antique in a modern room. The size is printed: does it fit?
+  npm run add -- model <id> <id> <id>        all at once; ${models} so far
+Nothing fitting for a thing after two words? You draw it in step 4. Fitted cabinets, wardrobes, sinks, ovens, fridges, taps, hoods: do not search long, rough.mjs has them ready.`)
+
+const plan = read('room.json'), shapes = read('rough.mjs'), digest = createHash('sha256').update(plan).update(shapes).digest('hex'), room = result('room')
+if (!room?.ok || room.digest !== digest) say('4 of 7: the room, in one file', `
+${room && !room.ok ? 'The last run said: ' + String(room.why ?? '').slice(0, 900) + '\n' : ''}1. room.json: size, floor, walls, openings and ALL things. Its form:  npm run room  (without the file).
+   Finished models by their id; they know their size. "against", "on" and "hangs" work out the places: do not calculate them.
+   Leave ways of 0.8 m or more. Every wish: ${line('Wishes')}
+   Say for every surface what it is MADE OF ("is"): floor, doors, worktops, fronts. Real materials make the room; "paint" only for smooth lacquer and walls.
+2. rough.mjs: only the things without a model.  export default { 'base cabinets': (k, [w, h, d]) => k.cabinets(w, h, d, { units: ['drawers', ['sink', 0.8], ['dishwasher', 0.6], ['hob', 0.6], 'doors'], front: '#dfe3dc', top: '#efeeea' }) }
+   Ready: k.cabinets (kitchens, islands, wardrobes, washstands; also tall ones: 'fridge', 'oven'), k.hood, k.tap, k.sofa, k.armchair, k.soft, k.pillow, k.cloth (curtains), k.vessel (bath, basin), k.leaves, and k.box k.cyl k.bar k.tube k.lathe. All words: scripts/rough-kit.mjs
+   A finished model beats a drawn thing. Do not draw what step 3 could find.
+3. npm run room     checks the plan, builds, puts on the materials and takes the picture. Correct until it says PASS.`)
+
+const polish = read('POLISH.md'), rounds = polish.split('\n').filter((l) => /^- Round \d/.test(l) && !l.includes('___') && l.length > 90)
+if (rounds.length < 3) {
+  if (!polish) writeFileSync('POLISH.md', '# What I saw in the pictures and changed\n\n- Round 1. Wrong or empty: ___ Changed: ___\n- Round 2. Wrong or empty: ___ Changed: ___\n- Round 3. Wrong or empty: ___ Changed: ___\n')
+  const n = rounds.length + 1
+  say(`5 of 7: look and improve, round ${n} of 3`, `
+${n === 1 ? 'OPEN shots/01-hero-day.png' : 'Run:  npm run try -- 01 02 03 04     and OPEN all four pictures in shots/'} as a strict stranger would. Look for ALL of these, then change everything in one go:
+  - a thing that looks wrong: turned to the wrong side, too large, through another one, a plain box${n === 1 ? '   (a model shows its back? "turn" by 180)' : ''}
+  - a surface that looks false: wrong material, too large pattern, too dark, plastic. OPEN downloads/materials.jpg:  npm run materials -- --pick 3=B   or  --scale 3=0.5
+  - an empty place: bare worktops, bare walls, an empty corner, no plant, nothing on the table. People live here: add things (npm run find, "on": "...")
+  - colours that do not belong together, light that is too dark or yellow ("downlights": 0 to 2)
+  - a wish that one does not see: ${line('Wishes')}
+Correct room.json / rough.mjs, npm run room. Then write into POLISH.md, line "Round ${n}", in plain words what was wrong and what you changed.`)
+}
+const final = result('final')
+if (!final?.ok || !final.fresh) say('6 of 7: the last test', `${final && !final.ok ? 'The last run failed.\n' : ''}Run:  npm run final     (1 to 3 minutes, long timeout). Correct what fails, then again.`)
+console.log(`
+ALL STEPS DONE
+STEP 7 of 7: tell the user, in their language and in short sentences:
+  - how to walk in it:  npm run dev  in ${process.cwd()}  and the address it prints (W A S D and the mouse; key T = evening)
+  - show shots/01-hero-day.png and the others
+  - which things are finished models (CREDITS.md must stay with the project) and which you drew yourself
+  - honestly: what is not good yet`)

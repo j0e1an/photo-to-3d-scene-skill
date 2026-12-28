@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { type Builder, S, studio, type Surf } from './kit'
 import { three } from './models'
 
-type Make = (k: unknown) => void
+type Make = (k: unknown, size?: [number, number, number]) => void
 const shapes = Object.values(import.meta.glob('../../rough.mjs', { eager: true, import: 'default' }))[0] as Record<string, Make> | undefined,
   kit = Object.values(import.meta.glob('../../scripts/rough-kit.mjs', { eager: true, import: 'kit' }))[0] as ((g: THREE.Group) => unknown) | undefined,
   list = Object.values(import.meta.glob('../../panel.json', { eager: true, import: 'default' }))[0] as { things?: { name: string; shape?: string }[] } | undefined
@@ -12,7 +12,7 @@ export function rough(b: Builder, name: string, [w, h, d]: [number, number, numb
   const make = shapes?.[list?.things?.find((t) => t.name === name)?.shape ?? name]
   if (!make || !kit) return b.box(S(0xb9b7b0, 0.7), 0, h / 2, 0, w, h, d, 0.004)
   const g = new THREE.Group()
-  make(kit(g))
+  make(kit(g), [w, h, d])
   three(b, g)
 }
 /**

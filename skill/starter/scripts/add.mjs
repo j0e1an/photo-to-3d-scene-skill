@@ -37,7 +37,9 @@ if (kind === 'remove') {
   credit(`- Model ${id}: ${about}.`)
   console.log(`${id}  ->  K.model(b, '${id}', x, 0, z, ry, { height: <real height in m>, solid })`)
 } else {
-  for (const id of ids) {
+  // four at a time
+  const queue = [...ids]
+  await Promise.all([1, 2, 3, 4].map(async () => { for (let id; (id = queue.shift()); ) {
     try {
       const place = sourceOf(id),
         v = place.kinds.includes(kind) && /^[\w-]+$/.test(id) && ((await place.list(kind, id.slice(place.prefix.length))).find((x) => x.id === id) ?? (await place.list(kind, id.slice(place.prefix.length).replace(/\d+\w*$/, ''))).find((x) => x.id === id))
@@ -73,9 +75,9 @@ if (kind === 'remove') {
       console.log('FAIL  ' + e.message)
       failed = true
     }
-  }
+  } }))
 }
 writeAssets(A)
 const n = Object.keys(A.MODELS).length
-if (n > 16) console.log(`Note: ${n} models. Each needs memory and loading time; keep those that are seen.`)
+if (n > 40) console.log(`Note: ${n} models. Each needs memory and loading time; keep those that are seen.`)
 process.exit(failed ? 1 : 0)

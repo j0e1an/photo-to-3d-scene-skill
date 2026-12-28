@@ -25,7 +25,7 @@ test('only reviewed originals can anchor reconstruction', t => {
   ok('refs')
   writeFileSync(path('status/draft.json'), JSON.stringify({ ok: true }))
   copyFileSync(new URL('../starter/REFERENCE.md', import.meta.url), path('REFERENCE.md'))
-  const choice = readFileSync(new URL('../starter/CHOICE.md', import.meta.url), 'utf8').replace('___', 'pool = pool (01); extra door = west [DESIGN]').replace('___', 'use mine').replace('___','yes').replace('___','01').replace('___','01').replace('___','door')
+  const choice = readFileSync(new URL('../starter/CHOICE.md', import.meta.url), 'utf8').replace(/(- Start.*: )assets$/m, '$1layout').replace('___', 'pool = pool (01); extra door = west [DESIGN]').replace('___', 'use mine').replace('___','yes').replace('___','01').replace('___','01').replace('___','door')
   writeFileSync(path('CHOICE.md'), choice)
   assert.match(ok('next'), /check the sources/)
   assert.match(run('match', 'grid').text, /unreviewed/)

@@ -18,6 +18,9 @@ const scenes = photos.filter(f => usable(f.slice(0, -4), true)).map(f => f.slice
 const guide = 'the skill folder, references/'
 const calm = thorough()   // the slow way, only when the user wants it
 
+// the normal way for rooms has its own short guide
+if (!existsSync('IMPROVE.md') && /^- Start[^\n]*: *assets\b/im.test(read('CHOICE.md'))) { await import('./next-assets.mjs'); process.exit(0) }
+
 // 0 ---------------------------------------------------------------- a test that was changed proves nothing
 const told0 = read('REVIEW.md').split('\n').filter(l => /^TOOL CHANGED:/.test(l)).join('\n'), touched = (changedTools() ?? []).filter(f => !told0.includes(f.split('/').pop()))
 if (touched.length) say('0: a test tool was changed', `

@@ -1,0 +1,88 @@
+// The empty room, complete: floor, walls with real openings, ceiling with a cornice, skirting, windows, doors, lamps in the ceiling, ground and hedge outside.
+// It is described in room.json; npm run room writes src/room.ts from it. Colours get their real material (wood, tiles, plaster) through npm run materials.
+import { type Builder, S, type Surf } from './kit'
+import * as K from '../build'
+import type { Obstacle } from '../scene'
+
+export type Side = 'back' | 'front' | 'left' | 'right'
+export interface RoomOpening { kind: 'window' | 'door' | 'glass door'; wall: Side; at: number; width: number; sill: number; top: number; colour: string; frame: string }
+export interface RoomPlan {
+  x: number // half width
+  z: number // half length
+  h: number
+  floor: string
+  ceiling: string
+  trim: string
+  walls: Record<Side, string>
+  openings: RoomOpening[]
+  downlights: number // strength, 0 = none
+}
+const hex = (c: string) => parseInt(c.slice(1), 16),
+  OUT = 0.2
+
+export function shell(b: Builder, r: RoomPlan, solid?: Obstacle[]) {
+  const trim = S(hex(r.trim), 0.5),
+    { x: W, z: L, h: H } = r
+  b.span(S(hex(r.floor), 0.32, 0, { kind: 'paint', floor: true }), -W, W, -0.06, 0, -L, L, 0)
+  const sides: [Side, 'x' | 'z', number, number, 1 | -1][] = [['back', 'x', -L, W, -1], ['front', 'x', L, W, 1], ['left', 'z', -W, L, -1], ['right', 'z', W, L, 1]]
+  for (const [side, axis, at, half, out] of sides) {
+    const mine = r.openings.filter((o) => o.wall === side),
+      holes = mine.map((o) => ({ from: o.at - o.width / 2, to: o.at + o.width / 2, h: o.top, sill: o.sill || undefined }))
+    K.wall(b, axis, at, -half, half, H, out, S(hex(r.walls[side]), 0.85), holes, null, OUT)
+    // put(along0, along1, y0, y1, into the room 0, into the room 1)
+    const put = (s: Surf, a: number, c: number, y0: number, y1: number, i0: number, i1: number, bevel = 0.003) => {
+      const p = at - out * i0, q = at - out * i1
+      if (axis === 'x') b.span(s, a, c, y0, y1, Math.min(p, q), Math.max(p, q), bevel)
+      else b.span(s, Math.min(p, q), Math.max(p, q), y0, y1, a, c, bevel)
+    }
+    // skirting between the doors, cornice all along
+    let from = -half
+    for (const o of [...mine.filter((m) => m.kind !== 'window')].sort((p, q) => p.at - q.at)) {
+      put(trim, from, o.at - o.width / 2 - 0.07, 0, 0.09, 0, 0.014)
+      from = o.at + o.width / 2 + 0.07
+    }
+    put(trim, from, half, 0, 0.09, 0, 0.014)
+    put(trim, -half, half, H - 0.05, H - 0.001, 0, 0.03, 0.012)
+    for (const o of mine) opening(b, o, put, axis, at + out * 0.1)
+  }
+  // the roof reaches over the walls, or the sun shines through the joint
+  b.span(S(hex(r.ceiling), 0.9), -W - OUT, W + OUT, H, H + 0.2, -L - OUT, L + OUT, 0)
+  if (r.downlights > 0) {
+    const nx = Math.max(1, Math.round((2 * W) / 1.7)), nz = Math.max(1, Math.round((2 * L) / 1.7))
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) K.downlight(b, -W + (2 * W * (i + 0.5)) / nx, -L + (2 * L * (j + 0.5)) / nz, H, 'alt', 0xffeedd, r.downlights)
+  }
+  // outside: lawn, and a hedge that closes the view
+  const R = Math.max(W, L) + 7, lawn = S(0x7f9560, 0.95), hedge = S(0x64804a, 0.95)
+  for (const [x0, x1, z0, z1] of [[-R, R, -R, -L - OUT], [-R, R, L + OUT, R], [-R, -W - OUT, -L - OUT, L + OUT], [W + OUT, R, -L - OUT, L + OUT]]) b.span(lawn, x0, x1, -0.25, -0.08, z0, z1, 0)
+  for (const s of [-1, 1]) {
+    b.span(hedge, -R, R, -0.2, 1.75, s * R - 0.4, s * R + 0.4, 0.15)
+    b.span(hedge, s * R - 0.4, s * R + 0.4, -0.2, 1.75, -R, R, 0.15)
+  }
+  void solid
+}
+
+function opening(b: Builder, o: RoomOpening, put: (s: Surf, a: number, c: number, y0: number, y1: number, i0: number, i1: number, bevel?: number) => void, axis: 'x' | 'z', mid: number) {
+  const a = o.at - o.width / 2, c = o.at + o.width / 2, frame = S(hex(o.frame), 0.4), leaf = S(hex(o.colour), 0.45)
+  // the casing round it
+  for (const [p, q] of [[a - 0.065, a], [c, c + 0.065]]) put(frame, p, q, o.sill, o.top + 0.065, -0.004, 0.016)
+  put(frame, a - 0.065, c + 0.065, o.top, o.top + 0.065, -0.004, 0.018)
+  // its lining in the depth of the wall
+  for (const [p, q] of [[a, a + 0.012], [c - 0.012, c]]) put(frame, p, q, o.sill, o.top, -OUT, 0, 0)
+  put(frame, a, c, o.top - 0.012, o.top, -OUT, 0, 0)
+  if (o.kind === 'door') {
+    const w = o.width - 0.03, n = 2
+    put(leaf, a + 0.014, c - 0.014, 0.006, o.top - 0.014, -0.11, -0.07)
+    // two sunk panels, drawn by the frame that stands before them
+    const r = 0.11
+    for (const [p, q, y0, y1] of [[a + 0.015, a + 0.015 + r, 0.007, o.top - 0.015], [c - 0.015 - r, c - 0.015, 0.007, o.top - 0.015], [a + 0.015 + r, c - 0.015 - r, o.top - 0.015 - r, o.top - 0.015], [a + 0.015 + r, c - 0.015 - r, 0.007, 0.2], [a + 0.015 + r, c - 0.015 - r, 0.95, 0.95 + r]]) put(leaf, p, q, y0, y1, -0.071, -0.06, 0.004)
+    void w
+    void n
+    put(K.C.brushed, c - 0.09, c - 0.05, 0.97, 1.13, -0.061, -0.053)
+    put(K.C.brushed, c - 0.078, c - 0.062, 1.05, 1.066, -0.054, -0.01)
+    put(K.C.brushed, c - 0.19, c - 0.062, 1.05, 1.068, -0.018, -0.002, 0.006)
+  } else {
+    K.glazing(b, axis, mid, a + 0.012, c - 0.012, o.sill + 0.02, o.top - 0.012, o.kind === 'window' ? 0.95 : 1.1, frame)
+    if (o.sill) put(frame, a - 0.08, c + 0.08, o.sill - 0.012, o.sill + 0.02, -OUT + 0.02, 0.045, 0.004)
+    else put(K.C.brushed, a, c, 0, 0.022, -OUT, 0)
+  }
+}

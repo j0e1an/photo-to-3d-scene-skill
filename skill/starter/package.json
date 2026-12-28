@@ -53,6 +53,8 @@
     "objects": "node scripts/objects.mjs",
     "compare": "node scripts/compare.mjs",
     "report": "node scripts/report.mjs",
+    "room": "node scripts/room.mjs",
+    "final": "node scripts/final.mjs",
     "try": "node scripts/try.mjs",
     "panel": "node scripts/panel.mjs",
     "item": "node scripts/item.mjs",

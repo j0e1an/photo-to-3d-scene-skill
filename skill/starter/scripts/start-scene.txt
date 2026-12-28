@@ -1,0 +1,44 @@
+// THE SCENE, short way. The empty room comes from room.json (src/engine/shell.ts), the things from room.json too (src/layout.ts). Do not repeat them here.
+// Only what room.json cannot say belongs into ownPieces().
+import * as THREE from 'three'
+import { Builder } from './engine/kit'
+import * as K from './build'
+import { movers, runMoves } from './engine/motion'
+import { shell } from './engine/shell'
+import { PLAN } from './room'
+
+/** Box the visitor cannot walk through. y = its floor level (default 0). */
+export interface Obstacle {
+  x0: number
+  x1: number
+  z0: number
+  z1: number
+  y?: number
+}
+/** Geometry that moves at run time. bake: include it, in its rest pose, when light is baked. */
+export interface Moving {
+  name: string
+  b: Builder
+  bake: boolean
+  shadow?: boolean
+}
+export function buildStatic() {
+  const b = new Builder(),
+    solid: Obstacle[] = []
+  shell(b, PLAN, solid)
+  ownPieces(b)
+  K.placeAll(b, solid) // everything in src/layout.ts. KEEP THIS LINE
+  return { b, solid }
+}
+/** Extras in code, for example  K.framed(b, x, y, z, ry, width, P.poster('fuji')) . Usually empty. */
+function ownPieces(_b: Builder) {}
+
+export const buildMoving = (): Moving[] => movers()
+export function animate(t: number, dt: number, parts: Record<string, THREE.Object3D>, eye: THREE.Vector3, held: boolean): string | null {
+  return runMoves(t, dt, parts, eye, held)
+}
+export const doorOpen = () => 0
+/** Floor height at (x, z), or null where one cannot stand. */
+export function floorAt(x: number, z: number, _y: number): number | null {
+  return Math.abs(x) <= PLAN.x && Math.abs(z) <= PLAN.z ? 0 : null
+}
