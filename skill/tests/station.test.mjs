@@ -26,6 +26,20 @@ test('gates: through them, not round them, and never one solid block', (t) => {
   assert.match(check((r, q) => delete q('ticket gates').kit, t), /walk THROUGH them/)
   assert.match(check((r) => r.things.push({ name: 'long counter', kit: 'railing', at: [0, 4.6], size: [21.8, 1.1, 0.06] }), t), /nobody gets/)
 })
+test('every lane is free, and gates are as deep as real ones', (t) => {
+  assert.match(check((r, q) => (q('service centre').at = [-3.4, 4.2]), t), /lanes of ticket gates are blocked .* by service centre/)
+  assert.match(check((r, q) => (q('ticket gates').size = [9, 1, 0.5]), t), /Real ticket gates/)
+})
+test('a poster hangs on something', (t) => {
+  const poster = (more) => (r) => r.things.push({ name: 'big poster', kit: 'picture', text: ['A'], size: [2, 2, 0.08], at: [6, 1.5], face: 'front', ...more })
+  assert.match(check(poster({}), t), /big poster stands loose/)
+  assert.match(check(poster({ both: true }), t), /PASS/)
+})
+test('the size of a kit is told along its front, the older way still works', (t) => {
+  assert.match(check((r, q) => (q('bakery').size = [6, 3.2, 1.6]), t), /PASS/)
+  assert.match(check((r, q) => (q('line train west').size = [36, 3.75, 2.9]), t), /PASS/)
+})
+test('a station has visitors', (t) => assert.match(check((r) => delete r.people, t), /NOBODY IS HERE/))
 test('a sign has writing', (t) => {
   assert.match(check((r, q) => delete q('exit sign').text, t), /blank board/)
   assert.match(check((r, q) => delete q('exit sign').kit, t), /has no writing/)

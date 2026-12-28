@@ -10,6 +10,8 @@ export interface Pit extends Rect { deep: number; tunnel: number; rails: boolean
 export interface Levels { depth: number; h: number; flights: Flight[]; holes: Rect[]; pits: Pit[] } // h = height of the lower room
 interface House { x: number; z: number; h: number; levels?: Levels | null }
 
+/** Floors that come and go: the inside of a train while it stands with open doors. Set by motion.ts. */
+export const decks = new Map<string, Rect & { y: number }>()
 const STEP = 0.4, // depth of an escalator step
   SPEED = 0.5,
   SIDE = 0.16 // width of a balustrade
@@ -21,6 +23,7 @@ const slope = (f: Flight, D: number, z: number) => -D * Math.min(1, Math.max(0, 
 /** The floor at (x, z) that lies nearest to the height y; null = none. */
 export function floorOf(p: House, x: number, z: number, y: number): number | null {
   if (Math.abs(x) > p.x || Math.abs(z) > p.z) return null
+  for (const d of decks.values()) if (inside(d, x, z) && Math.abs(y - d.y) < 0.6) return d.y
   const L = p.levels
   if (!L) return 0
   for (const f of L.flights) if (inside(box(f), x, z)) return slope(f, L.depth, z)
@@ -63,6 +66,26 @@ export function strips(b: Builder, W: number, L: number, y: number, strength: nu
     b.box(body, x, y - 0.02, z, 0.19, 0.04, long + 0.04, 0.004)
     b.box(glow, x, y - 0.043, z, 0.14, 0.01, long, 0)
     b.light([x, y - 0.052, z], [0.07, 0, 0], [0, 0, long / 2], [0, -1, 0], [k * 0.97, k * 0.99, k], 'main')
+  }
+}
+
+/** What makes a ceiling of a station or shop look built: metal panels with joints, air slots beside the lamps, loudspeakers, sprinklers, cameras. y = its underside. */
+export function fittings(b: Builder, W: number, L: number, y: number, not: Rect[] = []) {
+  const nx = Math.max(1, Math.round((2 * W) / 3.2)), nz = Math.max(1, Math.round((2 * L) / 3.6)), px = (2 * W) / nx, pz = (2 * L) / nz,
+    joint = S(0x4d5052, 0.9), slot = S(0x24282a, 0.7), white = S(0xeceded, 0.45), steel = S(0xb4b6b4, 0.3, 0.88), dome = S(0x15191b, 0.08),
+    free = (x: number, z: number, e = 0.2) => !not.some((r) => inside(r, x, z, e))
+  // joints: thin dark lines, cut where the ceiling is open
+  const line = (r: Rect) => { for (const q of cut(r, not)) b.span(joint, q.x0, q.x1, y - 0.003, y + 0.001, q.z0, q.z1, 0) }
+  for (let i = 0, n = nx * 4; i <= n; i++) if (i % 4 !== 2) { const x = -W + (2 * W * i) / n; line({ x0: Math.max(-W, x - 0.006), x1: Math.min(W, x + 0.006), z0: -L, z1: L }) }
+  for (let j = 0, n = nz * 2; j <= n; j++) { const z = -L + (2 * L * j) / n; line({ x0: -W, x1: W, z0: Math.max(-L, z - 0.006), z1: Math.min(L, z + 0.006) }) }
+  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+    const x = -W + px * (i + 0.5), z = -L + pz * (j + 0.5), k = i * 7 + j * 3
+    if (free(x + px * 0.32, z, 1.3) && k % 2 === 0) for (const e of [-0.05, 0, 0.05]) b.box(slot, x + px * 0.32 + e, y - 0.004, z, 0.024, 0.008, Math.min(2.4, pz - 0.8), 0)
+    if (free(x - px * 0.32, z + pz * 0.25)) {
+      if (k % 3 === 0) { b.rod(white, [x - px * 0.32, y - 0.012, z + pz * 0.25], [x - px * 0.32, y, z + pz * 0.25], 0.11, 24); b.rod(slot, [x - px * 0.32, y - 0.014, z + pz * 0.25], [x - px * 0.32, y - 0.012, z + pz * 0.25], 0.085, 24) }
+      else { b.rod(steel, [x - px * 0.32, y - 0.045, z + pz * 0.25], [x - px * 0.32, y, z + pz * 0.25], 0.012, 8); b.rod(steel, [x - px * 0.32, y - 0.048, z + pz * 0.25], [x - px * 0.32, y - 0.045, z + pz * 0.25], 0.028, 12) }
+    }
+    if (k % 8 === 1 && free(x - px * 0.32, z - pz * 0.25)) { b.rod(white, [x - px * 0.32, y - 0.05, z - pz * 0.25], [x - px * 0.32, y, z - pz * 0.25], 0.075, 24); b.rod(dome, [x - px * 0.32, y - 0.1, z - pz * 0.25], [x - px * 0.32, y - 0.05, z - pz * 0.25], 0.055, 24) }
   }
 }
 

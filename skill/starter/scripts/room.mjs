@@ -43,8 +43,11 @@ things    model  = a downloaded thing (npm run add); its real size is known: giv
           reach  = "no" when nobody has to walk up to it
 camera    not needed: chosen by itself. Another one: "camera": { "pos": [x, 1.5, z], "look": [x, 1, z], "fov": 50 }   50 = as in a magazine; more than 58 looks like a computer game
 kit       a finished piece instead of a model, nothing to draw:  { "name": "exit sign", "kit": "sign", "text": ["出口 A", "Exit A"], "arrow": "left", "size": [2.4, 0.4, 0.12], "at": [0, 3], "hangs": true, "drop": 0.5 }
-          size = [along x, height, along z] as it stands in the room;  "face" = "front" | "back" | "left" | "right": where its front looks (against a wall: by itself)
+          size of a KIT = [how wide its front is, how high, how deep], the same at every wall: a shop 4 m wide is [4, 2.6, 1.4] at the back wall and at the left wall
+          "face" = "front" | "back" | "left" | "right": where its front looks (against a wall: by itself)
+          a poster hangs: "against" a wall (with "y"), flat on a column, or "hangs": true. Free on the floor only as a stand with two sides: "both": true
 ${Object.entries(KITS).map(([k, v]) => '          ' + k.padEnd(15) + v).join('\n')}
+people    "people": { "here": 8, "below": 10 }   visitors who stand about and wait, placed by itself. Make them once:  npm run people -- stand 8     (nobody: 0)
 moves     { "slide": [0.9, 0, 0], "when": "near" }   opens when somebody comes, or with "when": "<name of a train>" ;  { "spin": 20 } turns about itself
 lights    "strips" = rows of long lamps: stations, shops, offices, halls     "downlights": 0 to 2 = how strong
 A SECOND FLOOR BELOW (station, cellar, mall). Things on it say  "level": "below" ; their heights begin at its floor.
@@ -100,7 +103,7 @@ for (const f of flights) {
   if (Math.min(f.z0, f.z1) < -L + 1.6 || Math.max(f.z0, f.z1) > L - 1.6 || Math.abs(f.x) + f.w / 2 > W - 0.3) bad.push(`${f.n} does not fit: it reaches from z ${f.z0.toFixed(1)} (above) to z ${f.z1.toFixed(1)} (below); the room from ${-L + 1.6} to ${L - 1.6} with the landings`)
   for (const o of flights) if (o !== f && flights.indexOf(o) > flights.indexOf(f) && Math.abs(o.x - f.x) < (o.w + f.w) / 2 + 2 * SIDE - 0.01 && Math.min(Math.max(o.z0, o.z1), Math.max(f.z0, f.z1)) > Math.max(Math.min(o.z0, o.z1), Math.min(f.z0, f.z1))) bad.push(`${f.n} and ${o.n} stand in each other: ${((o.w + f.w) / 2 + 2 * SIDE).toFixed(2)} m between their middles or more`)
 }
-const longest = Math.max(0, ...(r.things ?? []).filter((t) => t.kit === 'train').map((t) => t.size?.[2] ?? 0)),
+const longest = Math.max(0, ...(r.things ?? []).filter((t) => t.kit === 'train').map((t) => Math.max(...(t.size ?? [0])))),
   pits = B ? (r.pits ?? []).map((q, i) => {
     if (!(Array.isArray(q.at) && Array.isArray(q.size) && [...q.at, ...q.size].every(num))) { bad.push(`pits ${i + 1}: needs "at": [x, z] and "size": [along x, along z]`); return { x0: 0, x1: 0, z0: 0, z1: 0, deep: 1, tunnel: 0, rails: false } }
     const o = { x0: Math.max(-W, q.at[0] - q.size[0] / 2), x1: Math.min(W, q.at[0] + q.size[0] / 2), z0: Math.max(-L, q.at[1] - q.size[1] / 2), z1: Math.min(L, q.at[1] + q.size[1] / 2), deep: q.deep ?? 1.1, tunnel: q.tunnel ? longest + 8 : 0, rails: !!q.rails }
@@ -137,6 +140,9 @@ for (const t of r.things ?? []) {
       t.doorsAt = doorsOf(v.size[2], v.doors ?? 6).map((z) => (z + (v.at[1] ?? 0) - t.at[1]) * (s < 0 ? 1 : -1))
     }
     if (!(Array.isArray(t.size) && t.size.length === 3 && t.size.every((v) => v > 0))) { bad.push(`${n}: a kit needs "size": [along x, height, along z]`); continue }
+    // the size of a kit is told along its front. A thing whose first number is its depth was meant the other way round
+    const across = t.kit !== 'column' && t.size[0] < t.size[2] && !(t.kit === 'gates' && t.size[0] >= 1.1 && t.size[2] <= 2.2)
+    if (t.kit === 'train' && !across) t.size = [t.size[2], t.size[1], t.size[0]]
     if (t.kit === 'train') {
       const pit = pits.find((p) => t.at?.[0] > p.x0 && t.at[0] < p.x1)
       if (!pit) { bad.push(`${n}: a train stands in a pit: "level": "below", "pits": [{ "rails": true, "tunnel": true, ... }] and "at": [the x of the pit, 0]`); continue }
@@ -148,16 +154,22 @@ for (const t of r.things ?? []) {
       // it stops close to the edge
       t.at = [(s < 0 ? pit.x0 : pit.x1) - s * (t.size[0] / 2 + 0.07), t.at[1] ?? 0]
     }
-    turn = FACE[t.face] ?? (walls.length ? turnAt[walls[0]] : t.size[0] >= t.size[2] ? 0 : 90)
+    turn = FACE[t.face] ?? (walls.length ? turnAt[walls[0]] : across ? 90 : 0)
     if (t.face && !(t.face in FACE)) bad.push(`${n}: face is front, back, left or right`)
     const side = Math.abs(turn) === 90
-    foot = t.size
-    own = side ? [foot[2], foot[1], foot[0]] : foot
+    own = across || t.kit === 'train' ? [t.size[2], t.size[1], t.size[0]] : t.size
+    foot = side ? [own[2], own[1], own[0]] : own
     const { name: _n, kit: _k, at: _a, size: _s, face: _f, level: _l, against: _g, on: _o, y: _y, hangs: _h, drop: _d, is: _i, reach: _r, with: _w, doorsAt, every: _e, stay: _t, ...rest } = t
     opts = { ...rest, ...(doorsAt ? { at: doorsAt } : {}), ...(t.hangs ? { hung: t.drop ?? 0.001, both: t.both ?? true } : {}) }
     if (t.kit === 'gates') {
       if (own[0] < 1.1) { bad.push(`${n}: ${own[0]} m along its front is too short for one lane (1.2 m)`); continue }
+      if (own[2] < 1.2) { bad.push(`${n}: only ${own[2]} m deep. Real ticket gates are 1.4 to 1.8 m deep: "size": [${own[0]}, 1, 1.6]`); continue }
       blocks = lanes(own[0]).posts.map(([x, w]) => (side ? [-own[2] / 2, own[2] / 2, x - w / 2, x + w / 2] : [x - w / 2, x + w / 2, -own[2] / 2, own[2] / 2]))
+    }
+    if (t.kit === 'platform doors') {
+      // between the doors one cannot pass
+      const s = turn > 0 ? -1 : 1, cuts = [-own[0] / 2, ...doorsAt.slice().sort((a, b) => a - b).flatMap((x) => [x - 0.74, x + 0.74]), own[0] / 2]
+      blocks = cuts.flatMap((a, i) => (i % 2 ? [] : [[-own[2] / 2, own[2] / 2, Math.min(s * a, s * cuts[i + 1]), Math.max(s * a, s * cuts[i + 1])]]))
     }
   } else if (t.model) {
     if (!A.MODELS[t.model]) { bad.push(`${n}: model "${t.model}" is not downloaded. npm run add -- model ${t.model}`); continue }
@@ -202,6 +214,16 @@ const TINY = /\b(bins?|bags?|backpacks?|suitcases?|shoes?|slippers?|boots?|balls
 for (const q of T) {
   const b = box(q), e = 0.02, floor = baseOf(q.lv), top = topOf(q.lv), pit = q.lv && pits.find((p) => q.x > p.x0 && q.x < p.x1 && q.z > p.z0 && q.z < p.z1)
   if (q.t.kit === 'train' || q.t.kit === 'platform doors') continue
+  if (q.t.kit === 'picture' && !q.t.hangs && !q.t.on && !((q.t.both && b.y0 - floor < 0.05))) {
+    // what carries it? something directly behind its back, as wide and as high as the poster
+    const a = (q.turn * Math.PI) / 180, nx = Math.round(Math.sin(a)), nz = Math.round(Math.cos(a)), back = { x0: b.x0 - (nx > 0 ? 0.12 : 0), x1: b.x1 + (nx < 0 ? 0.12 : 0), z0: b.z0 - (nz > 0 ? 0.12 : 0), z1: b.z1 + (nz < 0 ? 0.12 : 0) },
+      holds = (o) => nx ? Math.min(back.x1, o.x1) - Math.max(back.x0, o.x0) > 0 && o.z0 < b.z0 + 0.05 && o.z1 > b.z1 - 0.05 : Math.min(back.z1, o.z1) - Math.max(back.z0, o.z0) > 0 && o.x0 < b.x0 + 0.05 && o.x1 > b.x1 - 0.05,
+      wallBehind = nx > 0 ? b.x0 + W : nx < 0 ? W - b.x1 : nz > 0 ? b.z0 + L : L - b.z1
+    const ok = wallBehind < 0.06 || T.some((o) => { const k = box(o); return o !== q && o.lv === q.lv && o.t.kit !== 'picture' && k.y0 < b.y0 + 0.05 && k.y1 > b.y1 - 0.1 && holds(k) })
+      // the side of a flight carries it only as high as the flight is there
+      || (q.lv && flights.some((f) => { const z0 = Math.min(f.z0, f.z1), z1 = Math.max(f.z0, f.z1), high = (z) => D * (1 - Math.abs(z - f.z0) / Math.abs(f.z1 - f.z0)) - 0.5; return holds({ x0: f.x - f.w / 2 - SIDE, x1: f.x + f.w / 2 + SIDE, z0, z1 }) && Math.min(high(b.z0), high(b.z1)) > b.y1 - floor }))
+    if (!ok) bad.push(`${q.name} stands loose in the room and shows its black back. Hang it: "against": "<wall>" with "y": 0.9, flat on a column, or "hangs": true. As a stand on the floor: "both": true`)
+  }
   if (!q.t.on && b.y0 - floor < 0.05 && Math.max(...q.foot) < 0.45 && q.foot[1] > 0.02 && !TINY.test(q.name)) bad.push(`${q.name} lies on the floor. Small things stand on something: "on": "<shelf, counter, table>"`)
   if (!q.lv) for (const h of holes) if (b.y0 < 2 && over(b, { ...h }, -0.05)) bad.push(`${q.name} stands over the opening for the stairs (x ${h.x0.toFixed(1)} to ${h.x1.toFixed(1)}, z ${h.z0.toFixed(1)} to ${h.z1.toFixed(1)})`)
   if (q.lv) for (const f of flights) if (over(b, { x0: f.x - f.w / 2 - SIDE, x1: f.x + f.w / 2 + SIDE, z0: Math.min(f.z0, f.z1), z1: Math.max(f.z0, f.z1) }, -0.02)) bad.push(`${q.name} stands in the ${f.kind} (x ${(f.x - f.w / 2).toFixed(1)} to ${(f.x + f.w / 2).toFixed(1)}, z ${Math.min(f.z0, f.z1).toFixed(1)} to ${Math.max(f.z0, f.z1).toFixed(1)})`)
@@ -249,8 +271,10 @@ if (flights.length) {
 // gates: every lane is open, and there is no way round them
 for (const q of T.filter((q) => q.t.kit === 'gates')) {
   const w = gos[q.lv], side = Math.abs(q.turn) === 90, gaps = lanes(q.own[0]).gaps.map(([m]) => (side ? [q.x, q.z + m] : [q.x + m, q.z])), open = gaps.filter(([x, z]) => at(w, x, z)).length
-  if (!open) bad.push(`NOT WALKABLE: nobody gets through ${q.name}: something stands before its lanes`)
-  else if (flights.length && !q.lv) {
+  const deep = q.own[2] / 2, dir = side ? [1, 0] : [0, 1], shutLanes = gaps.filter(([x, z]) => [-deep - 0.9, -deep - 0.35, 0, deep + 0.35, deep + 0.9].some((d) => !at(w, x + dir[0] * d, z + dir[1] * d))),
+    inWay = [...new Set(T.filter((o) => o !== q && o.lv === q.lv && !flat(o) && shutLanes.some(([x, z]) => { const b = box(o), m = 0.55; return b.y0 - baseOf(q.lv) < 1.8 && b.x0 < x + (side ? deep + 1.1 : m) && b.x1 > x - (side ? deep + 1.1 : m) && b.z0 < z + (side ? m : deep + 1.1) && b.z1 > z - (side ? m : deep + 1.1) })).map((o) => o.name))]
+  if (shutLanes.length) bad.push(`NOT WALKABLE: ${shutLanes.length} of ${gaps.length} lanes of ${q.name} are blocked (at ${side ? 'z' : 'x'} ${shutLanes.map((g) => g[side ? 1 : 0].toFixed(1)).join(', ')})${inWay.length ? ' by ' + inWay.join(', ') : ''}. Keep 1.2 m free before and behind every lane: move that thing, or make the row shorter and the railing longer`)
+  if (open && flights.length && !q.lv) {
     const wall = ways([...boxes[0], { ...box(q), name: q.name, must: false }], R, start, 0.02)
     if (flights.some((f) => at(wall, f.x, f.z0 - f.d * 0.7))) bad.push(`one can walk round ${q.name} to the stairs. Close the line from wall to wall, for example with "kit": "railing" on both sides (they may touch the gates), or make the row longer`)
   }
@@ -267,6 +291,8 @@ if (!r.open) for (const [lv, w] of gos.entries()) {
   }
   if (n && empty / n > 0.15) bad.push(`EMPTY: on ${Math.round((100 * empty) / n)} % of the ${lv ? 'lower' : 'upper'} floor nothing stands or hangs within 3 m, most of all round x ${worst.x.toFixed(0)}, z ${worst.z.toFixed(0)}. Such a place has columns, hanging signs, benches, shops, machines, adverts: add them there, or make the room smaller. (Really an open field: "open": true)`)
 }
+if ((r.things ?? []).some((t) => ['gates', 'train', 'shop'].includes(t.kit)) && r.people === undefined) bad.push('NOBODY IS HERE: such a place lives by its visitors. "people": { "here": 8, "below": 10 } and once  npm run people -- stand 8     (0 = really nobody, or when the download fails)')
+else if (r.people && (r.people.here || r.people.below) && !Object.keys(A.MODELS).some((k) => k.startsWith('person_stand_')) && !process.argv.includes('--check')) bad.push('"people": they are not made yet. Run once:  npm run people -- stand 8')
 if (bad.length) {
   if (!r.things?.length) console.log(form)
   stop(`correct these in room.json:\n  ${[...new Set(bad)].join('\n  ')}`)
@@ -345,6 +371,36 @@ export const SUN: { path: [number, number][]; strength?: number; sky?: number; e
 export const CAMERAS: { middle: [number, number]; below: [number, number]; views: Record<string, { name: string; pos: [number, number, number]; look: [number, number, number]; fov?: number }> } = ${js({ middle: upper.middle, below: low?.middle ?? [0, 0], views })}
 `)
 const old = readFileSync('src/layout.ts', 'utf8'), f3 = (v) => +v.toFixed(3)
+// people: beside what one waits for or uses, the others in small groups, never in the way
+const crowd = [], folk = Object.keys(A.MODELS).filter((k) => k.startsWith('person_stand_')), asked = r.people ?? null
+if (asked && (asked.here || asked.below) && folk.length) for (const lv of B ? [0, 1] : [0]) {
+  const w = gos[lv], up = baseOf(lv), want = Math.min(24, (lv ? asked.below : asked.here) ?? 0), eyes = Object.values(views).filter((v) => Math.abs(v.pos[1] - up - 1.5) < 0.4), got = [], spots = []
+  const clear = (x, z, away) => {
+      // a circle of floor on which one can walk; away = the direction of the thing the person stands at, there nothing needs to be free
+      for (let k = 0; k < 12; k++) { const a = (k / 12) * 2 * Math.PI, dx = Math.sin(a), dz = Math.cos(a); if (away !== undefined && Math.cos(a - away) > 0.1) continue; if (!at(w, x + dx * 0.95, z + dz * 0.95) || !at(w, x + dx * 0.5, z + dz * 0.5)) return false }
+      return at(w, x, z) && !got.some((g) => Math.hypot(g.x - x, g.z - z) < 0.62) && !eyes.some((v) => { const dx = x - v.pos[0], dz = z - v.pos[2], d = Math.hypot(dx, dz), a = Math.atan2(v.look[0] - v.pos[0], v.look[2] - v.pos[2]); return d < 1.2 || (d < 3.6 && Math.cos(Math.atan2(dx, dz) - a) > 0.5) })
+        && !flights.some((f) => Math.abs(x - f.x) < f.w / 2 + 0.5 && Math.min(Math.abs(z - f.z0), Math.abs(z - f.z1)) < 2.2) && !T.some((g) => g.t.kit === 'gates' && g.lv === lv && over({ x0: x, x1: x, z0: z, z1: z }, { x0: g.x - g.foot[0] / 2 - 2, x1: g.x + g.foot[0] / 2 + 2, z0: g.z - g.foot[2] / 2 - 2, z1: g.z + g.foot[2] / 2 + 2 }, -0.01))
+    }, dice = (() => { let s = 7 + lv * 13; return () => (s = (s * 16807) % 2147483647) / 2147483647 })()
+  for (const q of T.filter((q) => q.lv === lv && q.blocks !== undefined)) {
+    const a = (q.turn * Math.PI) / 180, nx = Math.sin(a), nz = Math.cos(a), ux = Math.cos(a), uz = -Math.sin(a), stand = (u, d, face) => spots.push({ x: q.x + ux * u + nx * (q.own[2] / 2 + d), z: q.z + uz * u + nz * (q.own[2] / 2 + d), ry: a + Math.PI + face, away: a + Math.PI })
+    if (q.t.kit === 'platform doors') for (const u of q.opts.at) for (const e of [-1, 1]) stand(u + e * 1.15, 0.95, e * -0.25)
+    if (q.t.kit === 'machines') for (let i = 0; i < (q.t.count ?? 3); i += 2) stand(-q.own[0] / 2 + (q.own[0] / (q.t.count ?? 3)) * (i + 0.5), 0.55, 0)
+    if ((q.t.kit === 'shop' && !q.t.closed) || q.t.kit === 'booth') { stand(-0.3, 0.6, 0.15); stand(q.own[0] * 0.3, 0.75, -0.3) }
+  }
+  for (let i = spots.length - 1; i > 0; i--) { const j = Math.floor(dice() * (i + 1)); [spots[i], spots[j]] = [spots[j], spots[i]] }
+  for (const s of spots) if (got.length < want * 0.65 && clear(s.x, s.z, s.away)) got.push(s)
+  // the others talk in pairs
+  for (let k = 0; k < 4000 && got.length < want; k++) {
+    const x = (dice() * 2 - 1) * (W - 1), z = (dice() * 2 - 1) * (L - 1), a = dice() * 2 * Math.PI
+    if (!clear(x, z)) continue
+    if (got.some((g) => Math.hypot(g.x - x, g.z - z) < 2.2)) continue
+    const o = { x: x + Math.sin(a) * 0.85, z: z + Math.cos(a) * 0.85 }
+    got.push({ x, z, ry: a })
+    if (got.length < want && clear(o.x, o.z, a + Math.PI)) got.push({ ...o, ry: a + Math.PI })
+  }
+  for (const g of got) crowd.push({ ...g, y: up })
+}
+const visitors = crowd.map((g, i) => { const id = folk[(i * 5 + 2) % folk.length] ?? folk[i % folk.length], s = modelSize(A.MODELS[id].file); return { name: 'visitor', x: +g.x.toFixed(3), z: +g.z.toFixed(3), y: g.y, ry: +(Math.atan2(Math.sin(g.ry), Math.cos(g.ry))).toFixed(3), size: s.map((v) => +v.toFixed(3)), ready: true, model: id, blocks: [[-0.22, 0.22, -0.22, 0.22]], walkTo: false } })
 // one thing may consist of several pieces, and some of them move
 const secs = (l, v, a) => { const t = Math.min(v / a, Math.sqrt(l / a)); return 2 * t + Math.max(0, l - a * t * t) / (a * t) }, names = {}, rows = T.flatMap((q) => {
   const rad = (q.turn * Math.PI) / 180, moves = q.t.kit === 'train' || q.t.kit === 'platform doors' || q.t.moves
@@ -364,14 +420,14 @@ const secs = (l, v, a) => { const t = Math.min(v / a, Math.sqrt(l / a)); return 
     return { ...row, name: i ? `${name} leaves ${part}` : name, part, ...(i ? { through: true, walkTo: false } : {}) }
   })
 })
-writeFileSync('src/layout.ts', old.slice(0, old.indexOf('export const LAYOUT')) + `// Written by npm run room from room.json. Do not edit: change room.json.\nexport const LAYOUT: Place[] = [\n${rows.map((q) => `  ${JSON.stringify(q)},`).join('\n')}\n]\n`)
+writeFileSync('src/layout.ts', old.slice(0, old.indexOf('export const LAYOUT')) + `// Written by npm run room from room.json. Do not edit: change room.json.\nexport const LAYOUT: Place[] = [\n${rows.concat(visitors).map((q) => `  ${JSON.stringify(q)},`).join('\n')}\n]\n`)
 if (existsSync('src/moves.ts')) { const m = readFileSync('src/moves.ts', 'utf8'); if (MOVING.length || /Written by npm run room/.test(m)) writeFileSync('src/moves.ts', m.slice(0, m.indexOf('export const MOVES')).replace(/\/\/ Written by npm run room.*\n/, '') + `// Written by npm run room from room.json. Do not edit: change room.json.\nexport const MOVES: Move[] = [\n${MOVING.map((q) => `  ${JSON.stringify(q)},`).join('\n')}\n]\n`) }
 if (/SAMPLE START/.test(readFileSync('src/scene.ts', 'utf8'))) {
   writeFileSync('src/scene.ts', readFileSync('scripts/start-scene.txt', 'utf8'))
   writeFileSync('src/config.ts', readFileSync('scripts/start-config.txt', 'utf8'))
 }
 const models = T.filter((q) => q.t.model).length, kits = T.filter((q) => q.t.kit).length
-console.log(`Room written: ${T.length} things, ${models} of them finished models${kits ? `, ${kits} ready kits` : ''}. One walks over ${gos.map((g) => g.reached.toFixed(1)).join(' + ')} m2.`)
+console.log(`Room written: ${T.length} things, ${models} of them finished models${kits ? `, ${kits} ready kits` : ''}${visitors.length ? `, ${visitors.length} visitors` : ''}. One walks over ${gos.map((g) => g.reached.toFixed(1)).join(' + ')} m2.`)
 const run = (...a) => { const p = spawnSync(process.execPath, a, { encoding: 'utf8' }); return { ok: !p.status, text: (p.stdout + p.stderr).split('\n').filter((l) => l.trim() && !/Permissions-Policy|DEP0190|trace-deprecation/.test(l)) } }
 const m = run('scripts/materials.mjs')
 if (!m.ok) stop('materials:\n' + m.text.slice(-12).join('\n'))

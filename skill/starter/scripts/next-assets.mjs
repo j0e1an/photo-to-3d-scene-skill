@@ -29,7 +29,7 @@ Run ONE search:  npm run refs -- "<kind and style of the room> interior"      an
 Choose the picture you like best as an example for style, colours, materials and WHICH THINGS such a room has. Nothing is measured or copied from it.`)
 
 const HALL = /station|metro|subway|mtr|airport|terminal|mall|shop|store|hall|lobby|concourse|platform|two (floors|levels|storeys)|駅|站/i.test(line('Wishes')), found = result('find'), A = readAssets(), models = Object.keys(A.MODELS).length
-if (!found?.offline && ((found?.searches ?? []).filter((s) => s.startsWith('model')).length < (HALL ? 6 : 10) || models < (HALL ? 2 : 5))) say('3 of 7: take finished things', `${HALL ? '\nA station, shop or hall: signs, posters, screens, ticket gates and machines, shop fronts, service counters, railings, columns, trains, platform doors, stairs and escalators are READY ("kit" in room.json, step 4). Do not search or draw those. Search here only for the rest: benches, bins, plants, extinguishers, clocks, trolleys, vending machines.\n' : ''}
+if (!found?.offline && ((found?.searches ?? []).filter((s) => s.startsWith('model')).length < (HALL ? 6 : 10) || models < (HALL ? 2 : 5))) say('3 of 7: take finished things', `${HALL ? '\nA station, shop or hall: signs, posters, screens, ticket gates and machines, shop fronts, service counters, railings, columns, trains, platform doors, stairs and escalators are READY ("kit" in room.json, step 4). Do not search or draw those. Search here only for the rest: benches, bins, plants, extinguishers, clocks, trolleys, vending machines. Visitors: run once  npm run people -- stand 8  and write "people": { "here": 8, "below": 10 } into room.json, they are placed by themselves.\n' : ''}
 List the 12 to 25 things of this room: the large ones, the lamps, and what makes it lived in (plants, bowls, books, kitchen things, pictures). Search ALL of them, several in one command:
   npm run find -- model "bar stool" "dining table" "pendant light" "plant" "bowl" "kettle"      (one or two common words each; ${(found?.searches ?? []).filter((s) => s.startsWith('model')).length} searches so far, 10 or more are needed)
 OPEN downloads/sheet.jpg after each command. Take what fits together in ONE style and age; nothing worn or antique in a modern room. The size is printed: does it fit?
@@ -48,6 +48,7 @@ ${room && !room.ok ? 'The last run said: ' + String(room.why ?? '').slice(0, 900
    Finished models by their id; they know their size. "against", "on" and "hangs" work out the places: do not calculate them.
    Ready kits, nothing to draw: signs and posters with writing, screens, ticket gates, machines, shops, counters, railings, columns, trains, platform doors: "kit": "...". Everything with writing on it is a kit.
    Two floors: "below", "joins" (stairs, moving escalators), "pits" (tracks). The form shows an example of each. Never draw stairs or gates yourself.
+   Size of a kit: [how wide its front is, height, depth], at every wall the same.
    A hall is filled: columns, hanging signs, benches, shops, adverts on every wall. The check refuses large empty places and small things that lie on the floor.
    Leave ways of 0.8 m or more. Every wish: ${line('Wishes')}
    Say for every surface what it is MADE OF ("is"): floor, doors, worktops, fronts. Real materials make the room; "paint" only for smooth lacquer and walls.

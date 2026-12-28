@@ -173,7 +173,7 @@ Example: `examples/station/src/ascent.ts`. Checklist: opening cut in slab and be
 
 `src/engine/levels.ts` (written by `npm run room` from `below`, `joins`, `pits` in `room.json`): y = 0 is the upper floor, the lower one lies at `-PLAN.levels.depth`. `floorOf()` finds the floor under the visitor, `carry()` moves them along on an escalator. A solid may have a height: `{ x0, x1, z0, z1, y, h }`; it only blocks somebody whose body is between `y` and `y + h`.
 
-`scripts/kits.mjs` draws the kits. In `src/layout.ts` such a line has `kit`, `opts`, `part` and `blocks` (what one cannot walk through, for example each pedestal of the ticket gates). In `src/moves.ts` a door opens `with` a train and `rides` along with it.
+`scripts/kits.mjs` draws the kits. In `src/layout.ts` such a line has `kit`, `opts`, `part` and `blocks` (what one cannot walk through, for example each pedestal of the ticket gates). In `src/moves.ts` a door opens `with` a train and `rides` along with it. While a train stands with open doors, its floor is in `decks` (`levels.ts`) and one can walk in; a visitor inside holds the doors, the train waits.
 
 ## Downloaded assets
 

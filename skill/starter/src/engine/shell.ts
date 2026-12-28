@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { type Builder, S, type Surf } from './kit'
 import * as K from '../build'
 import type { Obstacle } from '../scene'
-import { type Levels, type Rect, storeys, strips, tunnelTop } from './levels'
+import { type Levels, type Rect, fittings, storeys, strips, tunnelTop } from './levels'
 
 export type Side = 'back' | 'front' | 'left' | 'right'
 export interface RoomOpening { kind: 'window' | 'door' | 'glass door'; wall: Side; at: number; width: number; sill: number; top: number; colour: string; frame: string }
@@ -65,6 +65,8 @@ export function shell(b: Builder, r: RoomPlan, solid: Obstacle[] = []) {
   b.span(S(hex(r.ceiling), 0.9), -W - OUT, W + OUT, H, H + 0.2, -L - OUT, L + OUT, 0)
   if (r.downlights > 0 && r.strips) {
     strips(b, W, L, H, r.downlights)
+    fittings(b, W, L, H)
+    if (r.levels) fittings(b, W, L, -r.levels.depth + r.levels.h, r.levels.holes)
     if (r.levels) strips(b, W, L, -r.levels.depth + r.levels.h, r.downlights, r.levels.holes)
   } else if (r.downlights > 0) {
     const nx = Math.max(1, Math.round((2 * W) / 2.3)), nz = Math.max(1, Math.round((2 * L) / 2.3)) // few and strong: many weak ones wash out each other's shadows

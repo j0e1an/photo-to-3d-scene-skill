@@ -6,6 +6,7 @@ import { MOVES } from '../src/moves'
 import { animate, buildMoving, buildStatic } from '../src/scene'
 import { loadPrintAssets } from '../src/engine/draw'
 import { footprint } from '../src/engine/motion'
+import { decks } from '../src/engine/levels'
 import { Walker } from '../src/engine/walker'
 import { used } from './ways.mjs'
 
@@ -95,6 +96,12 @@ export async function walk(notNeeded: string[]) {
   // gates are there to be walked through, not round
   for (const b of boxes.filter((q) => (q.p.kit === 'gates' || /\b(ticket|fare|security|entry) ?(gates?|barriers?)\b|\bturnstiles?\b/i.test(q.n)) && !/sign|poster/i.test(q.n))) {
     const { x0, x1, z0, z1 } = b.f, long = x1 - x0 > z1 - z0, y = b.p.y ?? 0
+    if (b.p.kit === 'gates' && b.p.blocks) {
+      // every lane of a ready row is open from one side to the other
+      const q = b.p.blocks.map((k) => (long ? [k[0], k[1]] : [k[2], k[3]])).sort((m, n) => m[0] - n[0]), c = long ? b.p.x : b.p.z, shut = q.slice(1).filter((k, i) => { const u = c + (q[i][1] + k[0]) / 2; return straight(long ? [u, y, z1 + 0.7] : [x1 + 0.7, y, u], long ? [u, z0 - 0.7] : [x0 - 0.7, u]) === null }).length
+      if (shut) bad.push(`${shut} of ${q.length - 1} lanes of ${b.n} are blocked: something stands before or behind them`)
+      continue
+    }
     let open = 0
     for (let u = (long ? x0 : z0) + 0.3; u < (long ? x1 : z1) - 0.2; u += 0.12) if (straight(long ? [u, y, z1 + 0.6] : [x1 + 0.6, y, u], long ? [u, z0 - 0.6] : [x0 - 0.6, u]) !== null) open++
     if (!open) bad.push(`nobody gets THROUGH ${b.n}: the whole row is one solid block. In room.json: "kit": "gates". Elsewhere: one line in src/layout.ts for every pedestal, 0.7 m free between them`)
@@ -107,6 +114,20 @@ export async function walk(notNeeded: string[]) {
     if (f.runs !== 'down' && Math.abs(straight(low, [top[0], top[2]]) ?? 9) > 0.1) bad.push(`nobody gets UP the ${f.kind} at x ${f.x}`)
   }
   if (house?.levels && !spots.some((s) => s[1] < -1)) bad.push('from the start nobody gets to the floor below')
+  // into every train that opens its doors, and out again
+  for (const m of MOVES) {
+    const p = LAYOUT.find((l) => l.name === m.name && l.kit === 'train')
+    if (m.kind !== 'drive' || !p) continue
+    eye.set(0, 99, 0)
+    for (let i = 0; i < m.every * 20 && !decks.has(m.name); i++) animate((clock += 0.1), 0.1, parts, eye, false)
+    const d = decks.get(m.name), n = Math.sign(Math.sin(p.ry ?? 0)), door = p.z + p.size[0] / Number(p.opts?.doors ?? 6) * (Number(p.opts?.doors ?? 6) % 2 ? 0 : 0.5), out = p.x + n * (p.size[2] / 2 + 1.3)
+    if (!d) { bad.push(`${m.name} never opens its doors`); continue }
+    if (straight([out, d.y, door], [p.x, door]) === null) { bad.push(`nobody gets into ${m.name}: something stands before its door at x ${out.toFixed(1)}, z ${door.toFixed(1)}`); continue }
+    eye.copy(cam.position)
+    for (let i = 0; i < 600; i++) animate((clock += 0.1), 0.1, parts, eye, false)
+    if (!decks.has(m.name) || straight([p.x, d.y, door], [out, door]) === null) bad.push(`${m.name} leaves with the visitor in it, or its doors close on them`)
+    eye.set(0, 99, 0)
+  }
   // the measured camera of the photograph may stand where nobody can walk, if visitors enter elsewhere
   for (const n of VIEW_KEYS.slice(1)) if (n !== Object.keys(VIEWS)[0] && flood(start(n), step, 6).length < 6) bad.push(`who chooses the view "${n}" is stuck there`)
   return { bad: [...new Set(bad)], m2, spots: spots.length, step }
