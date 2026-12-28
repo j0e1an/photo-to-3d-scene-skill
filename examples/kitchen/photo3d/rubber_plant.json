@@ -1,0 +1,92 @@
+{
+ "photo": "refs/02.jpg",
+ "height": 1.35,
+ "heightFrom": "usual floor plant, chosen to fit the room",
+ "subject": [
+  25,
+  10,
+  49,
+  85
+ ],
+ "parts": [
+  {
+   "name": "pot",
+   "is": "round",
+   "where": [
+    38.8,
+    71.3,
+    22.2,
+    22.8
+   ],
+   "madeOf": "glazed ceramic",
+   "hollow": true,
+   "skin": "plain"
+  },
+  {
+   "name": "trunk",
+   "is": "tube",
+   "madeOf": "brown bark",
+   "points": [
+    [
+     49.9,
+     75
+    ],
+    [
+     50,
+     60
+    ],
+    [
+     50.2,
+     48
+    ],
+    [
+     49.8,
+     32
+    ]
+   ],
+   "thick": [
+    1.7,
+    1.1
+   ],
+   "skin": "plain"
+  },
+  {
+   "name": "leaves",
+   "is": "leaves",
+   "where": [
+    26,
+    10.5,
+    47,
+    55
+   ],
+   "madeOf": "glossy leaf",
+   "grows": "single",
+   "form": "oval",
+   "show": [
+    {
+     "from": [
+      50,
+      52
+     ],
+     "to": [
+      51,
+      64.5
+     ],
+     "width": 10.7
+    },
+    {
+     "from": [
+      54.8,
+      44.5
+     ],
+     "to": [
+      71.5,
+      52.5
+     ],
+     "width": 9.5
+    }
+   ],
+   "skin": "plain"
+  }
+ ]
+}

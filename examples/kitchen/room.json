@@ -1,0 +1,392 @@
+{
+ "style": "modern home kitchen in a family house, warm oak shaker fronts, white marble worktops and back wall, black stools and window frames, brass fittings, bright morning sun from the garden doors",
+ "camera": {
+  "pos": [
+   -2.35,
+   1.45,
+   2.1
+  ],
+  "look": [
+   0.55,
+   0.95,
+   -1.7
+  ],
+  "fov": 50
+ },
+ "size": [
+  5.4,
+  2.6,
+  4.8
+ ],
+ "floor": {
+  "is": "light oak wood floor",
+  "colour": "#c8a878"
+ },
+ "walls": {
+  "is": "paint",
+  "colour": "#eae7e0",
+  "back": {
+   "is": "polished white marble",
+   "colour": "#eae8e4"
+  }
+ },
+ "ceiling": {
+  "is": "paint",
+  "colour": "#f7f6f3"
+ },
+ "openings": [
+  {
+   "kind": "window",
+   "wall": "back",
+   "at": -1.4,
+   "width": 1.2,
+   "sill": 1.2,
+   "top": 2.25,
+   "frame": "#3b3a37"
+  },
+  {
+   "kind": "window",
+   "wall": "back",
+   "at": 0.95,
+   "width": 1.2,
+   "sill": 1.2,
+   "top": 2.25,
+   "frame": "#3b3a37"
+  },
+  {
+   "kind": "glass door",
+   "wall": "left",
+   "at": 1.2,
+   "width": 1.9,
+   "top": 2.25,
+   "frame": "#3b3a37"
+  },
+  {
+   "kind": "door",
+   "wall": "front",
+   "at": 1.6,
+   "width": 0.95,
+   "top": 2.1,
+   "is": "oak veneer",
+   "colour": "#b58f63"
+  }
+ ],
+ "things": [
+  {
+   "name": "base cabinets",
+   "size": [
+    3.9,
+    0.92,
+    0.62
+   ],
+   "against": "back",
+   "at": -0.35,
+   "is": {
+    "#bd9461": "oak wood veneer",
+    "#efeeea": "white marble",
+    "#2e2c29": "paint"
+   }
+  },
+  {
+   "name": "tall units",
+   "size": [
+    0.62,
+    2.3,
+    2.4
+   ],
+   "against": "right",
+   "at": -1.2,
+   "is": {
+    "#bd9461": "oak wood veneer",
+    "#a5804e": "oak wood veneer",
+    "#b9bbbb": "brushed steel",
+    "#2e2c29": "paint"
+   }
+  },
+  {
+   "name": "kitchen island",
+   "size": [
+    1.9,
+    0.92,
+    1.0
+   ],
+   "at": [
+    -0.55,
+    0.55
+   ],
+   "is": {
+    "#bd9461": "oak wood veneer",
+    "#a5804e": "oak wood veneer",
+    "#efeeea": "white marble",
+    "#c9a24a": "brushed brass",
+    "#2e2c29": "paint"
+   }
+  },
+  {
+   "name": "range hood",
+   "size": [
+    0.9,
+    1.05,
+    0.5
+   ],
+   "against": "back",
+   "at": -0.4,
+   "y": 1.55,
+   "is": {
+    "#f2f0ea": "paint"
+   },
+   "reach": "no"
+  },
+  {
+   "name": "island pendant",
+   "size": [
+    1.4,
+    0.8,
+    0.26
+   ],
+   "at": [
+    -0.55,
+    0.55
+   ],
+   "hangs": true,
+   "drop": 0,
+   "is": {
+    "#c9a24a": "brushed brass",
+    "#fffdf4": "glass"
+   }
+  },
+  {
+   "name": "bar stool",
+   "model": "abo_B075YP4WVQ",
+   "at": [
+    [
+     -1.25,
+     1.0
+    ],
+    [
+     -0.55,
+     1.0
+    ],
+    [
+     0.15,
+     1.0
+    ]
+   ],
+   "turn": 180
+  },
+  {
+   "name": "sideboard",
+   "model": "modern_wooden_cabinet",
+   "against": "front",
+   "at": -0.4
+  },
+  {
+   "name": "framed art",
+   "model": "abo_B075YLKDPG",
+   "against": "back",
+   "at": 1.83,
+   "y": 1.35
+  },
+  {
+   "name": "framed art 2",
+   "model": "abo_B075YLG16K",
+   "against": "right",
+   "at": 1.55,
+   "y": 1.45
+  },
+  {
+   "name": "floor plant",
+   "at": [
+    -2.2,
+    -1.3
+   ],
+   "model": "rubber_plant"
+  },
+  {
+   "name": "potted plant",
+   "model": "potted_plant_04",
+   "on": "base cabinets",
+   "at": [
+    -2.0,
+    -2.08
+   ]
+  },
+  {
+   "name": "utensil holder",
+   "model": "gso_BIA_Cordon_Bleu_White_Porcelain_Utensil_Holder_900028",
+   "on": "base cabinets",
+   "at": [
+    0.4,
+    -2.05
+   ]
+  },
+  {
+   "name": "spoon rest",
+   "model": "gso_Threshold_Porcelain_Spoon_Rest_White",
+   "on": "base cabinets",
+   "at": [
+    0.72,
+    -1.98
+   ],
+   "turn": 90
+  },
+  {
+   "name": "toaster",
+   "model": "gso_Black_and_Decker_TR3500SD_2Slice_Toaster",
+   "on": "base cabinets",
+   "at": [
+    1.22,
+    -2.08
+   ],
+   "turn": 12
+  },
+  {
+   "name": "soap dispenser",
+   "model": "abo_B07FFSKHK4",
+   "on": "base cabinets",
+   "at": [
+    -1.8,
+    -2.1
+   ],
+   "turn": 140
+  },
+  {
+   "name": "sponge",
+   "model": "gso_Big_O_Sponges_Assorted_Cellulose_12_pack",
+   "on": "base cabinets",
+   "at": [
+    -1.78,
+    -1.93
+   ],
+   "turn": 15
+  },
+  {
+   "name": "serving tray",
+   "model": "gso_Threshold_Tray_Rectangle_Porcelain",
+   "on": "kitchen island",
+   "at": [
+    0.05,
+    0.62
+   ],
+   "turn": 8
+  },
+  {
+   "name": "mug",
+   "model": "gso_Threshold_Porcelain_Coffee_Mug_All_Over_Bead_White",
+   "on": "kitchen island",
+   "at": [
+    0.0,
+    0.48
+   ],
+   "turn": 30
+  },
+  {
+   "name": "mug",
+   "model": "gso_Threshold_Porcelain_Coffee_Mug_All_Over_Bead_White",
+   "on": "kitchen island",
+   "at": [
+    -0.12,
+    0.62
+   ],
+   "turn": -15
+  },
+  {
+   "name": "lemon",
+   "model": "lemon",
+   "on": "kitchen island",
+   "at": [
+    0.12,
+    0.58
+   ],
+   "turn": 60
+  },
+  {
+   "name": "apple",
+   "model": "food_apple_01",
+   "on": "kitchen island",
+   "at": [
+    0.28,
+    0.4
+   ],
+   "turn": 10
+  },
+  {
+   "name": "apple",
+   "model": "food_apple_01",
+   "on": "kitchen island",
+   "at": [
+    0.24,
+    0.6
+   ],
+   "turn": 200
+  },
+  {
+   "name": "vase",
+   "model": "abo_B078JGHZT3",
+   "on": "sideboard",
+   "at": [
+    -0.75,
+    2.14
+   ]
+  },
+  {
+   "name": "plate",
+   "model": "gso_Threshold_Dinner_Plate_Square_Rim_White_Porcelain",
+   "on": "sideboard",
+   "at": [
+    -0.1,
+    2.12
+   ]
+  },
+  {
+   "name": "plant pot",
+   "model": "abo_B078JGLJMQ",
+   "on": "sideboard",
+   "at": [
+    0.35,
+    2.16
+   ],
+   "turn": 20
+  },
+  {
+   "name": "potted plant",
+   "model": "potted_plant_04",
+   "on": "sideboard",
+   "at": [
+    -1.02,
+    2.1
+   ],
+   "turn": 40
+  },
+  {
+   "name": "white vase",
+   "model": "abo_B075HWDT12",
+   "on": "base cabinets",
+   "at": [
+    0.98,
+    -2.06
+   ],
+   "turn": 0
+  },
+  {
+   "name": "plate",
+   "model": "gso_Threshold_Dinner_Plate_Square_Rim_White_Porcelain",
+   "on": "plate",
+   "at": [
+    -0.12,
+    2.13
+   ],
+   "turn": 8
+  },
+  {
+   "name": "stand mixer",
+   "model": "stand_mixer",
+   "on": "kitchen island",
+   "at": [
+    -0.72,
+    0.42
+   ],
+   "turn": -24
+  }
+ ]
+}

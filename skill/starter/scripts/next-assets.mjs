@@ -36,6 +36,7 @@ OPEN downloads/sheet.jpg after each command. Take what fits together in ONE styl
   npm run add -- model <id> <id> <id>        all at once; ${models} so far
 The order for EVERY thing:  1. a finished model (find)   2. no model, but photographs of it exist: build it out of ONE photograph (photo3d), a few minutes   3. only then draw it (step 4).
 photo3d is for plants (always a large one), vases, pots, bowls, bottles, lamps, kettles, fruit, figures: everything round, grown or soft, and kitchen machines with a smooth body (stand mixer, coffee maker): give each body its "outline", then it becomes smooth. Not for cabinets, shelves and chairs, those are straight boards: draw them.
+Machines and other things that are not round: one photograph does not show how deep they are. Search a second one of the SAME model, straight from its end ("<maker and model> front view", "... dimensions drawing"), and give it with  npm run photo3d -- "<name>" --side=refs/NN.jpg  (from above: --top=refs/NN.jpg). None found: one is enough.
   npm run refs -- "rubber plant in pot white background"      OPEN refs/sheet.jpg, choose a photograph with the WHOLE thing from the side on a quiet background, for example 07
   npm run evidence -- 07=detail      then   npm run photo3d -- "rubber plant" --photo=refs/07.jpg      and do what it says until PASS. Its model has the id  rubber_plant
 Several things: name them all in one photo3d command, then  npm run photo3d -- --all

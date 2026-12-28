@@ -54,8 +54,7 @@ const url = (f) => `data:image/${/png$/i.test(f) ? 'png' : 'jpeg'};base64,${read
 const b = await launch(), page = await b.newPage(), end = async (t, code = 1) => { await b.close(); console.log(t); process.exit(code) }
 
 // 1. the photograph with a grid: places are read off, not guessed
-if (!existsSync(F) || (opt('photo') && json(F, {}).photo !== given)) {
-  const grid = await page.evaluate(async (src) => {
+const gridOf = (f) => page.evaluate(async (src) => {
     const p = await createImageBitmap(await (await fetch(src)).blob()), k = 1100 / Math.max(p.width, p.height), w = Math.round(p.width * k), h = Math.round(p.height * k), m = 34, c = Object.assign(document.createElement('canvas'), { width: w + m, height: h + m }), g = c.getContext('2d')
     g.fillStyle = '#111'; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingQuality = 'high'; g.drawImage(p, m, m, w, h)
     g.font = 'bold 15px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'
@@ -66,8 +65,9 @@ if (!existsSync(F) || (opt('photo') && json(F, {}).photo !== given)) {
       if (i % 2 === 0) { g.fillStyle = '#fff'; g.fillText(String(i * 5), v ? 17 : Math.min(c.width - 14, q), v ? Math.min(c.height - 9, q) : 17) }
     }
     return c.toDataURL('image/jpeg', 0.9)
-  }, url(given))
-  writeFileSync(DIR + 'grid.jpg', bytes(grid))
+  }, url(f))
+if (!existsSync(F) || (opt('photo') && json(F, {}).photo !== given)) {
+  writeFileSync(DIR + 'grid.jpg', bytes(await gridOf(given)))
   writeFileSync(F, JSON.stringify({ photo: given, height: 0, heightFrom: '', subject: [0, 0, 0, 0], parts: [{ name: '', is: '', where: [0, 0, 0, 0], madeOf: '' }] }, null, 1))
   await end(`OPEN ${DIR}grid.jpg: the photograph with numbers, 0 to 100 from left to right and from top to bottom.
 Seen from above, or something in front of the object? Then take another photograph now: ${again} --photo=...
@@ -83,6 +83,7 @@ ${Object.entries(IS).map(([k, t]) => `                   ${k.padEnd(8)}${t}`).jo
       outline: [[x,y],...]  soft, flat: 5 to 24 places along its WHOLE edge, one after the other all round, also where another part hides it. The line through them becomes smooth.
                             round: 3 to 12 places along ONE side edge, from top to bottom. Use it for every part that something else covers, and for every smooth body of a machine
       round: 1              box: how round its upright edges are, seen from above. 0 = sharp, 1 = half circles
+      colour: "#1c1c1c"     only when the photograph does not show the part itself
       hollow: true          round and open at the top (pot, cup, vase)
       depth: 0.5            how deep it is compared with its width (1 = as deep as wide)
       back: 0.3             lies behind (+) or before (-) the middle, in widths of the whole object
@@ -92,10 +93,36 @@ ${Object.entries(IS).map(([k, t]) => `                   ${k.padEnd(8)}${t}`).jo
       grows                 "single" = leaves one by one; "fan" = several leaves from ONE point, like a hand; "feather" = small leaves on both sides of a rib, like a palm or a fern
       per                   fan: leaves in one fan. feather: leaves on ONE side of the rib
       form                  ${FORMS.join(', ')} (lance = widest in the first half, drop = widest near the tip)
-      show: [{ "from": [x,y], "to": [x,y], "width": 3 }, ...]   1 to 4 leaves that are well visible, nothing in front of them, seen flat: from its stalk to its tip, and its width (in % of the picture's width).
+      show: [{ "from": [x,y], "to": [x,y], "width": 3 }, ...]   1 to 4 leaves that are well visible, nothing in front of them, seen flat, dull, without a bright reflection: from its stalk to its tip, and its width (in % of the picture's width).
                             Size and surface of all leaves come from these. Leaves of different colours: show one of each
       skin: "plain"         one colour. Without it the surface comes out of the photograph
 A plant in a pot: the pot (round, hollow), the trunk if one sees it (tube), the leaves. The earth comes by itself.
+Then:  ${again}`, 0)
+}
+
+// 1b. more sides of the SAME object: then its depth is measured, not guessed
+const VIEWS = ['side', 'top'], asked = VIEWS.filter((v) => opt(v))
+if (asked.length) {
+  const o = json(F), t = []
+  for (const v of asked) {
+    const f = relative(process.cwd(), opt(v)).replaceAll('\\', '/'), n = f.match(/^refs\/(\d\d)\.jpg$/)
+    if (!existsSync(f)) await end(`${f} does not exist`)
+    if (n) requirePhoto(n[1])
+    writeFileSync(`${DIR}grid-${v}.jpg`, bytes(await gridOf(f)))
+    o.views = { ...o.views, [v]: { photo: f, subject: [0, 0, 0, 0], middle: 0, ...(v === 'side' ? { from: 'right' } : {}) } }
+    t.push(v === 'side' ? `OPEN ${DIR}grid-side.jpg. In "views"."side":
+  subject   [left, top, width, height] of the whole object there: top = its highest place, top + height = where it stands
+  middle    x of the line that halves the object there (left half = mirrored right half)
+  from      "right" when it is seen from the right end of ${DIR}grid.jpg, "left" from the left end` : `OPEN ${DIR}grid-top.jpg. In "views"."top":
+  subject   [left, top, width, height] of the whole object there. It must lie as in ${DIR}grid.jpg: the same end on the left, its front below. Otherwise turn the picture first
+  middle    y of the line that halves the object there`)
+  }
+  saveJson(F, o)
+  await end(`${t.join('\n')}
+Then give every part that you can see there, in "parts" of ${F}:
+${asked.map((v) => `  "${v}": [[x,y],...]   4 to 24 places all round its edge in grid-${v}.jpg, also where something covers it. For a tube: the places of its "points", in the same order`).join('\n')}
+It must be the same model of the object, seen straight, not from an angle. "depth" and "back" of these parts are no longer used.
+A part that only this view shows: add it, with its "outline" where it lies hidden in grid.jpg, and "colour": "#1c1c1c".
 Then:  ${again}`, 0)
 }
 
@@ -127,6 +154,19 @@ for (const [i, p] of (O.parts ?? []).entries()) {
   }
 }
 if (new Set((O.parts ?? []).map((p) => p.name)).size < (O.parts ?? []).length) bad.push('two parts have the same name')
+for (const v of VIEWS) {
+  const V = O.views?.[v], used = (O.parts ?? []).filter((p) => p[v])
+  if (!V) { if (used.length) bad.push(`"${v}" of part "${used[0].name}": there is no such photograph yet: ${again} --${v}=refs/NN.jpg`); continue }
+  if (!existsSync(V.photo ?? '')) bad.push(`"views"."${v}": the photograph does not exist`)
+  if (!okBox(V.subject)) bad.push(`"views"."${v}": "subject" must be [left, top, width, height] in %`)
+  if (!(V.middle > 0 && V.middle < 100)) bad.push(`"views"."${v}": "middle" is missing`)
+  if (!used.length) bad.push(`"views"."${v}": no part has "${v}": [[x,y],...] yet`)
+  for (const p of used) {
+    if (p.is === 'soft' && !p.outline) bad.push(`part "${p.name}": with "${v}" it also needs its "outline" in grid.jpg`)
+    if (p.is === 'leaves') bad.push(`part "${p.name}": leaves need no "${v}"`)
+    else if (!Array.isArray(p[v]) || !p[v].every((q) => q?.length === 2 && q.every((n) => n >= 0 && n <= 100)) || (p.is === 'tube' ? p[v].length !== p.points?.length : p[v].length < 4)) bad.push(`part "${p.name}": "${v}" needs ${p.is === 'tube' ? 'as many places as "points"' : '4 or more places [x,y] all round its edge'}`)
+  }
+}
 if (bad.length) await end(`${bad.map((t) => 'FAIL  ' + t).join('\n')}\nCorrect ${F} (places: ${DIR}grid.jpg), then ${again}`)
 
 // 3. cut out of the photograph: outline, colours, a surface without the light of the photograph
@@ -277,15 +317,56 @@ const points = (p) => {
 }
 const tone = (P, a, z) => { const s = P.slice(Math.floor(P.length * a), Math.max(Math.floor(P.length * a) + 1, Math.floor(P.length * z))); return s.length ? [0, 1, 2].map((e) => s.reduce((q, c) => q + c[e], 0) / s.length) : [128, 128, 128] }
 const scene = { version: 1, parts: {}, materials: { one: { color: [0.5, 0.5, 0.5], metal: 0, rough: 0.5 } }, camera: { eye: [0, O.height * 500, O.height * 6000], target: [0, O.height * 500, 0], fov: 12 } }, info = {}, rods = []
+// the other views in the measure of the first: [height or place along the width, depth], in mm
+const seen = {}
+for (const v of VIEWS) if (O.views?.[v]) {
+  const V = O.views[v], [A, B] = await page.evaluate(async (u) => { const p = await createImageBitmap(await (await fetch(u)).blob()); return [p.width, p.height] }, url(V.photo)), [l, t, wd, hg] = V.subject
+  const k = v === 'side' ? (O.height * 1000) / ((hg / 100) * B) : W / ((wd / 100) * A), sign = V.from === 'left' ? 1 : -1
+  seen[v] = v === 'side' ? ([x, y]) => [((t + hg - y) / 100) * B * k, ((x - V.middle) / 100) * A * k * sign] : ([x, y]) => [((x - l) / 100) * A * k - W / 2, ((y - V.middle) / 100) * B * k]
+}
+/** from where to where a part reaches in depth, at each height (side) or each place along the width (top) */
+const reach = (p, v) => {
+  if (!p[v] || !seen[v] || p.is === 'tube') return null
+  const L = curve(p[v], true).map(seen[v]), lo = Math.min(...L.map((q) => q[0])), hi = Math.max(...L.map((q) => q[0])), zs = L.map((q) => q[1])
+  return { lo, hi, near: Math.max(...zs), far: Math.min(...zs), at: (a) => { const c = Math.max(lo + (hi - lo) * 0.004, Math.min(hi - (hi - lo) * 0.004, a)), z = []; L.forEach((q, i) => { const o = L[(i + 1) % L.length]; if (q[0] > c !== o[0] > c) z.push(q[1] + ((o[1] - q[1]) * (c - q[0])) / (o[0] - q[0])) }); return z.length ? [Math.min(...z), Math.max(...z)] : [0, 0] } }
+}
+/** the two ends of an outline on the line where coordinate e has the value c */
+const across = (L, e, c) => { let a = Infinity, z = -Infinity; L.forEach((q, i) => { const o = L[(i + 1) % L.length]; if (q[e] > c !== o[e] > c) { const v = q[1 - e] + ((o[1 - e] - q[1 - e]) * (c - q[e])) / (o[e] - q[e]); a = Math.min(a, v); z = Math.max(z, v) } }); return a > z ? null : [a, z] }
+/** A smooth body straight out of its outlines from two or three sides: rings along its length (seen from above too) or along its height. Metres. */
+const body = (p) => {
+  const L = curve(p.outline, true).map((q) => [X((q[0] / 100) * w), Y((q[1] / 100) * h)]), side = reach(p, 'side'), top = reach(p, 'top'), e = top ? 0 : 1, lo = Math.min(...L.map((q) => q[e])), hi = Math.max(...L.map((q) => q[e])), N = 72, M = 40, pos = [], idx = [], ease = (t) => (1 - Math.cos(Math.PI * t)) / 2, wide = side && Math.max(...Array.from({ length: 41 }, (_, i) => { const [a, z] = side.at(side.lo + ((side.hi - side.lo) * i) / 40); return z - a })), long = top && Math.max(...Array.from({ length: 41 }, (_, i) => { const [a, z] = top.at(top.lo + ((top.hi - top.lo) * i) / 40); return z - a }))
+  let last = null
+  for (let i = 0; i <= N; i++) {
+    const t = 0.002 + 0.996 * ease(i / N), c = lo + (hi - lo) * t, [a, z] = across(L, e, c) ?? last; last = [a, z]
+    for (let j = 0; j < M; j++) {
+      const f = (2 * Math.PI * j) / M, pow = (v, k) => Math.sign(v) * Math.abs(v) ** k
+      if (e) { // a ring at one height: between an ellipse and a rectangle
+        const [n, m] = side.at(side.lo + (side.hi - side.lo) * t); pos.push(((a + z) / 2 + ((z - a) / 2) * pow(Math.cos(f), 0.85)) / 1000, c / 1000, ((n + m) / 2 + ((m - n) / 2) * pow(Math.sin(f), 0.85)) / 1000)
+      } else { // a slice across the length: its form comes from the side view, its size from both others
+        const [n, m] = top.at(top.lo + (top.hi - top.lo) * t), v = (1 - Math.cos(f)) / 2, left = Math.sin(f) >= 0 ? 1 : -1, y = a + (z - a) * v
+        let half
+        if (side) { const [q, o] = side.at(side.lo + (side.hi - side.lo) * v); half = ((o - q) / 2) * ((m - n) / long) } else half = ((m - n) / 2) * Math.abs(pow(Math.sin(f), 0.85))
+        const flat = side && (j === 0 || j === M / 2) ? 0 : left, mid = side ? (side.near + side.far) / 2 : (n + m) / 2
+        pos.push(c / 1000, y / 1000, (mid + flat * half) / 1000)
+      }
+    }
+  }
+  for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const a = i * M + j, b = i * M + ((j + 1) % M), c = a + M, d = b + M; e ? idx.push(a, c, b, b, c, d) : idx.push(a, c, b, b, c, d) }
+  for (const i of [0, N]) { const m = [0, 0, 0]; for (let j = 0; j < M; j++) for (let k = 0; k < 3; k++) m[k] += pos[(i * M + j) * 3 + k] / M; const o = pos.length / 3; pos.push(...m); for (let j = 0; j < M; j++) { const a = i * M + j, b = i * M + ((j + 1) % M); i ? idx.push(a, o, b) : idx.push(a, b, o) } }
+  // the outside must look outwards
+  let vol = 0; for (let i = 0; i < idx.length; i += 3) { const [a, b, c] = [0, 1, 2].map((k) => pos.slice(idx[i + k] * 3, idx[i + k] * 3 + 3)); vol += a[0] * (b[1] * c[2] - b[2] * c[1]) + a[1] * (b[2] * c[0] - b[0] * c[2]) + a[2] * (b[0] * c[1] - b[1] * c[0]) }
+  if (vol < 0) for (let i = 0; i < idx.length; i += 3) [idx[i], idx[i + 1]] = [idx[i + 1], idx[i]]
+  return { ...smooth(pos, idx, 3), idx }
+}
 for (const p of O.parts) {
   const made = MADE.find(([r]) => r.test(p.madeOf)) ?? [0, 0, 0.55], P = points(p)
   info[p.name] = { p, P, metal: made[1], rough: made[2] }
   if (p.is === 'leaves') continue
-  const back = (p.back ?? 0) * W * -1
+  const views = VIEWS.map((v) => reach(p, v)).filter(Boolean), back = views.length ? (views[0].near + views[0].far) / 2 : (p.back ?? 0) * W * -1
   if (p.is === 'tube') {
     const [r0, r1] = [p.thick, p.thick].flat().length === 2 && !Array.isArray(p.thick) ? [p.thick, p.thick] : p.thick, k = (w * mm) / 200000, S = { pos: [], nor: [], uv: [], idx: [] }, most = 0.35 * p.points.reduce((s, q, i, l) => s + (i ? Math.hypot(((q[0] - l[i - 1][0]) / 100) * w, ((q[1] - l[i - 1][1]) / 100) * h) : 0), 0) / ((Math.max(...[p.thick].flat()) / 100) * w)
     if (p.strands > 1 && (p.turns ?? 1) > most) notes.push(`"${p.name}": ${p.turns} turns would be a screw, strands of this thickness wind ${most.toFixed(1)} times at most; that is used`)
-    rod(S, p.points.map((q) => [X((q[0] / 100) * w) / 1000, Math.max(0, Y((q[1] / 100) * h) / 1000), back / 1000]), r0 * k, (r1 ?? r0) * k, { sides: 18, strands: p.strands ?? 1, turns: Math.min(p.turns ?? 1, most), smooth: 10 })
+    rod(S, p.points.map((q) => [X((q[0] / 100) * w) / 1000, Math.max(0, Y((q[1] / 100) * h) / 1000), (p.side && seen.side ? seen.side(p.side[p.points.indexOf(q)])[1] : p.top && seen.top ? seen.top(p.top[p.points.indexOf(q)])[1] : back) / 1000]), r0 * k, (r1 ?? r0) * k, { sides: 18, strands: p.strands ?? 1, turns: Math.min(p.turns ?? 1, most), smooth: 10 })
     rods.push({ name: p.name, ...S }); continue
   }
   let [a, t, z, u] = px(p.where)
@@ -328,7 +409,7 @@ for (const p of O.parts) {
     if (free < 0.3) notes.push(`"${p.name}": its outline is not visible in the photograph (it lies on something), so only its box was used`)
     if (p.hollow && leafy) { const lie = top[1] - (top[1] - y0) * 0.09, k = Math.max(1, prof.findIndex((q) => q[1] >= lie)), [g0, g1] = [prof[k - 1], prof[k]], e = [g0[0] + ((g1[0] - g0[0]) * (lie - g0[1])) / (g1[1] - g0[1] || 1), lie], r = Math.max(1, e[0] - wall * 0.9); scene.parts['earth'] = { shape: 'lathe', smooth: true, sides: 40, material: 'one', profile: [[0, 0], [r, 0], [r, 2], [r * 0.5, 2 + r * 0.05], [0, 2 + r * 0.07]], pos: [X(axis), e[1] - 2, back] }; info.earth = { p: { name: 'earth', skin: 'plain' }, colour: [0.035, 0.024, 0.016], metal: 0, rough: 0.95 }; info[p.name].top = [X(axis), e[1], back, r] }
   } else {
-    const wide = (full[1] - full[0]) * mm, high = (u - t) * mm, deep = wide * (p.depth ?? (p.is === 'flat' ? 0.06 : p.is === 'soft' ? 0.8 : 0.6)), pos = [X((full[0] + full[1]) / 2), Y((t + u) / 2), back]
+    const wide = (full[1] - full[0]) * mm, high = (u - t) * mm, guess = wide * (p.depth ?? (p.is === 'flat' ? 0.06 : p.is === 'soft' ? 0.8 : 0.6)), deep = views.length ? Math.max(0.5, views[0].near - views[0].far) : guess, pos = [X((full[0] + full[1]) / 2), Y((t + u) / 2), back]
     if (p.is === 'box') scene.parts[p.name] = { shape: 'box', material: 'one', size: [wide, high, deep], corner: Math.min(wide, deep) * (p.round > 0 ? Math.min(1, p.round) * 0.495 : 0.06), bevel: Math.min(wide, deep, high) * 0.02, pos }
     else { const q = Math.min(1, 150 / Math.max(full[1] - full[0], u - t)), nx = Math.max(4, Math.round((full[1] - full[0]) * q)), ny = Math.max(4, Math.round((u - t) * q)); scene.parts[p.name] = { shape: p.is === 'soft' ? 'inflate' : 'hull', material: 'one', size: [wide, high, deep], resolution: 88, front: Array.from({ length: ny }, (_, y) => Array.from({ length: nx }, (_, x) => (mineAt(full[0] + (x + 0.5) / q, t + (y + 0.5) / q) ? 1 : 0)).join('')), pos: [pos[0], Y(u), pos[2]] } }
   }
@@ -440,7 +521,8 @@ const smooth = (pos, idx, turns = 30) => {
 for (const s of rods) { const q = info[s.name], p = q.p; parts.push({ ...s, mat: { color: q.metal ? metalTone(tone(q.P, 0.3, 0.8).map(lin), p) : tone(q.P, 0.3, 0.8).map(lin), metal: q.metal, rough: q.rough } }); if (!q.metal && p.skin !== 'plain' && q.P.length > 150) { const o = parts.at(-1); const g = await strip([{ from: p.points[0], to: p.points.at(-1), width: Math.min(...[p.thick].flat()) * 0.9 }], () => 1, true); if (g.pic) (o.mat.pic = g.pic), (o.mat.color = [1, 1, 1]) } }
 for (const s of solids) {
   const n = (O.parts.find((p) => s.name === p.name) ?? O.parts.filter((p) => s.name.startsWith(p.name)).sort((a, b) => b.name.length - a.name.length)[0])?.name ?? (s.name.startsWith('earth') ? 'earth' : O.parts[0].name), q = info[n], p = q.p, o = { name: n, pos: s.pos.map((v) => v * scale), nor: s.nor, idx: s.idx }
-  if (p.is === 'soft') Object.assign(o, smooth(o.pos, o.idx))
+  if (p.is === 'soft') Object.assign(o, p.outline && VIEWS.some((v) => p[v]) ? body(p) : smooth(o.pos, o.idx))
+  if (/^#[0-9a-f]{6}$/i.test(p.colour ?? '')) q.colour = [1, 3, 5].map((i) => lin(parseInt(p.colour.slice(i, i + 2), 16)))
   const mean = q.colour ?? tone(q.P, 0.35, 0.85).map(lin), flat = q.metal && !q.colour ? metalTone(mean, p) : mean, use = (!q.metal || /old|worn|brush|rust|patina|hammer|dirty/i.test(p.madeOf)) && p.skin !== 'plain' && ['round', 'soft', 'flat', 'box'].includes(p.is) && q.P.length > 400
   o.mat = { color: flat, metal: q.metal, rough: q.rough }
   if (use) {
@@ -553,6 +635,12 @@ try {
   hero = tmp + '/hero.png'
   saveJson(tmp + '/view.json', { version: 1, import: 'model.glb', camera: sc.camera })
   prisma('render', tmp + '/view.json', '--photo', tmp + '/light.json', '--width', 640, '--spp', args.includes('--fine') ? 160 : 40, '--out', hero)
+  if (seen.side) {
+    const side = tmp + '/side.png', far = size * 6
+    saveJson(tmp + '/view.json', { version: 1, import: 'model.glb', camera: { eye: [far * (O.views.side.from === 'left' ? -1 : 1), size * 0.5, 0], target: [0, size * 0.5, 0], fov: 12 } })
+    prisma('render', tmp + '/view.json', '--photo', tmp + '/light.json', '--width', 480, '--spp', 32, '--out', side)
+    writeFileSync(DIR + 'look-side.jpg', bytes(await page.evaluate(async ([a, b, s]) => { const p = await Promise.all([a, b].map(async (u) => createImageBitmap(await (await fetch(u)).blob()))), H = 640, k = (H * 0.8) / ((s[3] / 100) * p[0].height), c = Object.assign(document.createElement('canvas'), { width: 1290, height: H + 30 }), g = c.getContext('2d'); g.fillStyle = '#161616'; g.fillRect(0, 0, 1290, H + 30); g.save(); g.beginPath(); g.rect(0, 30, 640, H); g.clip(); g.drawImage(p[0], 320 - ((s[0] + s[2] / 2) / 100) * p[0].width * k, 30 + H * 0.1 - (s[1] / 100) * p[0].height * k, p[0].width * k, p[0].height * k); g.restore(); const q = 640 / p[1].width; g.drawImage(p[1], 650, 30 + (H - p[1].height * q) / 2, 640, p[1].height * q); g.fillStyle = '#fff'; g.font = 'bold 16px sans-serif'; g.fillText('PHOTOGRAPH FROM THE SIDE', 6, 20); g.fillText('YOURS FROM THE SAME SIDE', 656, 20); return c.toDataURL('image/jpeg', 0.92) }, [url(O.views.side.photo), url(side), O.views.side.subject])))
+  }
 } catch (e) { hero = null; notes.push('no Prisma picture: ' + e.message.slice(0, 160)) }
 writeFileSync(DIR + 'compare.jpg', bytes(R.sheet))
 writeFileSync(DIR + 'look.jpg', bytes(await page.evaluate(async ([a, b]) => { const p = await Promise.all([a, b].filter(Boolean).map(async (s) => createImageBitmap(await (await fetch(s)).blob()))), W = p[0].width, k = p[1] ? 640 / p[1].height : 0, c = Object.assign(document.createElement('canvas'), { width: W, height: p[0].height + (p[1] ? 648 : 0) }), g = c.getContext('2d'); g.fillStyle = '#161616'; g.fillRect(0, 0, c.width, c.height); g.drawImage(p[0], 0, 0); if (p[1]) g.drawImage(p[1], (W - p[1].width * k) / 2, p[0].height + 8, p[1].width * k, 640); return c.toDataURL('image/jpeg', 0.9) }, [R.sheet, hero && url(hero)])))

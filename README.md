@@ -55,6 +55,14 @@ Where things come from, freely mixed:
 
 ![Left: the construction plan of a test room with size, place and order of each thing. Right: one object alone in the studio, from four sides](https://cdn.jsdelivr.net/gh/j0e1an/photo-to-3d-scene-skill@774964f922d0/docs/sheet-skill.jpg)
 
+## Example: a modern home kitchen
+
+![A kitchen with oak fronts, marble and a stand mixer, by day and in the evening](https://cdn.jsdelivr.net/gh/j0e1an/photo-to-3d-scene-skill@KITCHENPIN/docs/sheet-kitchen.jpg)
+
+"Build a modern home kitchen that I can walk through in the browser." Qwen 3.8 Flash Next built the room alone in 19.5 minutes. Claude Opus 5.6 then improved light and furnishing and added two things that no model collection had: the stand mixer and the large plant, both built out of pictures with [Prisma](https://github.com/Mdx2025/prisma-render). These are unretouched captures.
+
+[Full prompt, code and who made what](examples/kitchen) · [Download the complete scene](https://github.com/j0e1an/photo-to-3d-scene-skill/releases/tag/kitchen-example)
+
 ## Example 1: an Olympic tennis court
 
 Qwen 3.8 Flash Next was asked for an Olympic-standard tennis court like those of recent Games, built with [Sculta](https://www.npmjs.com/package/sculta-3d). It chose the photograph, looked up the official sizes, planned the stadium and built it, without corrections along the way. It is walkable, holds about 9,000 seats, and ran at 60 frames per second on an Apple M5 Max.

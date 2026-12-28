@@ -285,6 +285,8 @@ The quickest way to a believable plant, pot, vase, bottle, bowl, lamp, kettle or
 3. The same command again. The tool cuts the object out, takes outline and colours from it, builds, lays the result over the photograph and says PASS, or what is wrong and where. Repair ONE thing, run again. After three tries without gain it takes the best one.
 4. In a scene the model is added by itself: `K.model(b, 'parlor_palm', x, y, z, ry)`.
 
+**More sides, more accurate:** one photograph does not show depth, `depth` is then only a guess. For machines and everything that is not round, look for a second picture of the SAME model, taken straight from its end, or a dimension drawing: `npm run photo3d -- "stand mixer" --side=refs/20.jpg --top=refs/14.jpg`. It prints a grid for each and asks for the outline of every part there. Smooth bodies are then built directly out of the measured outlines, and `look-side.jpg` shows the model beside the side photograph. Bowls, vases and plants do not need it. An example with three sides: `examples/kitchen/photo3d/stand_mixer.json` in the repository.
+
 **Several at once:** `npm run photo3d -- "palm" "money tree" "hoya" --photo=refs/07.jpg` makes all forms, `npm run photo3d -- --all` builds everything without PASS at the same time. If you can start subagents: ONE object each, tell each only the name, the photograph and this section; every object has its own folder and the list of models is protected. You place them in the scene afterwards.
 
 - The photograph decides. Good: the whole thing, from the side, nothing before it, quiet background. A restless background costs shape; use another photograph or let an image tool put the same object before white.

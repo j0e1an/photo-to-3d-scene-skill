@@ -1,0 +1,412 @@
+[
+ {
+  "id": 3,
+  "on": "the building|#eae7e0",
+  "m2": 84,
+  "where": "upright (wall, front)",
+  "is": "paint",
+  "said": "paint"
+ },
+ {
+  "id": 4,
+  "on": "the building|#f7f6f3",
+  "m2": 64.7,
+  "where": "all sides",
+  "is": "paint",
+  "said": "paint"
+ },
+ {
+  "id": 5,
+  "on": "the building|#c8a878",
+  "m2": 53.1,
+  "where": "all sides",
+  "is": "light oak wood floor",
+  "said": "light oak wood floor",
+  "found": [
+   "wood_floor",
+   "laminate_floor_03",
+   "acg_Wood049",
+   "oak_veneer_01",
+   "kitchen_wood",
+   "oak_wood_planks",
+   "oak_veneer_05",
+   "white_oak_veneer",
+   "silver_oak_veneer_01",
+   "silver_oak_veneer_02",
+   "oak_veneer_03",
+   "black_oak_veneer"
+  ],
+  "scan": "wood_floor",
+  "mean": [
+   128,
+   96,
+   67
+  ],
+  "pattern": 0.056,
+  "motif": 0,
+  "strain": 0.16
+ },
+ {
+  "id": 6,
+  "on": "the building|#eae8e4",
+  "m2": 32.9,
+  "where": "upright (wall, front)",
+  "is": "polished white marble",
+  "said": "polished white marble",
+  "mean": [
+   172,
+   173,
+   182
+  ],
+  "pattern": 0.062,
+  "motif": 0,
+  "strain": 0,
+  "found": [
+   "acg_Marble012",
+   "acg_Marble021",
+   "acg_Marble014",
+   "acg_Marble020",
+   "acg_Marble015",
+   "acg_Marble005"
+  ],
+  "scan": "acg_Marble012"
+ },
+ {
+  "id": 7,
+  "on": "tall units|#a5804e",
+  "m2": 23.6,
+  "where": "upright (wall, front)",
+  "is": "oak wood veneer",
+  "said": "oak wood veneer",
+  "scan": "oak_veneer_01",
+  "mean": [
+   162,
+   126,
+   88
+  ],
+  "pattern": 0.057,
+  "motif": 0.008,
+  "strain": 0,
+  "found": [
+   "oak_veneer_01",
+   "oak_veneer_05",
+   "white_oak_veneer",
+   "silver_oak_veneer_01",
+   "silver_oak_veneer_02",
+   "oak_veneer_03",
+   "black_oak_veneer",
+   "oak_veneer_02",
+   "grey_oak_veneer_01",
+   "oak_veneer_04",
+   "red_oak_veneer",
+   "washed_grey_oak_veneer"
+  ]
+ },
+ {
+  "id": 8,
+  "on": "the building|#f4f3ef",
+  "m2": 3.1,
+  "where": "upright (wall, front)",
+  "is": "paint"
+ },
+ {
+  "id": 9,
+  "on": "base cabinets|#a5804e",
+  "m2": 16.1,
+  "where": "upright (wall, front)",
+  "is": "paint"
+ },
+ {
+  "id": 10,
+  "on": "base cabinets|#bd9461",
+  "m2": 9.9,
+  "where": "upright (wall, front)",
+  "is": "oak wood veneer",
+  "said": "oak wood veneer",
+  "found": [
+   "oak_veneer_01",
+   "oak_veneer_05",
+   "white_oak_veneer",
+   "silver_oak_veneer_01",
+   "silver_oak_veneer_02",
+   "oak_veneer_03",
+   "black_oak_veneer",
+   "oak_veneer_02",
+   "grey_oak_veneer_01",
+   "oak_veneer_04",
+   "red_oak_veneer",
+   "washed_grey_oak_veneer"
+  ],
+  "scan": "oak_veneer_01",
+  "mean": [
+   162,
+   126,
+   88
+  ],
+  "pattern": 0.057,
+  "motif": 0.008,
+  "strain": 0
+ },
+ {
+  "id": 11,
+  "on": "kitchen island|#a5804e",
+  "m2": 8.6,
+  "where": "upright (wall, front)",
+  "is": "oak wood veneer",
+  "said": "oak wood veneer",
+  "scan": "oak_veneer_01",
+  "mean": [
+   162,
+   126,
+   88
+  ],
+  "pattern": 0.057,
+  "motif": 0.008,
+  "strain": 0,
+  "found": [
+   "oak_veneer_01",
+   "oak_veneer_05",
+   "white_oak_veneer",
+   "silver_oak_veneer_01",
+   "silver_oak_veneer_02",
+   "oak_veneer_03",
+   "black_oak_veneer",
+   "oak_veneer_02",
+   "grey_oak_veneer_01",
+   "oak_veneer_04",
+   "red_oak_veneer",
+   "washed_grey_oak_veneer"
+  ]
+ },
+ {
+  "id": 12,
+  "on": "tall units|#bd9461",
+  "m2": 6.8,
+  "where": "upright (wall, front)",
+  "is": "oak wood veneer",
+  "said": "oak wood veneer",
+  "found": [
+   "oak_veneer_01",
+   "oak_veneer_05",
+   "white_oak_veneer",
+   "silver_oak_veneer_01",
+   "silver_oak_veneer_02",
+   "oak_veneer_03",
+   "black_oak_veneer",
+   "oak_veneer_02",
+   "grey_oak_veneer_01",
+   "oak_veneer_04",
+   "red_oak_veneer",
+   "washed_grey_oak_veneer"
+  ],
+  "scan": "oak_veneer_01",
+  "mean": [
+   162,
+   126,
+   88
+  ],
+  "pattern": 0.057,
+  "motif": 0.008,
+  "strain": 0
+ },
+ {
+  "id": 13,
+  "on": "kitchen island|#bd9461",
+  "m2": 6.6,
+  "where": "upright (wall, front)",
+  "is": "oak wood veneer",
+  "said": "oak wood veneer",
+  "found": [
+   "oak_veneer_01",
+   "oak_veneer_05",
+   "white_oak_veneer",
+   "silver_oak_veneer_01",
+   "silver_oak_veneer_02",
+   "oak_veneer_03",
+   "black_oak_veneer",
+   "oak_veneer_02",
+   "grey_oak_veneer_01",
+   "oak_veneer_04",
+   "red_oak_veneer",
+   "washed_grey_oak_veneer"
+  ],
+  "scan": "oak_veneer_01",
+  "mean": [
+   162,
+   126,
+   88
+  ],
+  "pattern": 0.057,
+  "motif": 0.008,
+  "strain": 0
+ },
+ {
+  "id": 14,
+  "on": "the building|#f3f2ee",
+  "m2": 6.2,
+  "where": "upright (wall, front)",
+  "is": "paint"
+ },
+ {
+  "id": 15,
+  "on": "the building|#b58f63",
+  "m2": 5.6,
+  "where": "upright (wall, front)",
+  "is": "oak veneer",
+  "said": "oak veneer",
+  "found": [
+   "oak_veneer_01",
+   "oak_veneer_05",
+   "white_oak_veneer",
+   "silver_oak_veneer_01",
+   "silver_oak_veneer_02",
+   "oak_veneer_03",
+   "black_oak_veneer",
+   "oak_veneer_02",
+   "grey_oak_veneer_01",
+   "oak_veneer_04",
+   "red_oak_veneer",
+   "washed_grey_oak_veneer"
+  ],
+  "scan": "oak_veneer_01",
+  "mean": [
+   162,
+   126,
+   88
+  ],
+  "pattern": 0.057,
+  "motif": 0.008,
+  "strain": 0
+ },
+ {
+  "id": 16,
+  "on": "base cabinets|#2e2c29",
+  "m2": 4.8,
+  "where": "all sides",
+  "is": "paint",
+  "said": "paint"
+ },
+ {
+  "id": 17,
+  "on": "base cabinets|#efeeea",
+  "m2": 4.6,
+  "where": "all sides",
+  "is": "white marble",
+  "said": "white marble",
+  "found": [
+   "acg_Marble012",
+   "acg_Marble021",
+   "acg_Marble014",
+   "acg_Marble020",
+   "acg_Marble015",
+   "acg_Marble005"
+  ],
+  "scan": "acg_Marble021",
+  "mean": [
+   243,
+   242,
+   240
+  ],
+  "pattern": 0.021,
+  "motif": 0.001,
+  "strain": 0
+ },
+ {
+  "id": 18,
+  "on": "kitchen island|#efeeea",
+  "m2": 4,
+  "where": "all sides",
+  "is": "white marble",
+  "said": "white marble",
+  "found": [
+   "acg_Marble012",
+   "acg_Marble021",
+   "acg_Marble014",
+   "acg_Marble020",
+   "acg_Marble015",
+   "acg_Marble005"
+  ],
+  "scan": "acg_Marble021",
+  "mean": [
+   243,
+   242,
+   240
+  ],
+  "pattern": 0.021,
+  "motif": 0.001,
+  "strain": 0
+ },
+ {
+  "id": 19,
+  "on": "tall units|#2e2c29",
+  "m2": 3,
+  "where": "all sides",
+  "is": "paint",
+  "said": "paint"
+ },
+ {
+  "id": 20,
+  "on": "kitchen island|#2e2c29",
+  "m2": 2.7,
+  "where": "all sides",
+  "is": "paint",
+  "said": "paint"
+ },
+ {
+  "id": 22,
+  "on": "tall units|#101113",
+  "m2": 0.8,
+  "where": "upright (wall, front)",
+  "is": "paint"
+ },
+ {
+  "id": 24,
+  "on": "base cabinets|#0d0e10",
+  "m2": 0.6,
+  "where": "all sides",
+  "is": "paint"
+ },
+ {
+  "id": 27,
+  "on": "the building|#dcdcd6",
+  "m2": 0.2,
+  "where": "all sides",
+  "is": "paint"
+ },
+ {
+  "id": 37,
+  "on": "range hood|#f2f0ea",
+  "m2": 3.1,
+  "where": "all sides",
+  "is": "paint",
+  "said": "paint"
+ },
+ {
+  "id": 40,
+  "on": "the building|#3b3a37",
+  "m2": 13.7,
+  "where": "upright (wall, front)",
+  "is": "paint"
+ },
+ {
+  "id": 41,
+  "on": "tall units|#1a1816",
+  "m2": 10.6,
+  "where": "upright (wall, front)",
+  "is": "paint"
+ },
+ {
+  "id": 42,
+  "on": "base cabinets|#1a1816",
+  "m2": 6.2,
+  "where": "upright (wall, front)",
+  "is": "paint"
+ },
+ {
+  "id": 43,
+  "on": "kitchen island|#1a1816",
+  "m2": 3,
+  "where": "upright (wall, front)",
+  "is": "paint"
+ }
+]
