@@ -16,6 +16,8 @@ import { record } from './status.mjs'
 const F = 'materials.json', SKINS = 'src/skins.json', json = (f, or) => (existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : or),
   save = (f, v) => writeFileSync(f, JSON.stringify(v, null, 1) + '\n'), args = process.argv.slice(2),
   opt = (n) => args.flatMap((a, i) => (args[i - 1] === n ? a.split(',') : []))
+// sofas, chairs and cloth stand in the middle of every picture, however small they are beside a floor
+const softThing = /\b(sofa|couch|armchair|ottoman|pouf|cushion|pillow|rug|carpet|curtains?|blanket|throw|bed|mattress)\b/i
 let list = json(F, []), skins = json(SKINS, {})
 const by = (id) => list.find((m) => m.id === +id) ?? (console.error(`STOP: materials.json has no surface ${id}`), process.exit(1))
 
@@ -52,7 +54,7 @@ for (const v of seen) {
   const old = list.find((m) => m.on === v.key)
   const most = [v.up, v.down, v.side].indexOf(Math.max(v.up, v.down, v.side)), where = v.area * 0.6 > [v.up, v.down, v.side][most] ? 'all sides' : ['seen from above', 'seen from below (ceiling)', 'upright (wall, front)'][most]
   if (old) (old.m2 = +v.area.toFixed(1)), (old.where = where)
-  else if (sum < total * 0.93 && v.area > total * 0.002 && list.length < 40) list.push({ id: Math.max(0, ...list.map((m) => m.id)) + 1, on: v.key, m2: +v.area.toFixed(1), where, is: '' })
+  else if (((sum < total * 0.93 && v.area > total * 0.002) || (softThing.test(v.key.split('|')[0]) && v.area > 0.25)) && list.length < 48) list.push({ id: Math.max(0, ...list.map((m) => m.id)) + 1, on: v.key, m2: +v.area.toFixed(1), where, is: '' })
   sum += v.area
 }
 // a colour that was changed a little is still the same surface
@@ -80,6 +82,8 @@ const toColour = (mean, want, is = '') => {
   const lift = Math.min(6, Math.max(1, ...f))
   return { tint: '#' + f.map((v) => { const q = Math.min(1, v / lift), s = q <= 0.0031308 ? q * 12.92 : 1.055 * q ** (1 / 2.4) - 0.055; return Math.round(s * 255).toString(16).padStart(2, '0') }).join(''), lift: +lift.toFixed(3), ...(odd ? { odd } : {}) }
 }
+/** 0 = the colour fits; 1 and more = it would have to be bleached or dyed so strongly that it looks false */
+const strain = (mean, want) => { const f = hex(want).map((v, k) => lin(v) / Math.max(0.004, lin(mean[k]))), hi = Math.max(...f), lo = Math.min(...f); return Math.max(0, Math.log2(hi / lo) - 0.5) + Math.max(0, Math.log2(hi) - 1.6) }
 const meanOf = (data, middle) => page.evaluate(async ([d, middle]) => {
   const p = await createImageBitmap(await (await fetch(d)).blob()), c = new OffscreenCanvas(24, 24), g = c.getContext('2d'), k = middle ? 0.3 : 0
   g.drawImage(p, p.width * k, p.height * k, p.width * (1 - 2 * k), p.height * (1 - 2 * k), 0, 0, 24, 24)
@@ -87,6 +91,28 @@ const meanOf = (data, middle) => page.evaluate(async ([d, middle]) => {
   for (let i = 0; i < q.length; i++) if (i % 4 < 3) o[i % 4] += q[i] / 576
   return o
 }, [data, middle])
+/** how much one sees of the pattern: spread of the brightness in parts of its mean, at about 4 mm a point. The slow change from side to side does not count */
+const patternOf = (data, size) => page.evaluate(async ([d, size]) => {
+  const p = await createImageBitmap(await (await fetch(d)).blob()), n = Math.round(Math.min(512, Math.max(64, (size?.[0] ?? 2) / 0.004))), c = new OffscreenCanvas(n, n), g = c.getContext('2d', { willReadFrequently: true })
+  g.imageSmoothingQuality = 'high'
+  g.drawImage(p, 0, 0, n, n)
+  const q = g.getImageData(0, 0, n, n).data, l = Array.from({ length: n * n }, (_, i) => 0.3 * q[i * 4] + 0.6 * q[i * 4 + 1] + 0.1 * q[i * 4 + 2]), k = 16
+  let sum = 0, dev = 0, m = 0
+  for (let y = 0; y + k <= n; y += k) for (let x = 0; x + k <= n; x += k) {
+    let a = 0, b = 0
+    for (let v = 0; v < k; v++) for (let u = 0; u < k; u++) { const t = l[(y + v) * n + x + u]; a += t; b += t * t }
+    a /= k * k; dev += Math.sqrt(Math.max(0, b / (k * k) - a * a)); sum += a; m++
+  }
+  // a motif: a part of the points has clearly another colour than the rest (stripes, checks, flowers)
+  const mid = [0, 1, 2].map((h) => { let t = 0; for (let i = h; i < q.length; i += 4) t += q[i]; return t / (n * n) }), all = mid[0] + mid[1] + mid[2]
+  let other = 0
+  for (let i = 0; i < q.length; i += 4) { const t = q[i] + q[i + 1] + q[i + 2] + 1; if (Math.hypot(...mid.map((v, h) => q[i + h] / t - v / all)) > 0.035) other++ }
+  return { seen: dev / m / Math.max(8, sum / m), motif: other / (n * n) }
+}, [data, size])
+// cloth, wood, stone: one SEES what they are. Smooth plaster is meant to be quiet
+const CLOTH = /\b(fabric|cloth|linen|cotton|wool|knit\w*|jute|sisal|rug|carpet|velvet|tweed|canvas|woven|upholster\w*|felt|burlap|textile)\b/i
+const MOTIF = /\b(check\w*|plaid|tartan|strip\w*|flower\w*|floral|pattern\w*|persian|oriental|kilim|motif|ornament\w*|print\w*)\b/i
+const LIVELY = /\b(fabric|cloth|linen|cotton|wool|knit\w*|jute|sisal|rug|carpet|velvet|tweed|canvas|woven|weave|upholster\w*|felt|burlap|wood|oak|walnut|pine|beech|birch|maple|cherry|teak|bamboo|cork|rattan|wicker|bricks?|gravel|grass)\b/i, SEEN = 0.05, LOUD = 0.15
 const colourOf = (m) => m.on.split('|').at(-1), A = readAssets(), jpg = (b) => 'data:image/jpeg;base64,' + b.toString('base64')
 async function putOn(m, id) {
   if (!A.TEXTURES[id]) {
@@ -97,9 +123,16 @@ async function putOn(m, id) {
     if (!t.includes(line)) writeFileSync('CREDITS.md', t.trimEnd() + '\n' + line + '\n')
     writeAssets(A)
   }
-  const c = toColour(await meanOf(jpg(readFileSync(`public/tex/${id}_diff.jpg`))), colourOf(m), m.is)
+  const pic = jpg(readFileSync(`public/tex/${id}_diff.jpg`)), mean = await meanOf(pic), c = toColour(mean, colourOf(m), m.is), size = A.TEXTURES[id].size.map((v) => v * (m.scale ?? 1))
   m.scan = id
-  skins[m.on] = { scan: id, scale: m.scale ?? 1, tint: c.tint, lift: c.lift }
+  m.mean = mean.map((v) => Math.round(v))
+  const look = await patternOf(pic, size)
+  m.pattern = +look.seen.toFixed(3)
+  m.motif = +look.motif.toFixed(3)
+  m.strain = +strain(mean, colourOf(m)).toFixed(2)
+  // too quiet to be seen: its own pattern, made stronger
+  const grain = LIVELY.test(m.is) && m.pattern < SEEN * 1.3 ? +Math.min(3.5, (SEEN * 1.3) / Math.max(0.005, m.pattern)).toFixed(2) : 1
+  skins[m.on] = { scan: id, scale: m.scale ?? 1, tint: c.tint, lift: c.lift, ...(grain > 1.05 ? { grain, mean: mean.map((v) => +lin(v).toFixed(4)) } : {}) }
   if (c.odd) console.log(`NOTE  ${m.id} ${m.on.split('|')[0]}: the approved colour ${colourOf(m)} is no natural colour of "${m.is}"; the material keeps its own. Look at the photograph: is it painted ("paint"), or was the colour of the plan wrong?`)
 }
 for (const p of opt('--off')) { const m = by(p); delete skins[m.on]; delete m.scan; delete m.skin; delete m.art; m.is = 'paint' }
@@ -118,16 +151,23 @@ for (const m of list.filter((q) => q.is && !q.scan && !q.skin)) {
   else if (/^(\w+ )?(steel|chrome|aluminium|aluminum|metal)$/i.test(m.is.trim())) (m.skin = 'metal'), (skins[m.on] = { rough: 0.32, metal: 1 })
 }
 const PAINT = /^(paint|painted|plain|plastic|lacquer|varnish|none|smooth paint)$/i, failed = []
+for (const m of list) if (m.is && PAINT.test(m.is.trim()) && softThing.test(m.on.split('|')[0]) && m.m2 > 0.15 && !/^(metal|leg)/i.test(m.on)) {
+  // a painted sofa does not exist
+  console.log(`NOTE  ${m.id} ${m.on.split('|')[0]}: "${m.is}" is no material for a soft thing; "woven fabric" is taken. Better: say which cloth it is (linen, wool, velvet, jute)`)
+  m.is = 'woven fabric'
+}
 for (const m of list.filter((q) => q.is && !q.scan && !q.skin && !PIC.test(q.is) && !PAINT.test(q.is.trim()))) {
   const words = m.is.toLowerCase().replace(/[^\p{L}\d ]/gu, ' ').split(/\s+/).filter((w) => w.length > 2 && !/^(the|and|with|court|wall|floor|surface|colou?r(ed)?|red|green|blue|grey|gray|white|black|brown|beige|orange|yellow|tan|light|dark)$/.test(w)),
     hits = new Map(), lists = async (q) => (await Promise.all(SOURCES.filter((s) => s.kinds.includes('texture')).map((s) => s.list('texture', q).catch(() => [])))).flat()
   // all words together first, then each alone: "brushed concrete", then "concrete"
-  for (const q of [...new Set([words.join(' '), ...[...words].reverse()])].filter(Boolean)) {
+  for (const q of [...new Set([words.join(' '), ...[...words].reverse(), ...(CLOTH.test(m.is) ? (/rug|carpet|jute|sisal/i.test(m.is) ? ['carpet', 'wool', 'fabric'] : ['fabric']) : [])])].filter(Boolean)) {
     const need = q.split(' ')
     for (const v of await lists(q)) {
-      const name = `${v.id} ${v.title}`.toLowerCase().replace(/_/g, ' '), rest = `${v.tags} ${v.about}`.toLowerCase(), has = (t, w) => t.includes(w.replace(/s$/, ''))
+      const name = `${v.id} ${v.title}`.toLowerCase().replace(/_/g, ' '), rest = `${v.tags} ${v.about}`.toLowerCase(), has = (t, w) => new RegExp('(^|[^a-z])' + w.replace(/s$/, '')).test(t) // whole words: a rug is not in corRUGated iron
       const s = words.reduce((t, w) => t + (has(name, w) ? 5 : has(rest, w) ? 2 : 0), 0)
       if (!need.every((w) => has(name + ' ' + rest + ' ' + v.text.toLowerCase(), w))) continue
+      // cloth stays cloth, whatever word was found
+      if (CLOTH.test(m.is) && !CLOTH.test(name + ' ' + rest)) continue
       const bad = new Set((`${name} ${rest}`.match(dull) ?? []).map((w) => w.toLowerCase())).size
       const odd = /\b(roof|tiles?|planks?|bricks?|pattern|wall ?paper|rocks?|stones?)\b/.test(name) && !/roof|tile|plank|brick|pattern|paper|rock|stone/.test(m.is) ? 3 : 0
       const score = s - (dull.test(m.is) ? 0 : bad * 2.5) - odd + Math.log10(1 + (v.rank ?? 0)) * 0.4
@@ -136,13 +176,29 @@ for (const m of list.filter((q) => q.is && !q.scan && !q.skin && !PIC.test(q.is)
     }
     if (hits.size >= 6) break
   }
-  const best = [...hits.values()].sort((a, b) => b.score - a.score).slice(0, 6).map((h) => h.v)
+  const best = [...hits.values()].sort((a, b) => b.score - a.score).slice(0, CLOTH.test(m.is) ? 16 : 6).map((h) => h.v)
   if (!best.length) { failed.push(`${m.id} "${m.is}"`); continue }
-  m.found = best.map((v) => v.id)
   mkdirSync('downloads/thumbs', { recursive: true })
   await Promise.all(best.filter((v) => v.thumb && !existsSync(`downloads/thumbs/${v.id}.img`)).map(async (v) => { const d = await get(v.thumb, 2).catch(() => null); if (d) writeFileSync(`downloads/thumbs/${v.id}.img`, d) }))
   let done = false
-  for (const v of best) if (!done) try { await putOn(m, v.id); done = true } catch (e) { console.log(`   ${v.id} could not be loaded (${String(e.message).slice(0, 60)}); the next one is taken`) }
+  const twin = list.find((q) => q !== m && q.scan && q.is === m.is && q.on.split('|')[0] === m.on.split('|')[0] && !(strain(q.mean ?? [128, 128, 128], colourOf(m)) >= 0.8))
+  if (twin) { await putOn(m, twin.scan); m.found = twin.found; continue }
+  // a blue denim cannot become beige: what needs a strong other colour turns green or violet. The small pictures show it before anything large is loaded
+  if (CLOTH.test(m.is)) {
+    const mark = new Map()
+    for (const [i, v] of best.entries()) {
+      const f = `downloads/thumbs/${v.id}.img`
+      if (!existsSync(f) || !readFileSync(f).length) { mark.set(v.id, 50 + i); continue }
+      const mean = await meanOf(jpg(readFileSync(f)), true).catch(() => null)
+      mark.set(v.id, mean ? i * 0.15 + 4 * strain(mean, colourOf(m)) + (/denim|jeans|leather|lace|sequin/i.test(v.id + v.title) && !/denim|jeans|leather|lace/i.test(m.is) ? 4 : 0) : 50 + i)
+    }
+    best.sort((a, b) => mark.get(a.id) - mark.get(b.id)).splice(6)
+  }
+  m.found = best.map((v) => v.id)
+  // the best name is not enough: a cloth without a visible weave looks like plastic. Up to four are tried, the first with a clear pattern stays
+  const tried = []
+  for (const v of best) if (!done && tried.length < 5) try { await putOn(m, v.id); const plain = !CLOTH.test(m.is) || MOTIF.test(m.is) || (m.motif < 0.03 && m.strain < 0.8 && m.pattern < LOUD); tried.push([v.id, plain ? m.pattern : m.strain < 0.8 && m.motif < 0.03 ? 0.01 / m.pattern : m.pattern / 1000]); done = !LIVELY.test(m.is) || (plain && m.pattern >= SEEN) } catch (e) { console.log(`   ${v.id} could not be loaded (${String(e.message).slice(0, 60)}); the next one is taken`) }
+  if (!done && tried.length) { const top = tried.sort((p, q) => q[1] - p[1])[0][0]; if (m.scan !== top) await putOn(m, top); done = true; console.log(`NOTE  ${m.id} ${m.on.split('|')[0]}: all scans of "${m.is}" are too quiet or too loud, have a motif nobody asked for or another colour; the clearest plain one is taken${skins[m.on].grain ? ' and its pattern made stronger' : ''}. Another look: --pick, or name the motif ("checked wool")`) }
   if (!done) failed.push(`${m.id} "${m.is}"`)
 }
 const wantArt = list.filter((m) => m.art && !m.skin)

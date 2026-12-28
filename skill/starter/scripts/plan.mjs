@@ -134,7 +134,7 @@ for (const n of VIEW_KEYS.slice(1)) {
 if (layoutFirst && existsSync('panel.json')) {
   const off = movedAway(wish, B.map((b) => ({ ...b, name: b.p.name })))
   for (const m of off) bad.push(m.text)
-  if (off.length) bad.push('Put them back in src/layout.ts. Must one really move? Then change panel.json, run npm run panel, paint again (npm run panel -- --paint), and take the new places. Something small is in the way: move the small thing')
+  if (off.length) bad.push('Put them back in src/layout.ts. The approved layout does not change any more. Something small is in the way: move the small thing')
 }
 
 // ---------------------------------------------------------------- the order: what carries comes before what is carried

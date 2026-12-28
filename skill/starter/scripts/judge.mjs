@@ -3,6 +3,7 @@
 // npm run judge -- --back      Puts src/ back to the best state it has seen
 // Then it runs npm run finish by itself: TEXTURE, DETAIL and LIGHT, each of 100, measured against the photograph.
 // It needs no eyes and no taste, so it cannot be talked round. PASS does not mean beautiful: look at the pictures too.
+import { vague } from './gates.mjs'
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { createServer } from 'vite'
@@ -199,9 +200,9 @@ const brief = existsSync('BRIEF.md') ? readFileSync('BRIEF.md', 'utf8') : '',
   // the plan as it was when the judge first saw it stays the measure: moving the goal is not a repair
   plan0 = result('approved')?.plan ?? { room: panel.room, things: panel.things.map((t) => ({ name: t.name, size: t.size, at: t.at, colour: t.colour })) },
   moved = planChanges(plan0, panel),
-  silent = moved.filter((m) => !m.why)
+  silent = moved.filter((m) => !m.why || vague(m.why))
 if (!only.length) record('approved', true, { plan: plan0, moved })
-if (!only.length && silent.length) list.unshift({ thing: silent[0].name, kind: 'plan changed', how: 6, text: `the approved plan was changed to fit the scene: ${silent.slice(0, 6).map((m) => `${m.name}: ${m.what}`).join('; ')}. Put the old values back and repair the SCENE. Only if a photograph or the user shows that the plan was wrong, write it at this thing in panel.json:  "changed": "photo 03: the barrier is 1.2 m high"  or  "changed": "user: ...". Every change is shown in the report` })
+if (!only.length && silent.length) list.unshift({ thing: silent[0].name, kind: 'plan changed', how: 6, text: `the approved plan was changed to fit the scene: ${silent.slice(0, 6).map((m) => `${m.name}: ${m.what}`).join('; ')}. Put the old values back and repair the SCENE. Only if a photograph or the user shows that the plan was wrong, write it at this thing in panel.json:  "changed": "photo 03: the barrier is 1.2 m high"  or  "changed": "user: <their words about THIS thing>" ("decide yourself" does not count). Every change is shown in the report` })
 
 // ---------------------------------------------------------------- pictures: the approved simple room beside yours, the fault in a frame
 if (!only.length && existsSync(file) && list.length) {

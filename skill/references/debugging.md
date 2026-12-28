@@ -90,7 +90,7 @@ Add `--night` for the night mood. Read the buffers in this order: defect already
 | WebGL2 on another device | Plain http address | Expected. WebGPU needs https or localhost |
 | Works in `dev`, fails in build | Path without `import.meta.env.BASE_URL` | See `loadPrintAssets()` |
 
-With a graphics card, put `GPU=1` in front of a command (`GPU=1 npm run bake`) to use it.
+A graphics card is found and used by itself (remembered in `status/graphics.json`). `GPU=0` in front of a command = the processor draws, `GPU=1` = look for the card again.
 
 ## When you are stuck
 

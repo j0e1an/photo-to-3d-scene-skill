@@ -12,10 +12,23 @@ function digest(files) {
   return hash.digest('hex')
 }
 export const cameraStamp = id => digest(['refs/'+id+'.jpg','match.json','src/match.ts'])
-export const panelStamp = () => digest(['panel.json','rough.mjs','src/match.ts','match.json','refs/invented/check.jpg','refs/invented/sheet.jpg','refs/invented/hero.png'])
+/** what one can SEE of the plan: places, sizes, colours, camera. Reasons, notes and words in panel.json change no picture */
+function planned() {
+  try {
+    const p = JSON.parse(readFileSync('panel.json', 'utf8')), r = p.room ?? {}
+    return JSON.stringify([[r.x, r.z, r.h, r.wall, r.floor, r.ceiling], p.camera ?? null, (p.things ?? []).map(t => [t.name, t.shape ?? '', t.size, t.at, t.colour ?? ''])])
+  } catch { return null }
+}
+const seenPlan = more => { const a = planned(), b = digest(more); return a && b && createHash('sha256').update(a).update(b).digest('hex') }
+export const panelStamp = () => seenPlan(['rough.mjs','src/match.ts','match.json','refs/invented/check.jpg','refs/invented/sheet.jpg','refs/invented/hero.png'])
 export const routeStamp = () => digest(['src/config.ts','src/layout.ts','src/moves.ts','src/match.ts'])
 /** the layout that a painted main picture belongs to */
-export const layoutStamp = () => digest(['panel.json','rough.mjs'])
+export const layoutStamp = () => seenPlan(['rough.mjs'])
+/** once the room is being built, the approved layout is kept here and does not change any more */
+export const LOCK = 'status/locked'
+export const lockedStamp = () => (layoutFirst && existsSync(LOCK + '/stamp') ? readFileSync(LOCK + '/stamp', 'utf8') : null)
+/** "I am away, decide yourself" is no wish for a certain change */
+export const vague = t => /not available|(i am|i'm) (away|busy)|every (design )?(choice|decision)|(choose|decide|choice|work)[^.;]{0,20}(your ?self|on your own)|on your own|keep going|you decide|up to you|as you like/i.test(t)
 export function matched(id) {
   const match = result('match')
   if (layoutFirst) return !!(usable(id,true) && match?.ok && match.layout && match.photo === id && match.signature === cameraStamp(id))

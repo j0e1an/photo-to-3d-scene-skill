@@ -1,8 +1,8 @@
 // npm run next   Says what to do now, and only that. It reads the files and test results, so finished steps are recognised by themselves.
-import { matched as currentMatch, checkedPanel, checkedRoute } from './gates.mjs'
+import { LOCK, matched as currentMatch, checkedPanel, checkedRoute, layoutStamp, lockedStamp } from './gates.mjs'
 import { decision } from './decision.mjs'
 import { layoutFirst, role, usable } from './evidence.mjs'
-import { existsSync, readFileSync, readdirSync, copyFileSync, mkdirSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, copyFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { record, result } from './status.mjs'
 import { changedTools } from './tools.mjs'
 import { needText } from './facts.mjs'
@@ -157,6 +157,9 @@ ${match && !match.ok ? 'The last run did not pass. Run npm run regions. Largest 
 if (blanks(plan)) say('4 of 9, part C: where, when, what, who, how', `
 Fill in the upper part of BRIEF.md (${blanks(plan)} blanks left). Write whole sentences: they become pictures in the next part, and every later decision is taken from them.`)
 const panel = result('panel')
+if (lockedStamp() && lockedStamp() !== layoutStamp()) say('back to the approved layout', `
+You changed places, sizes, shapes or colours in panel.json or rough.mjs. They are approved and painted, and the room is built after them: changing them now would mean to paint and build again.
+Run:  npm run panel -- --back     Then make the change you wanted in the ROOM: shapes in models/ and src/objects.ts, small things in src/layout.ts, colours and patterns with npm run materials.`)
 if (layoutFirst && !(checkedPanel() && matched)) {
   if (!checkedPanel() || !existsSync('refs/invented/main.png')) say('4 of 9, part B: design the whole place in 3D', `
 ${panel?.faults?.length ? 'Not yet: ' + panel.faults.join(' / ') : ''}
@@ -259,6 +262,13 @@ The pictures come from ComfyUI if there is a server. If not, the command prints 
 Important signs with exact wording: draw the text yourself in src/prints.ts, painted letters are often wrong.`)
 }
 if (calm) printed('4 of 9, part G')
+
+// from here on the room is built after the approved layout
+if (layoutFirst && checkedPanel() && !lockedStamp()) {
+  mkdirSync(LOCK, { recursive: true })
+  for (const f of ['panel.json', 'rough.mjs']) copyFileSync(f, `${LOCK}/${f}`)
+  writeFileSync(LOCK + '/stamp', layoutStamp())
+}
 
 // 5 ---------------------------------------------------------------- empty building with light
 const scene = readdirSync('src').filter(f => f.endsWith('.ts')).map(f => read('src/' + f)).join('\n'), review = read('REVIEW.md'), walk = result('walkaround')
@@ -391,10 +401,10 @@ const judged = title => {
 Run:  npm run try -- 01     then     npm run judge
 It measures your room against the approved one and against what real things are like (hollows, mirrors, glass, round shapes, holes in walls, black places, wrong colours). It names each fault, the worst first.
 OPEN shots/judge/faults.jpg if there are faults. Then npm run next.`)
-  if (!j.ok && (j.still ?? 0) < 8) say(`${title}: repair what the judge found (${j.points} of 100 points)`, `
+  if (!j.ok && (j.still ?? 0) < (calm ? 8 : 3)) say(`${title}: repair what the judge found (${j.points} of 100 points)`, `
 ${j.faults.slice(0, 4).map((f, i) => `${i + 1}. ${f.kind.toUpperCase()}: ${f.thing}\n   ${f.text}`).join('\n')}${j.faults.length > 4 ? `\n(${j.faults.length - 4} more: npm run judge shows them)` : ''}
 
-Repair number 1 now, then the others. Find the cause in the files, not in the test:
+Repair ALL of these in one go, THEN take one picture: a picture costs more time than a repair. Find the cause in the files, not in the test:
   shape, hollow, mirror, glass, too square -> ${sculta ? 'models/<name>.sculta , npm run sculta -- <name>     (npm run sculta -- --help-language shows the words)' : 'models/<name>.cad.mjs , npm run cad -- <name>     (npm run cad shows the words)'}
   place -> src/layout.ts     hole in the wall, black hole, building -> src/scene.ts     colour -> the lamps and walls first
 Then:  npm run try -- 01     npm run judge
@@ -572,14 +582,18 @@ Bring back every thing that is gone or buried. Then write in REVIEW.md, under th
 ${unsaid.length ? 'Missing: ' + unsaid.join(', ') : ''}`)
   record(when, true, { said: true }) }
 if (polish) checkKept('8 of 9, part B', 'kept-light')
-if (existsSync('panel.json') && read('src/config.ts').includes('ref:') && (!polish || !polish.fresh || (!polish.ok && Math.min(polish.texture ?? 0, polish.detail ?? 0, polish.light ?? 0) < 85 && (polish.rounds ?? 0) < (calm ? 24 : 14) && !((polish.rounds ?? 0) >= 5 && (polish.stuck ?? 0) >= 3)))) say(`8 of 9, part B: texture, detail and light, surface by surface${polish ? ` (TEXTURE ${polish.texture}, DETAIL ${polish.detail}, LIGHT ${polish.light} of 100)` : ''}`, `
+if (existsSync('panel.json') && read('src/config.ts').includes('ref:') && (!polish || !polish.fresh || (!polish.ok && Math.min(polish.texture ?? 0, polish.detail ?? 0, polish.light ?? 0) < 85 && (polish.rounds ?? 0) < (calm ? 24 : 9) && !((polish.rounds ?? 0) >= (calm ? 5 : 3) && (polish.stuck ?? 0) >= (calm ? 3 : 2))))) say(`8 of 9, part B: texture, detail and light, surface by surface${polish ? ` (TEXTURE ${polish.texture}, DETAIL ${polish.detail}, LIGHT ${polish.light} of 100)` : ''}`, `
 Run:  npm run try -- 01     npm run judge        The judge gives marks for shape, TEXTURE, DETAIL and LIGHT, measured against the photograph. The lowest mark is your next work.
 OPEN shots/finish/sheet.jpg. Each row is one surface: LEFT in the photograph, RIGHT yours, equally enlarged.
 - LEFT must show that surface and nothing else. If not, point at it in the photograph that shows it best, also a close one:  npm run finish -- "--photo=<surface>:<photograph>:left,top,width,height"  (in %)
 - Say for each row what it IS on the left (brushed clay, oiled oak, painted steel), then whether the right one is the same material. A pattern that looks alive but is another material is wrong: cracked mud is not a clay court.
 - Light first (BURNT OUT, FLAT, HARD), because it changes all colours. Then the largest surface.
 - DETAIL: OPEN shots/finish/detail.jpg, the emptiest places beside the photograph. Name what is missing there and build it.
-Repair ONE thing, then the two commands again. Fewer points?  npm run finish -- --back  puts the best looking state back. Never add coloured blocks, lines or clutter to raise a number: only what has the colour and the place of something in the photograph counts. This step ends when all marks reach 85, or when three repairs in a row bring nothing: then do not go on by yourself, run npm run next. ${polish?.faults?.length ? 'Open: ' + polish.faults.slice(0, 5).join('; ') : ''}`)
+Repair the first THREE OR FOUR faults together (they are different surfaces), then the two commands once. Fewer points?  npm run finish -- --back  puts the best looking state back. Never add coloured blocks, lines or clutter to raise a number: only what has the colour and the place of something in the photograph counts. This step ends when all marks reach 85, or when ${calm ? 'three' : 'two'} rounds in a row bring nothing: then do not go on by yourself, run npm run next. ${polish?.faults?.length ? 'Open: ' + polish.faults.slice(0, 5).join('; ') : ''}`)
+// it goes on with the best state, not with the last one
+if (existsSync('status/best-look') && polish?.fresh && !polish.ok && (polish.points ?? 0) < (polish.best ?? 0) - 2) say('8 of 9, part B: take the best state', `
+The rounds are over. The room had ${polish.best} points and has ${polish.points} now.
+Run:  npm run finish -- --back     npm run try -- 01     npm run judge     It leads on from there; no more repairs of texture and light.`)
 // the scene's own picture between two real photographs; its faults are closed by new pictures, not by words
 const line = result('lineup'), lineups = calm ? 2 : 1
 if (existsSync('scripts/lineup.mjs') && existsSync('panel.json') && (line?.rounds ?? 0) < lineups && !((line?.tries ?? 0) >= 30)) {

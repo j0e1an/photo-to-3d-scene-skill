@@ -2,12 +2,12 @@
 // npm run panel -- --real    afterwards, if wanted: an image model gives these four views real materials: refs/invented/mood.jpg. Only a mood; it decides nothing.
 // npm run panel -- --paint   only with "Start: layout" in CHOICE.md: paints the main view of the layout as a photograph. It becomes the main picture, refs/NN.jpg. --use=NN goes back to an earlier one.
 // Reads panel.json (what stands where, in metres) and rough.mjs (a simple, recognizable shape for each thing). All views come from one model, so they show ONE place.
-import { cameraStamp, layoutStamp, panelStamp, matched } from './gates.mjs'
+import { LOCK, cameraStamp, layoutStamp, lockedStamp, panelStamp, matched, vague } from './gates.mjs'
 import { inspect } from './inspection.mjs'
 import { viewFaults } from './visibility.mjs'
 import { layoutFirst, requirePhoto, role } from './evidence.mjs'
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'vite'
 import { launch } from './browser.mjs'
 import { findServer, run, upload } from './comfy.mjs'
@@ -57,6 +57,19 @@ Also: k.cyl  k.tube  k.ball  k.lathe  k.cloth (curtains)  k.vessel (bathtub, sin
     console.error(`STOP: ${m}\n\nThe form of panel.json:\n${form}\n\n${shapes}`)
     process.exit(1)
   }
+// the approved layout is locked while the room is built: changing it again and again costs a new picture each time
+if (process.argv.includes('--back')) {
+  if (!lockedStamp()) (console.error('STOP: no layout is locked yet.'), process.exit(1))
+  for (const f of ['panel.json', 'rough.mjs']) copyFileSync(`${LOCK}/${f}`, f)
+  console.log('panel.json and rough.mjs are the approved ones again. Now repair the ROOM (src/, models/), not the plan.')
+}
+if (lockedStamp() && lockedStamp() !== layoutStamp()) {
+  const words = existsSync('CHOICE.md') ? (readFileSync('CHOICE.md', 'utf8').match(/^- Layout change[^:\n]*: *(.+)$/m)?.[1] ?? '').trim() : ''
+  if (words.length < 12 || vague(words)) (console.error('STOP: the approved layout is locked, because its picture is painted and the room is being built after it. Places, sizes, shapes and colours in panel.json and rough.mjs stay.\n  npm run panel -- --back     brings the approved ones back. Then repair the room: src/layout.ts, src/objects.ts, models/, materials.\nOnly the user can order another layout. Then write their words into CHOICE.md:  - Layout change: "<what they want changed>"   ("decide yourself" is no such order)'), process.exit(1))
+  rmSync(LOCK, { recursive: true, force: true })
+  writeFileSync('CHOICE.md', readFileSync('CHOICE.md', 'utf8').replace(/^- Layout change/m, '- Layout changed'))
+  console.log('The user ordered another layout: it is open again. Paint it anew when it is right.')
+}
 if (!existsSync('panel.json')) stop('write panel.json first.')
 let p
 try {
@@ -483,6 +496,7 @@ async function ownLayout() {
     id = wanted
   }
   if (process.argv.includes('--paint')) {
+    if (lines().length >= 2) stop(`this layout was painted ${lines().length} times already. Take the best one (--use=${lines().map((l) => l.slice(0, 2)).join(' or --use=')}) and go on: another try costs minutes and brings the same`)
     const words = `<Picture 1> is a simple 3D model of a room. Turn it into a real photograph of this room. Keep the camera, the walls and every thing, its shape, place and size exactly as in <Picture 1>; add nothing large, remove nothing, move nothing. Replace the plastic look by reality: real materials, seams, folds, reflections, contact shadows, light that comes from the windows and lamps, small traces of use. The things: ${T.filter((t) => made.spots.some((s) => s.name === t.name)).map((t) => t.look).join('; ')}. The place: ${p.style}. Take only materials, colours and light from <Picture 2>, not its layout. No people, no words.`,
       own = ['png', 'jpg', 'jpeg', 'webp'].map((e) => `refs/invented/mine/main.${e}`).find(existsSync), server = own ? null : await findServer()
     let pic = own ? readFileSync(own) : null

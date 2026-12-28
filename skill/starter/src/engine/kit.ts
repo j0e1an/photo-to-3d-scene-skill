@@ -17,6 +17,8 @@ export interface Surf {
   scan?: string // kind 'scan': id of a downloaded texture
   scale?: number // kind 'scan': 1 = real size
   lift?: number // kind 'scan': brighter than the scan itself
+  grain?: number // kind 'scan': its pattern so many times stronger, for scans one would not see
+  mean?: number[] // kind 'scan': its middle colour (linear), needed for grain
   floor?: boolean // kind 'scan': a walked-on floor with reflections
   cut?: boolean // the picture has holes (leaves)
   model?: boolean // part of a downloaded model
@@ -90,7 +92,7 @@ export const studio = { only: '', on: false, to: new THREE.Matrix4(), first: nul
 export const plan = { titles: [] as string[], names: new Set<string>(), placing: false, mute: false, old: new Set<string>() }
 
 // materials chosen with npm run materials: 'name of the thing|#colour' -> a scan that takes the place of plain paint
-interface Skin { scan?: string; tint?: string; lift?: number; scale?: number; art?: string; glow?: number; rough?: number; metal?: number }
+interface Skin { grain?: number; mean?: number[]; scan?: string; tint?: string; lift?: number; scale?: number; art?: string; glow?: number; rough?: number; metal?: number }
 /** pictures made with npm run paint, filled by loadAssets */
 export const arts = new Map<string, HTMLCanvasElement>()
 const SKINS = (Object.values(import.meta.glob('../skins.json', { eager: true, import: 'default' }))[0] ?? {}) as Record<string, Skin>
@@ -291,7 +293,7 @@ export class Builder {
       if (pic) {
         g = picture(g, m ? _m.multiplyMatrices(this.top, m) : this.top)
         s = print(pic, 0.35, k!.glow ?? 0, 'sign')
-      } else if (k?.scan) s = S(parseInt(k.tint!.slice(1), 16), s.rough, 0, { kind: 'scan', scan: k.scan, scale: k.scale ?? 1, lift: k.lift })
+      } else if (k?.scan) s = S(parseInt(k.tint!.slice(1), 16), s.rough, 0, { kind: 'scan', scan: k.scan, scale: k.scale ?? 1, lift: k.lift, grain: k.grain, mean: k.mean })
       else if (k?.rough !== undefined) s = { ...s, rough: k.rough, metal: k.metal ?? 0, color: k.metal ? s.color : new THREE.Color(s.color).multiplyScalar(0.35).getHex() }
     }
     const bake = s.kind === 'print' || s.kind === 'interior' ? (s.canvas ? idOf(s.canvas) : 0) : 0
@@ -302,7 +304,7 @@ export class Builder {
       s.kind === 'print' || s.kind === 'brushed' ? s.rough + '/' + s.metal : '',
       bake,
       s.opacity ?? '',
-      s.scan ? s.scan + s.scale + (s.floor ? 'f' : '') : '',
+      s.scan ? s.scan + s.scale + (s.floor ? 'f' : '') + (s.grain ?? '') : '',
       s.cut ? 'cut' : '',
       s.stain ? 'stain' : '',
       s.joint ? JSON.stringify(s.joint) : '',
