@@ -49,13 +49,13 @@ test('mixed stones and flat markings', (t) => {
   const free = (r) => r.things.push({ name: 'keep free', kit: 'marking', form: 'hatch', size: [1.8, 0.01, 1.6], at: [gate.at[0], gate.at[1] + 2] })
   assert.match(check(t, free), /PASS/) // one walks over it, also right before the gates
 })
-test('real boards come out of photographs with an open licence', (t) => {
-  const facts = { 'FACTS.md': '- Real pictures: exit map [26]\n' }
-  assert.match(check(t, null, facts), /"exit map \[26\]": take the real one out of the photograph/)
-  const cwd = folder(t); mkdirSync(join(cwd, 'src'), { recursive: true }); cpSync(starter + 'src/assets.ts', join(cwd, 'src/assets.ts')); writeFileSync(join(cwd, 'refs/26.jpg'), 'x')
+test('real boards are set anew, a photograph never gets into the scene', (t) => {
+  const facts = { 'FACTS.md': '- Real boards: exit directory [26]\n' }, wall = { name: 'exit directory', kit: 'picture', text: ['出口', 'Exits'], rows: [['A', '快富街', 'Fife Street']], from: '26', size: [0.9, 1.6, 0.05], against: 'front', at: 0, y: 0.7 }
+  assert.match(check(t, null, facts), /"exit directory \[26\]": read its words in refs\/26.jpg/)
+  assert.doesNotMatch(check(t, (r) => r.things.push(wall), facts), /read its words/)
+  const cwd = folder(t); mkdirSync(join(cwd, 'src'), { recursive: true }); cpSync(starter + 'src/assets.ts', join(cwd, 'src/assets.ts'))
   writeFileSync(join(cwd, 'art.json'), JSON.stringify([{ id: 'exit_map', photo: '26', corners: [[1, 1], [9, 1], [9, 9], [1, 9]], size: [2, 1] }]))
-  writeFileSync(join(cwd, 'refs/sources.txt'), '26.jpg | Some blog | licence unknown, only to look at | search: x\n')
-  assert.match(node(cwd, 'paint.mjs'), /must not be put into the scene/)
+  assert.match(node(cwd, 'paint.mjs'), /No part of it is pasted into the scene/)
 })
 test('the corner of the page knows where each photograph was taken', (t) => {
   const cwd = folder(t), r = JSON.parse(good), jpg = Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, 0, 90, 0, 160, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
@@ -90,4 +90,14 @@ test('at the stairs each side of the sign faces the right people', (t) => {
   assert.match(d < 0 ? put(up, off) : put(off, up), /PASS/)
   assert.match(d < 0 ? put(off, up) : put(up, off), /exchange front and back/)
   assert.match(check(t, (r) => r.things.push({ name: 'low sign', kit: 'sign', ...up, back: false, level: 'below', size: [2, 0.45, 0.12], at: [0, 0], hangs: true, drop: 0.4 })), /no floor below this one/)
+})
+test('escalators run up and down, and both languages say the same', (t) => {
+  assert.match(check(t, (r) => r.joins.forEach((j) => { if (j.kind === 'escalator') j.runs = 'down' })), /escalators run down: nobody gets up/)
+  assert.match(check(t, (r) => { r.things.find((q) => q.kit === 'sign').text = ['升降機', 'Escalator'] }), /says lift in Chinese and escalator in English/)
+})
+test('a frame on the map that is squeezed several times is refused', async () => {
+  const { longer } = await import('../starter/scripts/mapped.mjs')
+  // the strip Qwen took for a hall of 26 x 44 m: about 11 times as long as wide; the platform as it is drawn: about 6
+  assert.ok(longer([[655, 573], [672, 597], [425, 678], [408, 647]], 1800 / 1273) > 9)
+  assert.ok(longer([[851, 593], [907, 664], [361, 884], [316, 777]], 1800 / 1273) < 7.5)
 })

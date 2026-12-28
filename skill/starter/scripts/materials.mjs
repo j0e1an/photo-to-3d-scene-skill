@@ -117,6 +117,14 @@ const meanOf = (data, middle) => page.evaluate(async ([d, middle]) => {
   for (let i = 0; i < q.length; i++) if (i % 4 < 3) o[i % 4] += q[i] / 576
   return o
 }, [data, middle])
+/** how much of the pattern are large pieces, wider than a tenth of the picture: 0.05 fine terrazzo, 0.16 pieces like a fist */
+const coarseOf = (data) => page.evaluate(async (d) => {
+  const p = await createImageBitmap(await (await fetch(d)).blob()), n = 256, k = 16, c = new OffscreenCanvas(n, n), g = c.getContext('2d', { willReadFrequently: true })
+  g.imageSmoothingQuality = 'high'; g.drawImage(p, 0, 0, n, n)
+  const q = g.getImageData(0, 0, n, n).data, l = Array.from({ length: n * n }, (_, i) => 0.3 * q[i * 4] + 0.6 * q[i * 4 + 1] + 0.1 * q[i * 4 + 2]), spread = (a) => { const m = a.reduce((s, v) => s + v, 0) / a.length; return a.reduce((s, v) => s + (v - m) ** 2, 0) / a.length }, large = []
+  for (let y = 0; y < n; y += k) for (let x = 0; x < n; x += k) { let t = 0; for (let v = 0; v < k; v++) for (let u = 0; u < k; u++) t += l[(y + v) * n + x + u]; large.push(t / k / k) }
+  return spread(large) / Math.max(1, spread(l))
+}, data)
 /** how much one sees of the pattern: spread of the brightness in parts of its mean, at about 4 mm a point. The slow change from side to side does not count */
 const patternOf = (data, size) => page.evaluate(async ([d, size]) => {
   const p = await createImageBitmap(await (await fetch(d)).blob()), n = Math.round(Math.min(512, Math.max(64, (size?.[0] ?? 2) / 0.004))), c = new OffscreenCanvas(n, n), g = c.getContext('2d', { willReadFrequently: true })
@@ -144,7 +152,7 @@ async function putOn(m, id) {
   if (!A.TEXTURES[id]) {
     const place = sourceOf(id), v = (await place.list('texture', id.slice(place.prefix.length))).find((x) => x.id === id)
     await fetchAsset('texture', id)
-    A.TEXTURES[id] = { name: v?.title ?? id, size: v?.size ?? [2, 2] }
+    A.TEXTURES[id] = { name: v?.title ?? id, size: v?.size ?? (/terrazzo/i.test(`${id} ${v?.title}`) ? [0.7, 0.7] : [2, 2]) } // the stones of terrazzo are 5 to 20 mm
     const line = credit(id, 'texture', v?.title ?? id), t = existsSync('CREDITS.md') ? readFileSync('CREDITS.md', 'utf8') : ''
     if (!t.includes(line)) writeFileSync('CREDITS.md', t.trimEnd() + '\n' + line + '\n')
     writeAssets(A)
@@ -221,8 +229,8 @@ for (const m of list.filter((q) => q.is && !q.scan && !q.skin && !PIC.test(q.is)
     for (const [i, v] of best.entries()) {
       const f = `downloads/thumbs/${v.id}.img`
       if (!existsSync(f) || !readFileSync(f).length) { mark.set(v.id, 50 + i); continue }
-      const mean = await meanOf(jpg(readFileSync(f)), true).catch(() => null)
-      mark.set(v.id, mean ? i * (cloth ? 0.15 : 0.5) + 4 * strain(mean, colourOf(m)) + (/denim|jeans|leather|lace|sequin/i.test(v.id + v.title) && !/denim|jeans|leather|lace/i.test(m.is) ? 4 : 0) : 50 + i)
+      const mean = await meanOf(jpg(readFileSync(f)), true).catch(() => null), coarse = /terrazzo/i.test(m.is) && !/large|coarse|big/i.test(m.is) ? Math.max(0, (await coarseOf(jpg(readFileSync(f))).catch(() => 0)) - 0.08) * 60 : 0
+      mark.set(v.id, mean ? coarse + i * (cloth ? 0.15 : 0.5) + 4 * strain(mean, colourOf(m)) + (/denim|jeans|leather|lace|sequin/i.test(v.id + v.title) && !/denim|jeans|leather|lace/i.test(m.is) ? 4 : 0) : 50 + i)
     }
     best.sort((a, b) => mark.get(a.id) - mark.get(b.id)).splice(6)
   }

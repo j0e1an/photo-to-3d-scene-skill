@@ -14,6 +14,22 @@ part      left far, right far, right near, left near: as somebody sees it who st
           A slanted map is no problem: the corners of the SAME part on the floor below lie straight under the ones above.
 things    5 or more above and 2 or more below: gates, ways down (their UPPER end), shops, counters, ticket machines, toilets, exits, lifts; below: each platform edge or track.
           Take ALL that the map shows inside of the part.`
+/** width / height of a jpg, null without it */
+export function shapeOf(f) {
+  if (!existsSync(f)) return null
+  const b = readFileSync(f)
+  for (let i = 2; i < b.length - 9; ) {
+    if (b[i] !== 0xff) { i++; continue }
+    if (b[i + 1] >= 0xc0 && b[i + 1] <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(b[i + 1])) return b.readUInt16BE(i + 7) / b.readUInt16BE(i + 5)
+    i += 2 + b.readUInt16BE(i + 2)
+  }
+  return null
+}
+/** how many times longer than wide the frame is on the map, as drawn. aspect: width / height of the map */
+export function longer(part, aspect) {
+  const d = (a, b) => Math.hypot((a[0] - b[0]) * aspect, a[1] - b[1]), [a, b, c, e] = part
+  return (d(a, e) + d(b, c)) / Math.max(1e-6, d(a, b) + d(e, c))
+}
 /** { map, wrong: [...], floors: { here: { 'gates': [x, z] } }, size, left } ; null without the file */
 export function readMap() {
   if (!existsSync(MAP)) return null
@@ -32,6 +48,9 @@ export function readMap() {
     else built.push(o.level)
     if (n < least) wrong.push(`${f}.things: ${n} of ${least} or more`)
     if (q || !(w > 0)) continue
+    // a map may be drawn slanted (then one side looks shorter), but not squeezed several times
+    const shape = shapeOf('refs/plan.jpg'), drawn = shape && l > 0 ? longer(o.part, shape) : null, off = drawn ? drawn / (l / w) : 1
+    if (off > 2.5 || off < 0.4) wrong.push(`${f}.part: on the map this frame is ${drawn.toFixed(1)} times as long as wide, your room (${w} x ${l} m) ${(l / w).toFixed(1)} times. ${off > 1 ? 'The frame is only a narrow strip: make it as wide as the whole hall or platform with its tracks, or take a shorter piece' : 'The frame is too short: take a longer piece of the building'}. Compare with a thing of known length: one carriage of a train is about 23 m`)
     const back = inverse(square(o.part))
     floors[f] = {}
     for (const [name, p] of Object.entries(o.things ?? {})) {

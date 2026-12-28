@@ -35,7 +35,7 @@ out.trim().split('\n').filter((l) => l.startsWith('{')).map((l) => JSON.parse(l)
   all[p] = { ...r, photo: `refs/${p}.jpg` }
   if (r.error) return console.log(`${p}: ${r.error}`)
   console.log(`\n${p}: ceiling ${r.ceiling ?? '?'} m   nearest wall or front: ${r.wall_left ?? '?'} m to the left, ${r.wall_right ?? '?'} m to the right of the camera   (camera ${r.camera_height} m above the floor${r.camera_height > 2.1 || r.camera_height < 1 ? ': unusual for a person, sizes may be wrong by ' + (r.camera_height / 1.55).toFixed(1) + ' times' : ''}, angle ${r.fov})`)
-  for (const t of r.things) console.log(t.error ? `  ${t.name}: ${t.error}` : `  ${t.name}: ${t.width} m wide, ${t.height} m high${t.foot ? `, its foot ${t.foot} m above the floor` : ''}, ${t.depth_seen} m deep as far as one sees it; stands ${t.ahead} m ahead, ${Math.abs(t.right)} m to the ${t.right < 0 ? 'left' : 'right'}`)
+  for (const t of r.things) console.log(t.error ? `  ${t.name}: ${t.error}` : `  ${t.name}: ${t.width ? `${t.width} m wide` : `seen along its face: ${t.along} m long along the way, its other side cannot be known from here`}, ${t.height} m high${t.foot ? `, its foot ${t.foot} m above the floor` : ''}, ${t.depth_seen} m deep as far as one sees it; stands ${t.ahead} m ahead, ${Math.abs(t.right)} m to the ${t.right < 0 ? 'left' : 'right'}`)
   console.log(`  OPEN refs/measure/${p}.jpg: left the photograph with a grid (0 to 1000), right the plan from above, 1 square = 1 m, the red point = the camera`)
 })
 writeFileSync(FILE, JSON.stringify(all, null, 1))

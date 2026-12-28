@@ -94,7 +94,7 @@ try {
     if (!night && (s.mean < 70 || s.mean > 205)) bad(`${name}: day exposure mean ${s.mean.toFixed(0)} is outside 70-205`)
   }
   const list = await page.evaluate(() => window.app.shots),
-    lampsOff = existsSync('src/room.ts') && /\blamps"?: ?false/.test(readFileSync('src/room.ts', 'utf8')) // windows by day, lamps in the evening: either may be the brighter one
+    lampsOff = existsSync('src/room.ts') && /\blamps"?: ?false|export const SUN\b.*= null/.test(readFileSync('src/room.ts', 'utf8')) // windows by day, lamps in the evening: either may be the brighter one. Without windows (SUN = null, underground) day and evening are the same
   for (const [d, v, n] of list)
     if (!n && !lampsOff)
       for (const [e, w, m] of list)

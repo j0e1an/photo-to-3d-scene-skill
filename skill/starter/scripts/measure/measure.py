@@ -67,6 +67,11 @@ for job in JOBS:
         while lo > 0 and e[lo] - e[max(0, lo - max(3, len(e) // 200))] < step: lo -= max(3, len(e) // 200); lo = max(lo, 0)
         while hi < len(e) - 1 and e[min(len(e) - 1, hi + max(3, len(e) // 200))] - e[hi] < step: hi = min(len(e) - 1, hi + max(3, len(e) // 200))
         g = q[(d >= e[lo]) & (d <= e[hi])]; A, B = np.percentile(g, 1.5, 0), np.percentile(g, 98.5, 0)
+        # what a camera cannot tell: a thing seen along its face, only a strip of it, or several things at once
+        wd, dp, ah = float(B[0] - A[0]), float(B[2] - A[2]), float(np.median(g[:, 2])); seen = abs(x1 - x0) / 1000 / K[0, 0] * ah
+        if dp > 4 and ah > 8: things.append({'name': bx['name'], 'box': bx['box'], 'error': f'no size: {ah:.0f} m away, and the box holds things at several distances. Take one that is nearer'}); continue
+        if wd < .35 * seen and dp < .6 * seen or min(wd, dp) < .03 and max(wd, dp) < .3: things.append({'name': bx['name'], 'box': bx['box'], 'error': f'no size: only a strip of {wd:.2f} m of it is seen, the rest is hidden. Take a photograph that shows it whole'}); continue
+        if dp > 2.5 * wd: things.append({'name': bx['name'], 'box': bx['box'], 'along': round(dp, 2), 'height': round(float(B[1] - max(0, A[1] if A[1] > .15 else 0)), 2), 'foot': round(float(A[1]) if A[1] > .15 else 0, 2), 'right': round(float((A[0] + B[0]) / 2), 2), 'ahead': round(float(A[2]), 2), 'top': round(float(B[1]), 2), 'width': None, 'depth_seen': round(dp, 2)}); continue
         things.append({'name': bx['name'], 'box': bx['box'], 'width': round(float(B[0] - A[0]), 2), 'height': round(float(B[1] - max(0, A[1] if A[1] > .15 else 0)), 2), 'foot': round(float(A[1]) if A[1] > .15 else 0, 2), 'depth_seen': round(float(B[2] - A[2]), 2), 'right': round(float((A[0] + B[0]) / 2), 2), 'ahead': round(float(A[2]), 2), 'top': round(float(B[1]), 2)})
     res['things'] = things
     # the sheet: photograph with a grid in thousandths, plan with a grid in metres
@@ -85,5 +90,5 @@ for job in JOBS:
     for t_ in things:
         if 'error' in t_: continue
         x0, y0, x1, y1 = t_['box']; cv2.rectangle(pic, (int(x0 * W2 / 1000), int(y0 * .9)), (int(x1 * W2 / 1000), int(y1 * .9)), (0, 0, 255), 2); cv2.putText(pic, t_['name'], (int(x0 * W2 / 1000) + 4, int(y0 * .9) + 20), f, .6, (0, 0, 255), 2)
-        cx, cz = int((t_['right'] + X) * px), int(899 - t_['ahead'] * px); hw = int(t_['width'] * px / 2); cv2.rectangle(A, (cx - hw, int(cz - max(.05, t_['depth_seen']) * px)), (cx + hw, cz), (0, 0, 255), 2); cv2.putText(A, t_['name'], (cx + hw + 3, cz), f, .5, (0, 0, 255), 2)
+        cx, cz = int((t_['right'] + X) * px), int(899 - t_['ahead'] * px); hw = int((t_['width'] or .1) * px / 2); cv2.rectangle(A, (cx - hw, int(cz - max(.05, t_['depth_seen']) * px)), (cx + hw, cz), (0, 0, 255), 2); cv2.putText(A, t_['name'], (cx + hw + 3, cz), f, .5, (0, 0, 255), 2)
     cv2.imwrite(job['out'] + '.jpg', np.hstack([pic, np.zeros((900, 6, 3), np.uint8), A]), [cv2.IMWRITE_JPEG_QUALITY, 88]); print(json.dumps(res), flush=True)

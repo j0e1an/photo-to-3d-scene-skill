@@ -3,7 +3,7 @@
 // Every kit is drawn with its front to +z in W (along its front) x H x D, foot at y = 0; "face" turns it.
 export const KITS = {
   sign: '{ "text": ["出口 A", "Exit A"], "arrow": "left|right|up|down", "badge": "A", "colour": "#1c1e20", "ink": "#ffffff", "both": true, "back": { "text": ["往月台", "To platforms"], "arrow": "down" } }   lit sign, hanging ("hangs", "drop") or at a wall. A hanging sign is ONE board with two sides: "back" = what people read who come from the other side (false = blank). Never two signs for the two directions',
-  picture: '{ "art": "<id of art.json>" }  or  { "text": ["headline", "second line", "more"], "colour": "#c8372d", "ink": "#ffffff" } , "glow": true = light box or screen   poster, map, screen, notice',
+  picture: '{ "art": "<id of art.json>" }  or  { "text": ["headline", "second line", "more"], "colour": "#c8372d", "ink": "#ffffff" } , "glow": true = light box or screen   poster, map, screen, notice.  A real notice board or directory is SET ANEW: { "text": ["出口指南", "Exit directory"], "arrow": "up", "rows": [["A", "快富街", "Fife Street"], ["", "弼街", "Bute Street"], ["B", "工業貿易署大樓", "Trade and Industry Tower"]], "colour": "#eef0ee", "head": "#17233f", "badgeColour": "#17233f", "from": "26" } = the words that photograph 26 shows, up to 24 rows; "" = no badge',
   mosaic: '{ "colour": "#b3262e", "accents": ["#8f1d25", "#d8574a"], "tile": 0.025, "text": ["中環", "Central"], "letters": "brush" (or "plain", as printed), "ink": "#f4efe4", "every": 12 }   wall of small glazed tiles, "against" a wall; text = the name in huge brushed letters on it; or "art": "<id of art.json, form mural>" = that picture laid in tiles',
   gates: '{ "colour": "#1b2548" (edges and top), "metal": "#e9e6dc" (sides), "reader": "#7a3f9a", "pad": "#e9c02f", "flap": "#a3283c" }   row of ticket or security gates with open lanes; its width is filled with lanes by itself',
   railing: '{ "metal": "#b4b7b9" }   glass railing, closes what gates leave open',
@@ -76,6 +76,25 @@ export const signPicture = (o, w, h) => canvas(JSON.stringify(['sign', lines(o),
 })
 /** the same sign for those who come from the other side: left is right there */
 const turned = (o, W, H) => signPicture({ ...o, arrow: { left: 'right', right: 'left' }[o.arrow] ?? o.arrow }, W, H)
+/** directory, notice board, timetable: a dark head and rows with badge, first language large, second small */
+export const board = (o, w, h) => canvas(JSON.stringify(['board', lines(o), o.rows, o.arrow, o.colour, o.head, o.ink, o.badgeColour, (w / h).toFixed(2)]), 1000 * Math.sqrt(w / h), 1000 / Math.sqrt(w / h), (g, W, H) => {
+  const rows = o.rows.slice(0, 24), [big, small] = lines(o), m = Math.min(W, H) * 0.045, head = big || o.arrow ? Math.min(H * 0.16, W * 0.22) : 0, cols = W > H * 1.5 && rows.length > 5 ? (W > H * 2.6 ? 3 : 2) : 1, per = Math.ceil(rows.length / cols), cw = (W - m * (cols + 1)) / cols, rh = Math.min((H - head - m * 1.6) / per, cw * 0.24), ink = o.ink ?? '#17181a', dark = o.head ?? '#17233f'
+  g.fillStyle = o.colour ?? '#eef0ee'; g.fillRect(0, 0, W, H)
+  if (head) {
+    g.fillStyle = dark; g.fillRect(0, 0, W, head)
+    const x = o.arrow ? m + head * 0.8 : m
+    if (o.arrow) arrow(g, m, head * 0.15, head * 0.7, o.arrow, '#ffffff')
+    if (big) fit(g, big, x, head * (small ? 0.12 : 0.22), W - x - m, head * (small ? 0.46 : 0.56), '#ffffff')
+    if (small) fit(g, small, x, head * 0.62, W - x - m, head * 0.24, '#ffffff', 500)
+  }
+  rows.forEach((r, i) => {
+    const [badge, a, b] = Array.isArray(r) ? r.map(String) : ['', String(r)], x = m + Math.floor(i / per) * (cw + m), y = head + m * 0.8 + (i % per) * rh, s = rh * 0.62, tx = x + rh * 0.85
+    if (badge) { g.fillStyle = o.badgeColour ?? dark; g.fillRect(x, y + rh * 0.14, s, s); fit(g, badge, x + s * 0.12, y + rh * 0.14 + s * 0.12, s * 0.76, s * 0.76, '#ffffff', 800, 'center') }
+    if (a) fit(g, a, tx, y + rh * 0.1, cw - rh * 0.85, rh * (b ? 0.42 : 0.56), ink, 600)
+    if (b) fit(g, b, tx, y + rh * 0.58, cw - rh * 0.85, rh * 0.24, ink, 400)
+    g.fillStyle = 'rgba(0,0,0,.16)'; g.fillRect(x, y + rh * 0.96, cw, Math.max(1, H * 0.0012))
+  })
+})
 /** poster made of type and simple shapes; every text gives another one */
 export const poster = (o, w, h) => canvas(JSON.stringify(['poster', lines(o), o.colour, o.ink, (w / h).toFixed(2)]), 640 * Math.sqrt(w / h), 640 / Math.sqrt(w / h), (g, W, H) => {
   const t = lines(o), ink = o.ink ?? '#ffffff', n = [...t.join('')].reduce((s, c) => (s * 31 + c.codePointAt(0)) % 9973, 7), m = Math.min(W, H) * 0.08
@@ -141,8 +160,8 @@ export function drawKit(k, kit, [W, H, D], o = {}, part = '', art = null) {
   } else if (kit === 'picture') {
     const f = c('frame', '#2a2c2e'), d = Math.max(0.03, D), glow = o.glow ? (o.glow === true ? 0.75 : o.glow) : 0
     k.box(W, H, d, f, 0, 0, 0, { roughness: 0.4 })
-    k.picture(art ?? poster(o, W, H), W - 0.05, H - 0.05, 0, 0.025, d / 2 + 0.003, { glow })
-    if (o.both) k.picture(art ?? poster(o, W, H), W - 0.05, H - 0.05, 0, 0.025, -d / 2 - 0.003, { glow, back: true })
+    k.picture(art ?? (o.rows?.length ? board(o, W, H) : poster(o, W, H)), W - 0.05, H - 0.05, 0, 0.025, d / 2 + 0.003, { glow })
+    if (o.both) k.picture(art ?? (o.rows?.length ? board(o, W, H) : poster(o, W, H)), W - 0.05, H - 0.05, 0, 0.025, -d / 2 - 0.003, { glow, back: true })
     if (o.hung) for (const s of [-1, 1]) k.bar([s * W * 0.36, H - 0.01, 0], [s * W * 0.36, H + o.hung, 0], 0.012, '#8d9194', steel)
   } else if (kit === 'marking') {
     const form = c('form', 'hatch'), col = c('colour', form === 'ribs' ? '#3a3c3d' : '#e8792b'), t = c('line', 0.06), gap = Math.max(t * 2, c('gap', 0.35)), X = W / 2, Z = D / 2

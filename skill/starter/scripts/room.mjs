@@ -102,6 +102,10 @@ const flights = B ? (r.joins ?? []).flatMap((j, i) => {
   if (w < 0.9) bad.push(`${n}: "width" is 0.9 or more`)
   return [{ kind: j.kind, x: j.at[0], z0: j.at[1], z1: j.at[1] + d * run, w, runs: j.kind === 'stairs' ? 'still' : j.runs ?? (i % 2 ? 'up' : 'down'), d, n, map: j.map }]
 }) : []
+{ // one must get up AND down
+  const e = flights.filter((f) => f.kind === 'escalator')
+  if (e.length > 1 && new Set(e.map((f) => f.runs)).size === 1) bad.push(`all ${e.length} escalators run ${e[0].runs}: nobody gets ${e[0].runs === 'down' ? 'up' : 'down'} on them. Side by side one says "runs": "down" and the other "runs": "up"`)
+}
 // flights side by side share one opening
 const groups = []
 for (const f of flights) {
@@ -301,17 +305,13 @@ if (M) {
     if (Math.abs(dx) > ex || Math.abs(dz) > ez) bad.push(`MAP: ${[...new Set(l.map((q) => q.name))].join(', ')} at x ${at[0].toFixed(1)}, z ${at[1].toFixed(1)}; on the official map "${n}" is at x ${x}, z ${z}. Move it ${[Math.abs(dx) > ex ? `${Math.abs(dx).toFixed(1)} m to the ${dx > 0 ? 'left' : 'right'}` : '', Math.abs(dz) > ez ? `${Math.abs(dz).toFixed(1)} m to the ${dz > 0 ? 'back' : 'front'}` : ''].filter(Boolean).join(' and ')} (see refs/map-room.jpg)`)
   }
 }
-// the real boards and artworks, out of the photographs
-if (fact('Real pictures') && !/^none\b/i.test(fact('Real pictures'))) {
-  let list = []; try { list = JSON.parse(readFileSync('art.json', 'utf8')) } catch {}
-  for (const s of items('Real pictures')) {
-    const ids = [...s.matchAll(/\[(\d\d)\]/g)].map((m) => m[1]), lines = list.filter((d) => ids.includes(String(d.photo)))
-    if (!ids.length) bad.push(`FACTS.md, Real pictures: "${s}" needs the number of its photograph, like [26]`)
-    else if (!lines.length) bad.push(`"${s}": take the real one out of the photograph. art.json: { "id": "exit_map", "photo": "${ids[0]}", "corners": [[left, top], [right, top], [right, bottom], [left, bottom]], "size": [width, height] } , npm run paint , then "kit": "picture", "art": "exit_map"`)
-    else if (!T.some((q) => lines.some((d) => d.id === q.t.art))) bad.push(`"${s}": the picture ${lines[0].id} is ready but hangs nowhere. "kit": "picture", "art": "${lines[0].id}"`)
-  }
-  for (const q of T) { const d = q.t.art && q.t.kit === 'picture' && list.find((d) => d.id === q.t.art && d.photo); if (d && Math.abs(Math.log(q.own[0] / q.own[1] / (d.size[0] / d.size[1]))) > 0.18) bad.push(`${q.name} is ${q.own[0]} x ${q.own[1]} m, the real picture ${d.size.join(' x ')} m: it would be stretched`) }
+// the real boards: read in the photographs, set anew
+if (fact('Real boards') && !/^none\b/i.test(fact('Real boards'))) for (const t of items('Real boards')) {
+  const ids = [...t.matchAll(/\[(\d\d)\]/g)].map((m) => m[1])
+  if (!ids.length) bad.push(`FACTS.md, Real boards: "${t}" needs the number of its photograph, like [26]`)
+  else if (!T.some((q) => ids.includes(String(q.t.from)))) bad.push(`"${t}": read its words in refs/${ids[0]}.jpg and set it anew: "kit": "picture", "text": [headline, second language], "rows": [["A", "快富街", "Fife Street"], ...], "from": "${ids[0]}"   (a mural: "kit": "mosaic" with "art", also "from")`)
 }
+for (const q of T) if (q.t.rows !== undefined && !(Array.isArray(q.t.rows) && q.t.rows.length && q.t.rows.length <= 24)) bad.push(`${q.name}: "rows": 1 to 24 lines [badge or "", first language, second language]`)
 // hanging signs: one board has two sides
 {
   const signs = T.filter((q) => q.t.kit === 'sign' && q.t.hangs), say = (q) => [q.t.text].flat().join(' / ')
@@ -328,6 +328,12 @@ if (fact('Real pictures') && !/^none\b/i.test(fact('Real pictures'))) {
     if (!f) continue
     const want = q.lv ? 'up' : 'down', to = q.lv ? f.d : -f.d
     for (const [side, arrow, text, m] of sides) if (arrow === want && m !== to) bad.push(`${q.name}: "${[text].flat().join(' / ')}" (${want}) is on the ${side}, and there only those read it who come off the ${f.kind}. Whoever wants to go ${want} stands on the other side: exchange front and back`)
+  }
+  // the two languages say the same
+  for (const q of T.filter((q) => q.t.kit === 'sign')) for (const text of [q.t.text, q.t.back?.text]) {
+    const s = [text ?? []].flat().join(' ')
+    if (/escalator/i.test(s) && /升降機|電梯|电梯|直梯/.test(s) && !/扶手|自動|自动/.test(s)) bad.push(`${q.name}: "${s}" says lift in Chinese and escalator in English. Escalator = 扶手電梯, lift = 升降機`)
+    if (/\b(lift|elevator)\b/i.test(s) && /扶手電梯|扶手电梯|自動梯/.test(s) && !/escalator/i.test(s)) bad.push(`${q.name}: "${s}" says escalator in Chinese and lift in English. Escalator = 扶手電梯, lift = 升降機`)
   }
   for (const [i, a] of signs.entries()) for (const c of signs.slice(i + 1)) {
     if (a.lv !== c.lv || Math.abs(Math.sin(((a.turn - c.turn) * Math.PI) / 180)) > 0.1) continue

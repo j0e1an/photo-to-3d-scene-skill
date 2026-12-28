@@ -1,4 +1,4 @@
-// Four corners in a picture <-> a rectangle: straightens a board out of a photograph, and turns a slanted map into places in the room.
+// Four corners in a picture <-> a rectangle: turns a slanted map into places in the room.
 /** 3 x 3 matrix that takes (u, v) in 0..1 to the picture. corners: [left far, right far, right near, left near], for a board: [left top, right top, right bottom, left bottom] */
 export function square([a, b, c, d]) {
   const dx1 = b[0] - c[0], dx2 = d[0] - c[0], sx = a[0] - b[0] + c[0] - d[0], dy1 = b[1] - c[1], dy2 = d[1] - c[1], sy = a[1] - b[1] + c[1] - d[1], n = dx1 * dy2 - dx2 * dy1,

@@ -36,7 +36,8 @@ export async function open({ query, width, height, webgpu = false }) {
     if (m.type() === 'error') bad('console: ' + m.text().slice(0, 1200))
   })
   page.on('pageerror', (e) => bad('page error: ' + (e.stack ?? e.message).slice(0, 1200)))
-  page.on('requestfailed', (r) => bad('request failed: ' + r.url()))
+  // a picture that the page itself no longer wants (the reference in the corner changes while one walks) is no fault
+  page.on('requestfailed', (r) => { if (!(r.resourceType() === 'image' && r.failure()?.errorText === 'net::ERR_ABORTED')) bad('request failed: ' + r.url()) })
   page.on('response', (r) => {
     if (r.status() >= 400) bad(`HTTP ${r.status()} ${r.url()}`)
   })
