@@ -45,6 +45,7 @@ things    model  = a downloaded thing (npm run add); its real size is known: giv
           against = "back" | "front" | "left" | "right" or two of them for a corner: it stands at that wall and looks into the room
           turn   = degrees, only for models: 0 = its front looks towards you (+z), 90 = to the right, 180 = to the back wall, -90 = to the left
           on     = the thing it stands on     y = height of its foot (things on the wall)     hangs = its top is at the ceiling;  "drop": 0.3 = that much lower, on a rod
+          up     = with "on": height of the board it stands on, for a shelf with several boards or a counter with a tap     holds = one model is a whole stack: "holds": 9 plates     lining = true for panels, tiles or pipes on a wall: other things may stand before them
           is     = only without a model: what it is made of, words for the whole thing or { "#colour": "words" } for each colour; "paint" = smooth lacquer
           reach  = "no" when nobody has to walk up to it
 camera    not needed: chosen by itself. Another one: "camera": { "pos": [x, 1.5, z], "look": [x, 1, z], "fov": 50 }   50 = as in a magazine; more than 58 looks like a computer game
@@ -185,7 +186,7 @@ for (const t of r.things ?? []) {
     const side = Math.abs(turn) === 90
     own = across || t.kit === 'train' ? [t.size[2], t.size[1], t.size[0]] : t.size
     foot = side ? [own[2], own[1], own[0]] : own
-    const { count: _c, each: _ea, name: _n, kit: _k, at: _a, size: _s, face: _f, level: _l, against: _g, on: _o, y: _y, hangs: _h, drop: _d, is: _i, reach: _r, signature: _q, measured: _m, but: _bu, map: _p, with: _w, doorsAt, every: _e, stay: _t, ...rest } = t
+    const { count: _c, each: _ea, name: _n, kit: _k, at: _a, size: _s, face: _f, level: _l, against: _g, on: _o, y: _y, hangs: _h, drop: _d, is: _i, reach: _r, signature: _q, measured: _m, but: _bu, up: _u, holds: _ho, lining: _li, map: _p, with: _w, doorsAt, every: _e, stay: _t, ...rest } = t
     opts = { ...rest, ...(doorsAt ? { at: doorsAt } : {}), ...(t.hangs ? { hung: t.drop ?? 0.001, both: t.both ?? true } : {}) }
     if (t.kit === 'gates') {
       if (own[0] < 1.1) { bad.push(`${n}: ${own[0]} m along its front is too short for one lane (1.2 m)`); continue }
@@ -267,7 +268,7 @@ for (let go = 0; go < 3; go++) for (const q of T) {
   const under = T.filter((o) => o.name === q.t.on && o.lv === q.lv), o = under.find((u) => { const b = box(u); return q.x > b.x0 && q.x < b.x1 && q.z > b.z0 && q.z < b.z1 })
   if (!under.length) { if (!go) bad.push(`${q.name}: there is no "${q.t.on}" to stand on`) }
   else if (!o) { const b = box(under[0]); if (!go) bad.push(`${q.name} at x ${q.x}, z ${q.z.toFixed(2)} is not over "${q.t.on}", which reaches from x ${b.x0.toFixed(2)} to ${b.x1.toFixed(2)}, z ${b.z0.toFixed(2)} to ${b.z1.toFixed(2)}`) }
-  else q.y = o.y + (o.t.top ?? o.foot[1]) + 0.001
+  else q.y = o.y + (q.t.up ?? o.t.top ?? o.foot[1]) + 0.001
 }
 const tucks = /\b(stool|chair|bench)\b/i, desk = /\b(table|island|counter|desk|bar|cabinets?|worktop)\b/i, flat = (q) => q.foot[1] <= 0.06
 const TINY = /\b(bins?|bags?|backpacks?|suitcases?|shoes?|slippers?|boots?|balls?|toys?|cats?|dogs?|pots?|baskets?|buckets?|boxes|box|crates?|scales?|plants?|lamps?|umbrellas?|cones?|stools?|mats?|heaters?|fans?|extinguishers?|sockets?|bollards?|lights?)\b/i
@@ -311,6 +312,8 @@ for (const q of T) {
 }
 for (const [i, a] of T.entries()) for (const b of T.slice(i + 1)) {
   const p = box(a), q = box(b)
+  for (const [o, m] of [[a, p], [b, q]]) if (o.t.model && o.t.top) m.y1 = m.y0 + o.t.top // above its board there is only a tap or a rail
+  if ((a.t.lining && a.t.against && Math.min(a.foot[0], a.foot[2]) < 0.1) || (b.t.lining && b.t.against && Math.min(b.foot[0], b.foot[2]) < 0.1)) continue // panels, tiles, pipes: things stand before them
   if (a.t.kit === 'mosaic' || b.t.kit === 'mosaic') continue // tiles lie behind whatever hangs or stands at the wall
   if (Math.min(p.y1, q.y1) - Math.max(p.y0, q.y0) < 0.015 || flat(a) || flat(b) || a.t.on === b.name || b.t.on === a.name) continue
   // a stool pushed under a counter: its box is mostly air, what lies on the counter is not in its way
@@ -400,7 +403,7 @@ for (const q of T) if (q.t.rows !== undefined && !(Array.isArray(q.t.rows) && q.
 }
 // as full as the real place: what was counted in the photographs is there too
 {
-  const have = (kind) => T.reduce((s, q) => s + (q.t.kit === 'shelf' ? shelfPlan(q.own, q.opts).things.reduce((m, [f]) => m + (sameKind(f, kind) ? pieces(f, kind) : 0), 0) : q.t.kit === 'papers' && /paper|menu|note|sheet|strip|poster/i.test(kind) ? q.t.text.length : sameKind(`${q.t.kit === 'small' ? q.t.what : ''} ${q.name}`, kind) ? pieces(q.t.what ?? q.name, kind) : 0), 0) + (/people|guest|customer|visitor|passenger|person|staff|cook/i.test(kind) ? 999 : 0)
+  const have = (kind) => T.reduce((s, q) => s + (q.t.kit === 'shelf' ? shelfPlan(q.own, q.opts).things.reduce((m, [f]) => m + (sameKind(f, kind) ? pieces(f, kind) : 0), 0) : q.t.kit === 'papers' && /paper|menu|note|sheet|strip|poster/i.test(kind) ? q.t.text.length : sameKind(`${q.t.kit === 'small' ? q.t.what : ''} ${q.name}`, kind) ? q.t.holds ?? pieces(q.t.what ?? q.name, kind) : 0), 0) + (/people|guest|customer|visitor|passenger|person|staff|cook/i.test(kind) ? 999 : 0)
   const less = counted().flatMap((g) => g.things.map(([n, kind]) => ({ place: g.place, n, kind, got: have(kind) }))).filter((q) => q.got < Math.ceil(q.n * 0.7)).sort((a, b) => b.n - b.got - (a.n - a.got))
   if (less.length) bad.push(`TOO EMPTY, the photograph shows more: ${less.slice(0, 10).map((q) => `${q.place}: ${q.n} ${q.kind}, you have ${q.got}`).join(' | ')}. The quick way: "kit": "small" with "count" or "each", "kit": "shelf" with "fill", "rail", "papers"; they stand by themselves. Another word for the same thing? Use the same word in FACTS.md and in "name"`)
 }

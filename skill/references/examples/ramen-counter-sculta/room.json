@@ -1,0 +1,1585 @@
+{
+ "style": "tiny Tokyo ramen counter, late evening, dark wood, steel kitchen in cold light",
+ "when": "night",
+ "size": [
+  5,
+  2.4,
+  8.4
+ ],
+ "floor": {
+  "is": "dark concrete",
+  "colour": "#4c4742"
+ },
+ "walls": {
+  "is": "paint",
+  "colour": "#6e5142",
+  "left": {
+   "is": "paint",
+   "colour": "#a6abac"
+  }
+ },
+ "ceiling": {
+  "is": "paint",
+  "colour": "#6a4f4a"
+ },
+ "trim": "#241812",
+ "downlights": 0,
+ "people": {
+  "here": 0
+ },
+ "openings": [
+  {
+   "kind": "glass door",
+   "wall": "front",
+   "at": 1.45,
+   "width": 1.6,
+   "top": 2.05,
+   "frame": "#1d130d"
+  }
+ ],
+ "outside": "cobblestone_street_night",
+ "camera": {
+  "pos": [
+   0.72,
+   1.6,
+   2.78
+  ],
+  "look": [
+   -0.72,
+   1.17,
+   0
+  ],
+  "fov": 56
+ },
+ "views": {
+  "other": {
+   "at": [
+    1.3,
+    -3.3
+   ],
+   "look": [
+    -0.5,
+    1.4
+   ],
+   "eye": 1.55,
+   "lookAt": 1.05,
+   "fov": 58
+  },
+  "side": {
+   "at": [
+    1.62,
+    1.95
+   ],
+   "look": [
+    -1.7,
+    -0.5
+   ],
+   "eye": 1.55,
+   "lookAt": 1.15,
+   "fov": 58
+  },
+  "entrance": {
+   "at": [
+    -1.3,
+    -3.2
+   ],
+   "look": [
+    -0.6,
+    2.4
+   ],
+   "eye": 1.6,
+   "lookAt": 1.1,
+   "fov": 60
+  },
+  "food": {
+   "at": [
+    -0.55,
+    3.35
+   ],
+   "look": [
+    -0.7,
+    2.45
+   ],
+   "eye": 1.5,
+   "lookAt": 0.98,
+   "fov": 50
+  }
+ },
+ "things": [
+  {
+   "name": "long ledge",
+   "model": "ledge_long",
+   "at": [
+    -0.52,
+    -0.6
+   ],
+   "turn": 90,
+   "reach": "no",
+   "is": {
+    "#a56e2e": "varnished wood",
+    "#3a251a": "dark wood",
+    "#875224": "varnished wood"
+   }
+  },
+  {
+   "name": "long counter",
+   "model": "counter_long",
+   "at": [
+    -0.11,
+    -0.2
+   ],
+   "turn": 90,
+   "is": {
+    "#54331f": "dark varnished wood",
+    "#3a251a": "dark wood",
+    "#33211a": "dark wood"
+   },
+   "measured": "16 counter front",
+   "but": "the box in the photograph also holds what stands before or beside it"
+  },
+  {
+   "name": "front ledge",
+   "model": "ledge_front",
+   "at": [
+    -1.42,
+    2.17
+   ],
+   "reach": "no",
+   "is": {
+    "#a56e2e": "varnished wood",
+    "#3a251a": "dark wood",
+    "#875224": "varnished wood"
+   }
+  },
+  {
+   "name": "front counter",
+   "model": "counter_front",
+   "at": [
+    -1.42,
+    2.57
+   ],
+   "is": {
+    "#54331f": "dark varnished wood",
+    "#3a251a": "dark wood",
+    "#33211a": "dark wood"
+   }
+  },
+  {
+   "name": "bar stool",
+   "model": "stool",
+   "at": [
+    [
+     0.44,
+     1.5
+    ],
+    [
+     0.44,
+     0.85
+    ],
+    [
+     0.44,
+     0.2
+    ],
+    [
+     0.44,
+     -0.45
+    ],
+    [
+     0.44,
+     -1.1
+    ],
+    [
+     0.44,
+     -1.75
+    ],
+    [
+     0.44,
+     -2.4
+    ]
+   ]
+  },
+  {
+   "name": "front stool",
+   "model": "stool",
+   "at": [
+    [
+     -1.95,
+     3.06
+    ],
+    [
+     -1.25,
+     3.06
+    ],
+    [
+     -0.55,
+     3.06
+    ]
+   ]
+  },
+  {
+   "name": "kitchen run",
+   "model": "kitchen_run",
+   "against": "left",
+   "at": -1,
+   "turn": 90,
+   "reach": "no",
+   "top": 0.88
+  },
+  {
+   "name": "steel wall",
+   "model": "steel_wall",
+   "lining": true,
+   "against": "left",
+   "at": -0.9,
+   "y": 0.86,
+   "turn": 90,
+   "reach": "no"
+  },
+  {
+   "name": "back run",
+   "model": "back_run",
+   "against": "back",
+   "at": -1.2,
+   "reach": "no",
+   "top": 0.88
+  },
+  {
+   "name": "steel back",
+   "model": "steel_back",
+   "lining": true,
+   "against": "back",
+   "at": -1.45,
+   "y": 0.86,
+   "reach": "no"
+  },
+  {
+   "name": "fridge",
+   "model": "fridge",
+   "against": "left",
+   "at": 1.66,
+   "turn": 90,
+   "reach": "no"
+  },
+  {
+   "name": "extractor",
+   "model": "extractor",
+   "against": "left",
+   "at": -1.6,
+   "y": 1.84,
+   "turn": 90,
+   "reach": "no"
+  },
+  {
+   "name": "near shelf",
+   "model": "shelf_near",
+   "against": "left",
+   "at": 0.6,
+   "y": 1.2,
+   "turn": 90,
+   "measured": "16 bowl shelf",
+   "but": "the box in the photograph also holds what stands before or beside it"
+  },
+  {
+   "name": "back shelf",
+   "model": "shelf_back",
+   "against": "back",
+   "at": -1.6,
+   "y": 1.35
+  },
+  {
+   "name": "ladle rail",
+   "model": "ladle_rail",
+   "against": "left",
+   "at": -1.7,
+   "y": 1.3,
+   "turn": 90
+  },
+  {
+   "name": "soffit",
+   "model": "soffit",
+   "at": [
+    -0.38,
+    -0.75
+   ],
+   "hangs": true,
+   "drop": 0.001,
+   "reach": "no"
+  },
+  {
+   "name": "shop board",
+   "model": "shop_board",
+   "at": [
+    -1.735,
+    1.15
+   ],
+   "hangs": true,
+   "drop": 0.005,
+   "reach": "no",
+   "signature": true,
+   "measured": "16 pass sign",
+   "but": "the box in the photograph also holds what stands before or beside it",
+   "from": "16"
+  },
+  {
+   "name": "air conditioner",
+   "model": "ac_side",
+   "against": "right",
+   "at": 0.9,
+   "y": 1.84,
+   "turn": -90,
+   "reach": "no"
+  },
+  {
+   "name": "back air conditioner",
+   "model": "ac_back",
+   "against": "back",
+   "at": 1.2,
+   "y": 2.08,
+   "reach": "no"
+  },
+  {
+   "name": "back door",
+   "model": "back_door",
+   "against": "back",
+   "at": 0.55,
+   "is": {
+    "#5a3a22": "dark wood",
+    "#4a2e1c": "dark wood"
+   }
+  },
+  {
+   "name": "store cupboard",
+   "model": "store_cupboard",
+   "against": "back",
+   "at": 2.05,
+   "is": {
+    "#4a2e1c": "dark wood"
+   }
+  },
+  {
+   "name": "wall panelling",
+   "model": "wall_panelling",
+   "lining": true,
+   "against": "right",
+   "at": -1.42,
+   "turn": -90,
+   "reach": "no",
+   "through": true,
+   "is": {
+    "#4a3122": "dark wood"
+   }
+  },
+  {
+   "name": "ticket machine",
+   "model": "ticket_machine",
+   "against": "right",
+   "at": 2.55,
+   "turn": -90,
+   "measured": "17 ticket machine",
+   "but": "the box in the photograph also holds what stands before or beside it"
+  },
+  {
+   "name": "menu papers",
+   "model": "menu_strips",
+   "against": "right",
+   "at": -0.75,
+   "y": 1.25,
+   "turn": -90,
+   "reach": "no",
+   "holds": 7
+  },
+  {
+   "name": "ramen poster",
+   "model": "poster_ramen",
+   "against": "right",
+   "at": 0.4,
+   "y": 1.1,
+   "turn": -90,
+   "reach": "no"
+  },
+  {
+   "name": "festival poster",
+   "model": "poster_festival",
+   "against": "right",
+   "at": -2.1,
+   "y": 1.18,
+   "turn": -90,
+   "reach": "no"
+  },
+  {
+   "name": "beer poster",
+   "model": "poster_beer",
+   "against": "back",
+   "at": 1.35,
+   "y": 1.3,
+   "reach": "no"
+  },
+  {
+   "name": "vertical board",
+   "model": "vertical_board",
+   "against": "right",
+   "at": -3.2,
+   "y": 1.05,
+   "turn": -90,
+   "reach": "no",
+   "is": {
+    "#4a3122": "dark wood"
+   },
+   "measured": "17 vertical sign",
+   "but": "the box in the photograph also holds what stands before or beside it",
+   "from": "23"
+  },
+  {
+   "name": "coat rack",
+   "model": "coat_rack",
+   "against": "right",
+   "at": 1.55,
+   "y": 0.72,
+   "turn": -90,
+   "reach": "no",
+   "through": true
+  },
+  {
+   "name": "bag basket",
+   "model": "bag_basket",
+   "at": [
+    2.22,
+    1.6
+   ],
+   "reach": "no"
+  },
+  {
+   "name": "umbrella stand",
+   "model": "umbrella_stand",
+   "at": [
+    0.3,
+    3.95
+   ],
+   "reach": "no"
+  },
+  {
+   "name": "beer crates",
+   "model": "beer_crates",
+   "at": [
+    2.25,
+    -3.45
+   ],
+   "reach": "no",
+   "turn": 90
+  },
+  {
+   "name": "order slips",
+   "model": "order_rail",
+   "against": "left",
+   "at": -1.6,
+   "y": 1.72,
+   "turn": 90,
+   "reach": "no",
+   "lining": true
+  },
+  {
+   "name": "wall clock",
+   "model": "wall_clock",
+   "against": "right",
+   "at": -0.95,
+   "y": 2,
+   "turn": -90,
+   "reach": "no"
+  },
+  {
+   "name": "fire extinguisher",
+   "model": "extinguisher",
+   "at": [
+    1.35,
+    -4.05
+   ],
+   "reach": "no",
+   "turn": 180
+  },
+  {
+   "name": "hung towels",
+   "model": "hung_towels",
+   "at": [
+    -0.34,
+    -4.16
+   ],
+   "y": 1.15,
+   "drop": 0.01,
+   "reach": "no"
+  },
+  {
+   "name": "noren",
+   "model": "noren",
+   "against": "back",
+   "at": 0.5,
+   "y": 1.5,
+   "reach": "no",
+   "lining": true
+  },
+  {
+   "name": "front cards black",
+   "model": "card_black",
+   "at": [
+    [
+     -2.2,
+     2.304
+    ],
+    [
+     -1.2,
+     2.304
+    ]
+   ],
+   "y": 0.945,
+   "drop": 0.01,
+   "reach": "no"
+  },
+  {
+   "name": "front card white",
+   "model": "card_white",
+   "at": [
+    -1.72,
+    2.304
+   ],
+   "y": 0.945,
+   "drop": 0.01,
+   "reach": "no"
+  },
+  {
+   "name": "ledge cards white",
+   "model": "card_white",
+   "at": [
+    [
+     -0.386,
+     1.42
+    ],
+    [
+     -0.386,
+     0.62
+    ],
+    [
+     -0.386,
+     -1.2
+    ]
+   ],
+   "y": 0.945,
+   "turn": 90,
+   "drop": 0.01,
+   "reach": "no"
+  },
+  {
+   "name": "ledge cards black",
+   "model": "card_black",
+   "at": [
+    [
+     -0.386,
+     1.76
+    ],
+    [
+     -0.386,
+     0
+    ],
+    [
+     -0.386,
+     -2.35
+    ]
+   ],
+   "y": 0.945,
+   "turn": 90,
+   "drop": 0.01,
+   "reach": "no"
+  },
+  {
+   "name": "soup",
+   "model": "soup_a",
+   "on": "long counter",
+   "at": [
+    [
+     -0.005,
+     1.6
+    ],
+    [
+     -0.005,
+     0.30000000000000004
+    ],
+    [
+     -0.005,
+     -1
+    ],
+    [
+     -0.005,
+     -2.3
+    ]
+   ],
+   "turn": 90
+  },
+  {
+   "name": "eaten soup",
+   "model": "soup_b",
+   "on": "long counter",
+   "at": [
+    [
+     0.005,
+     0.9299999999999999
+    ],
+    [
+     0.005,
+     -0.37
+    ],
+    [
+     0.005,
+     -1.67
+    ]
+   ],
+   "turn": 75
+  },
+  {
+   "name": "noodles",
+   "model": "noodles_a",
+   "on": "long counter",
+   "at": [
+    [
+     -0.03,
+     1.355
+    ],
+    [
+     -0.03,
+     0.05500000000000002
+    ],
+    [
+     -0.03,
+     -1.245
+    ],
+    [
+     -0.03,
+     -2.545
+    ]
+   ],
+   "turn": 40
+  },
+  {
+   "name": "eaten noodles",
+   "model": "noodles_b",
+   "on": "long counter",
+   "at": [
+    [
+     -0.03,
+     0.6849999999999999
+    ],
+    [
+     -0.03,
+     -0.615
+    ],
+    [
+     -0.03,
+     -1.915
+    ]
+   ],
+   "turn": 110
+  },
+  {
+   "name": "glasses",
+   "model": "glass",
+   "on": "long counter",
+   "at": [
+    [
+     -0.19,
+     1.53
+    ],
+    [
+     -0.19,
+     0.9
+    ],
+    [
+     -0.19,
+     0.27
+    ],
+    [
+     -0.19,
+     -0.42000000000000004
+    ],
+    [
+     -0.19,
+     -1.05
+    ],
+    [
+     -0.19,
+     -1.68
+    ],
+    [
+     -0.19,
+     -2.37
+    ]
+   ]
+  },
+  {
+   "name": "condiments",
+   "model": "condiments",
+   "on": "long counter",
+   "at": [
+    [
+     -0.275,
+     1.17
+    ],
+    [
+     -0.275,
+     -0.13
+    ],
+    [
+     -0.275,
+     -1.43
+    ],
+    [
+     -0.275,
+     -2.72
+    ]
+   ],
+   "turn": 90
+  },
+  {
+   "name": "chopstick holders",
+   "model": "chopsticks",
+   "on": "long counter",
+   "at": [
+    [
+     -0.28,
+     0.52
+    ],
+    [
+     -0.28,
+     -0.78
+    ],
+    [
+     -0.28,
+     -2.08
+    ]
+   ]
+  },
+  {
+   "name": "soy",
+   "model": "soy",
+   "on": "long counter",
+   "at": [
+    [
+     -0.285,
+     0.42
+    ],
+    [
+     -0.285,
+     -0.88
+    ],
+    [
+     -0.285,
+     -2.18
+    ],
+    [
+     -0.285,
+     -2.9
+    ]
+   ],
+   "turn": 90
+  },
+  {
+   "name": "napkins",
+   "model": "napkins",
+   "on": "long counter",
+   "at": [
+    [
+     -0.27,
+     0.63
+    ],
+    [
+     -0.27,
+     -1.98
+    ]
+   ],
+   "turn": 90
+  },
+  {
+   "name": "front soup",
+   "model": "soup_a",
+   "on": "front counter",
+   "at": [
+    [
+     -2.06,
+     2.62
+    ],
+    [
+     -0.62,
+     2.62
+    ]
+   ]
+  },
+  {
+   "name": "front eaten soup",
+   "model": "soup_b",
+   "on": "front counter",
+   "at": [
+    -1.37,
+    2.62
+   ]
+  },
+  {
+   "name": "front noodles",
+   "model": "noodles_a",
+   "on": "front counter",
+   "at": [
+    [
+     -1.82,
+     2.64
+    ]
+   ],
+   "turn": 20
+  },
+  {
+   "name": "front eaten noodles",
+   "model": "noodles_b",
+   "on": "front counter",
+   "at": [
+    -1.13,
+    2.64
+   ],
+   "turn": 70
+  },
+  {
+   "name": "front glasses",
+   "model": "glass",
+   "on": "front counter",
+   "at": [
+    [
+     -1.95,
+     2.44
+    ],
+    [
+     -1.25,
+     2.43
+    ],
+    [
+     -0.52,
+     2.44
+    ]
+   ]
+  },
+  {
+   "name": "front condiments",
+   "model": "condiments",
+   "on": "front counter",
+   "at": [
+    -1.62,
+    2.42
+   ]
+  },
+  {
+   "name": "front chopsticks",
+   "model": "chopsticks",
+   "on": "front counter",
+   "at": [
+    [
+     -1.42,
+     2.41
+    ],
+    [
+     -2.38,
+     2.42
+    ]
+   ]
+  },
+  {
+   "name": "front soy",
+   "model": "soy",
+   "on": "front counter",
+   "at": [
+    [
+     -0.92,
+     2.41
+    ]
+   ]
+  },
+  {
+   "name": "front napkins",
+   "model": "napkins",
+   "on": "front counter",
+   "at": [
+    -0.78,
+    2.42
+   ]
+  },
+  {
+   "name": "front pepper",
+   "model": "condiments",
+   "on": "front counter",
+   "at": [
+    -2.2,
+    2.42
+   ]
+  },
+  {
+   "name": "rice jar",
+   "model": "rice_jar",
+   "on": "long ledge",
+   "at": [
+    -0.525,
+    1.34
+   ],
+   "turn": 90
+  },
+  {
+   "name": "towel",
+   "model": "towel_brown",
+   "on": "long ledge",
+   "at": [
+    -0.47,
+    1.66
+   ],
+   "turn": 78
+  },
+  {
+   "name": "front jars",
+   "model": "canister",
+   "on": "front ledge",
+   "at": [
+    [
+     -2.2,
+     2.17
+    ],
+    [
+     -2.03,
+     2.18
+    ]
+   ]
+  },
+  {
+   "name": "front plates",
+   "model": "plates_9",
+   "on": "front ledge",
+   "at": [
+    -1.76,
+    2.17
+   ],
+   "holds": 9
+  },
+  {
+   "name": "front pitcher",
+   "model": "pitcher_brown",
+   "on": "front ledge",
+   "at": [
+    [
+     -1.44,
+     2.17
+    ]
+   ],
+   "turn": 200
+  },
+  {
+   "name": "front thermos",
+   "model": "thermos",
+   "on": "front ledge",
+   "at": [
+    -1.17,
+    2.17
+   ],
+   "turn": 170
+  },
+  {
+   "name": "front bowls",
+   "model": "bowls_navy",
+   "on": "front ledge",
+   "at": [
+    -0.92,
+    2.17
+   ],
+   "holds": 6
+  },
+  {
+   "name": "front tumblers",
+   "model": "tumblers",
+   "on": "front ledge",
+   "at": [
+    [
+     -0.72,
+     2.21
+    ],
+    [
+     -0.63,
+     2.14
+    ]
+   ],
+   "holds": 3
+  },
+  {
+   "name": "front jar",
+   "model": "jar",
+   "on": "front ledge",
+   "at": [
+    -0.5,
+    2.18
+   ]
+  },
+  {
+   "name": "ledge thermos",
+   "model": "thermos",
+   "on": "long ledge",
+   "at": [
+    [
+     -0.52,
+     0.72
+    ],
+    [
+     -0.496,
+     -1.35
+    ]
+   ],
+   "turn": 90
+  },
+  {
+   "name": "ledge pitcher brown",
+   "model": "pitcher_brown",
+   "on": "long ledge",
+   "at": [
+    [
+     -0.508,
+     0.96
+    ],
+    [
+     -0.544,
+     -2.5
+    ]
+   ],
+   "turn": 90
+  },
+  {
+   "name": "ledge bowls 10",
+   "model": "bowls_10",
+   "on": "long ledge",
+   "at": [
+    [
+     -0.508,
+     -0.39
+    ],
+    [
+     -0.544,
+     -2.05
+    ]
+   ],
+   "turn": 90,
+   "holds": 10
+  },
+  {
+   "name": "ledge bowls 7",
+   "model": "bowls_7",
+   "on": "long ledge",
+   "at": [
+    [
+     -0.52,
+     0.48
+    ],
+    [
+     -0.496,
+     -0.61
+    ]
+   ],
+   "turn": 90,
+   "holds": 7
+  },
+  {
+   "name": "ledge bowls navy",
+   "model": "bowls_navy",
+   "on": "long ledge",
+   "at": [
+    [
+     -0.544,
+     0.28
+    ],
+    [
+     -0.52,
+     -2.28
+    ]
+   ],
+   "turn": 90,
+   "holds": 6
+  },
+  {
+   "name": "ledge tumblers",
+   "model": "tumblers",
+   "on": "long ledge",
+   "at": [
+    [
+     -0.508,
+     1.9
+    ],
+    [
+     -0.544,
+     0.12
+    ],
+    [
+     -0.52,
+     0.035
+    ],
+    [
+     -0.496,
+     -0.88
+    ],
+    [
+     -0.532,
+     -1.6
+    ],
+    [
+     -0.508,
+     -2.72
+    ],
+    [
+     -0.544,
+     -2.81
+    ]
+   ],
+   "turn": 90,
+   "holds": 3
+  },
+  {
+   "name": "ledge crock",
+   "model": "crock",
+   "on": "long ledge",
+   "at": [
+    [
+     -0.544,
+     -1.8
+    ]
+   ],
+   "turn": 90
+  },
+  {
+   "name": "ledge jar",
+   "model": "jar",
+   "on": "long ledge",
+   "at": [
+    [
+     -0.508,
+     1.79
+    ],
+    [
+     -0.544,
+     -1.07
+    ],
+    [
+     -0.52,
+     -2.93
+    ]
+   ],
+   "turn": 90
+  },
+  {
+   "name": "ledge canister",
+   "model": "canister",
+   "on": "long ledge",
+   "at": [
+    [
+     -0.508,
+     -0.77
+    ],
+    [
+     -0.544,
+     -3.06
+    ]
+   ],
+   "turn": 90
+  },
+  {
+   "name": "ledge small bowls",
+   "model": "small_bowls",
+   "on": "long ledge",
+   "at": [
+    [
+     -0.532,
+     -1.18
+    ]
+   ],
+   "turn": 90,
+   "holds": 6
+  },
+  {
+   "name": "ledge plates 9",
+   "model": "plates_9",
+   "on": "long ledge",
+   "at": [
+    [
+     -0.508,
+     -0.14
+    ]
+   ],
+   "turn": 90,
+   "holds": 9
+  },
+  {
+   "name": "noodle boiler",
+   "model": "noodle_boiler",
+   "on": "kitchen run",
+   "at": [
+    -2.14,
+    -2.92
+   ],
+   "turn": 90
+  },
+  {
+   "name": "dish rack",
+   "model": "dish_rack",
+   "on": "kitchen run",
+   "at": [
+    -2.12,
+    0.42
+   ],
+   "turn": 90
+  },
+  {
+   "name": "stock pots",
+   "model": "stock_pot",
+   "on": "kitchen run",
+   "at": [
+    -2.12,
+    -2.2
+   ]
+  },
+  {
+   "name": "low pot",
+   "model": "small_pot",
+   "on": "kitchen run",
+   "at": [
+    -2.1,
+    -1.67
+   ],
+   "turn": 100
+  },
+  {
+   "name": "cutting board",
+   "model": "cutting_board",
+   "on": "kitchen run",
+   "at": [
+    -2.08,
+    -0.35
+   ],
+   "turn": 90
+  },
+  {
+   "name": "kitchen bowls",
+   "model": "bowls_10",
+   "on": "kitchen run",
+   "at": [
+    [
+     -2.3,
+     1.12
+    ],
+    [
+     -2.05,
+     1.14
+    ]
+   ],
+   "holds": 10
+  },
+  {
+   "name": "kitchen low bowls",
+   "model": "bowls_7",
+   "on": "kitchen run",
+   "at": [
+    [
+     -2.3,
+     0.86
+    ],
+    [
+     -2.05,
+     0.88
+    ]
+   ],
+   "holds": 7
+  },
+  {
+   "name": "kitchen navy bowls",
+   "model": "bowls_navy",
+   "on": "kitchen run",
+   "at": [
+    -2.3,
+    -0.030000000000000002
+   ],
+   "holds": 6
+  },
+  {
+   "name": "kitchen tins",
+   "model": "canister",
+   "on": "kitchen run",
+   "at": [
+    [
+     -2.36,
+     -0.75
+    ],
+    [
+     -2.36,
+     -0.92
+    ]
+   ],
+   "turn": 90
+  },
+  {
+   "name": "kitchen jars",
+   "model": "jar",
+   "on": "kitchen run",
+   "at": [
+    [
+     -2.36,
+     -1.08
+    ],
+    [
+     -2.23,
+     -0.82
+    ]
+   ],
+   "turn": 90
+  },
+  {
+   "name": "kitchen soy",
+   "model": "soy",
+   "on": "kitchen run",
+   "at": [
+    [
+     -2.38,
+     -1.2
+    ],
+    [
+     -2.3,
+     -1.2
+    ],
+    [
+     -2.22,
+     -1.2
+    ]
+   ],
+   "turn": 90
+  },
+  {
+   "name": "back pots",
+   "model": "stock_pot2",
+   "on": "back run",
+   "at": [
+    [
+     -1.5,
+     -3.88
+    ],
+    [
+     -1,
+     -3.88
+    ]
+   ]
+  },
+  {
+   "name": "shelf bowls 10",
+   "model": "bowls_10",
+   "on": "near shelf",
+   "at": [
+    [
+     -2.3,
+     1.12
+    ],
+    [
+     -2.3,
+     0.9
+    ]
+   ],
+   "turn": 90,
+   "up": 0.163,
+   "holds": 10
+  },
+  {
+   "name": "shelf plates 9",
+   "model": "plates_9",
+   "on": "near shelf",
+   "at": [
+    [
+     -2.3,
+     0.64
+    ]
+   ],
+   "turn": 90,
+   "up": 0.163,
+   "holds": 9
+  },
+  {
+   "name": "shelf bowls 7",
+   "model": "bowls_7",
+   "on": "near shelf",
+   "at": [
+    [
+     -2.3,
+     0.38
+    ],
+    [
+     -2.3,
+     0.16
+    ]
+   ],
+   "turn": 90,
+   "up": 0.163,
+   "holds": 7
+  },
+  {
+   "name": "shelf bowls navy",
+   "model": "bowls_navy",
+   "on": "near shelf",
+   "at": [
+    [
+     -2.3,
+     1.12
+    ],
+    [
+     -2.3,
+     0.88
+    ]
+   ],
+   "turn": 90,
+   "up": 0.543,
+   "holds": 6
+  },
+  {
+   "name": "shelf small bowls",
+   "model": "small_bowls",
+   "on": "near shelf",
+   "at": [
+    [
+     -2.3,
+     0.7
+    ],
+    [
+     -2.3,
+     0.56
+    ]
+   ],
+   "turn": 90,
+   "up": 0.543,
+   "holds": 6
+  },
+  {
+   "name": "shelf canister",
+   "model": "canister",
+   "on": "near shelf",
+   "at": [
+    [
+     -2.3,
+     0.4
+    ],
+    [
+     -2.3,
+     0.24
+    ]
+   ],
+   "turn": 90,
+   "up": 0.543
+  },
+  {
+   "name": "shelf jar",
+   "model": "jar",
+   "on": "near shelf",
+   "at": [
+    [
+     -2.3,
+     0.1
+    ]
+   ],
+   "turn": 90,
+   "up": 0.543
+  },
+  {
+   "name": "back shelf canister",
+   "model": "canister",
+   "on": "back shelf",
+   "at": [
+    [
+     -2.2,
+     -4.03
+    ],
+    [
+     -2.04,
+     -4.03
+    ],
+    [
+     -1.88,
+     -4.03
+    ]
+   ],
+   "up": 0.163
+  },
+  {
+   "name": "back shelf jar",
+   "model": "jar",
+   "on": "back shelf",
+   "at": [
+    [
+     -1.7,
+     -4.03
+    ],
+    [
+     -1.57,
+     -4.03
+    ]
+   ],
+   "up": 0.163
+  },
+  {
+   "name": "back shelf soy",
+   "model": "soy",
+   "on": "back shelf",
+   "at": [
+    [
+     -1.42,
+     -4.03
+    ],
+    [
+     -1.34,
+     -4.03
+    ],
+    [
+     -1.26,
+     -4.03
+    ]
+   ],
+   "up": 0.163
+  },
+  {
+   "name": "back shelf bowls 10",
+   "model": "bowls_10",
+   "on": "back shelf",
+   "at": [
+    [
+     -2.15,
+     -4.03
+    ],
+    [
+     -1.9,
+     -4.03
+    ]
+   ],
+   "up": 0.543,
+   "holds": 10
+  },
+  {
+   "name": "back shelf plates 9",
+   "model": "plates_9",
+   "on": "back shelf",
+   "at": [
+    [
+     -1.6,
+     -4.03
+    ]
+   ],
+   "up": 0.543,
+   "holds": 9
+  },
+  {
+   "name": "back shelf bowls navy",
+   "model": "bowls_navy",
+   "on": "back shelf",
+   "at": [
+    [
+     -1.3,
+     -4.03
+    ]
+   ],
+   "up": 0.543,
+   "holds": 6
+  }
+ ]
+}

@@ -281,6 +281,14 @@ knob  = cyl(0.03, 0.03, segs=40) | rot(90,0,0) | move(0.12,-0.195,0.34) | mat("r
 - `lint[WARN|PART_INTERSECTION]` is harmless when parts are meant to sit in each other.
 - Glass: `transmission=0.9`. `emissive` does not shine in the scene: add `b.light`. Colours are plain, without texture: large wooden or stone faces are better built in code with `K.scan`.
 - A part that moves is a file, or a part, of its own: `K.model(b, 'door', 0, 0, 0, 0, { part: 'leaf' })`. A single part is moved to the middle of its own foot.
+- **A whole room out of Sculta** works, and it came out nearer to its photograph than the same room drawn in `rough.mjs`: 66 kinds of things, 181 in the room, 1.15 million triangles ([picture](shots/ramen-counter-sculta.jpg), [room and 12 of the models](examples/ramen-counter-sculta)). What it needs:
+  - One file for each kind of thing, 5 to 60 parts in it. Screws, seams, feet, handles, valves and labels make the difference, not finer round parts. Draw everything with the front to -y and turn it in room.json: `"turn": 90` looks to the right, `-90` to the left.
+  - Wood and stone still come from the scans: `"is": { "#a56e2e": "varnished wood" }` with the colour written in `mat(...)`. Lamps, people and the view outside do not come from Sculta.
+  - In room.json: `"up": 0.17` puts a thing on a lower board of a shelf model, `"top": 0.88` on a counter model with a tap says where its board is, `"holds": 9` says that one model is a stack of nine, `"lining": true` belongs to panels, tiles and pipes on a wall that others stand before.
+  - Stacks are ONE model (ten bowls, 0.5 to 9 thousand triangles). Fine writing and noodles cost most: 7 to 32 thousand.
+  - Noodles, cables, straw: many `tube()` along arcs round centres that lie a little off the middle. Points at least 2 r apart, no bend tighter than 3 r, otherwise it refuses.
+  - `text3d` writes Latin letters only. Japanese or Chinese: `"kit": "picture"` with `"letters": "brush"`, or the outlines of a font as `extrude2d(..., holes=[...])`.
+  - `inst()` takes the material from its first shape: write `inst(shape | mat(...), at=[...])`. `rot()` turns round the zero point: first `rot`, then `move`. `pipe`, `cyl` and `box` are centred on z unless you give `z0=0`.
 - Do you have Sculta as an MCP server? Use it to try things out, but save the script in `models/` and make the model with `npm run sculta`, so that it is kept and can be changed.
 
 ## Objects out of a photograph: npm run photo3d

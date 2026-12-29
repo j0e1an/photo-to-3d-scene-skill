@@ -1,0 +1,6 @@
+top = box(5.2,0.355,0.052,at=(0,0,1.134)) | bevel("all",0.011,segs=3) | mat("honey", color=(0.64706,0.43137,0.18039), roughness=0.22, metallic=0)
+core = box(5.180,0.25,1.1,at=(0,0.02,0.555)) | mat("dark", color=(0.22745,0.14510,0.10196), roughness=0.4, metallic=0)
+front = box(0.1879,0.018,1.02) | bevel("vertical",0.003,segs=1) | array(27,(0.1919,0,0)) | move(-2.4941,-0.1120,0.5850) | mat("apron", color=(0.52941,0.32157,0.14118), roughness=0.3, metallic=0)
+rail = box(5.190,0.03,0.05,at=(0,-0.115,1.083)) | bevel("all",0.005,segs=2) | mat("dark", color=(0.22745,0.14510,0.10196), roughness=0.4, metallic=0)
+skirt = box(5.190,0.026,0.07,at=(0,-0.118,0.035)) | bevel("all",0.004,segs=1) | mat("dark", color=(0.22745,0.14510,0.10196), roughness=0.4, metallic=0)
+back = box(5.180,0.006,1.06,at=(0,0.149,0.56)) | mat("sheet", color=(0.68235,0.70196,0.71373), roughness=0.34, metallic=1)

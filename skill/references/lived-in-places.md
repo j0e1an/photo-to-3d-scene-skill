@@ -15,6 +15,10 @@ Everything here was built with `room.json`, `rough.mjs` and thirty lines in `src
 7. **Small things in number**, in groups, on every surface: `"kit": "small"`, `shelf`, `rail`, `papers`. Notices on the front of the counter: `"kit": "picture"` with `at`, `y` and `face`.
 8. **Writing like there.** A name written with a brush: `"letters": "brush"`, a wooden board: `"wood": true`.
 
+The same shop once more, every object built with Sculta ([room and 12 of its models](examples/ramen-counter-sculta), [how](engine-guide.md#models-built-with-sculta)). The camera stands where the photographer stood, and that helped as much as the better objects:
+
+![The same counter, every object built with Sculta](shots/ramen-counter-sculta.jpg)
+
 ## In which order
 
 1. The room, the large pieces and the camera. `node scripts/room.mjs --check` until it passes.
