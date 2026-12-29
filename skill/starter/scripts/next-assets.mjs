@@ -138,6 +138,12 @@ const like = result('like'), likeNow = Object.values(like?.made ?? {}).filter((v
 if (rounds.length < 3) {
   if (!polish) writeFileSync('POLISH.md', '# What I saw in the pictures and changed\n\n- Round 1. Wrong or empty: ___ Changed: ___\n- Round 2. Wrong or empty: ___ Changed: ___\n- Round 3. Wrong or empty: ___ Changed: ___\n')
   const n = rounds.length + 1
+  const sign = JSON.parse(plan).things?.find((t) => t.signature && !t.model && !t.kit && !t.count && !eyes?.(`build-${t.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`))
+  if (eyes && n === 1 && sign) say(`5 of 7: first the thing everybody knows this place by: ${sign.name}`, `
+It is only a rough drawing yet, and everybody looks at it. Let ONE helper build it as a model of its own:
+  npm run fresh -- build "${sign.name}" ${real()[0] ?? 'refs/NN.jpg'} --with=sculta --size="${(sign.size ?? []).join(' x ')} m"      (the photograph that shows it best; or --with=photo3d when it stands free in the photograph)
+Another helper judges it:  npm run fresh -- object "${sign.name}" <picture of the model> <photograph>
+Then put its "model" into room.json instead of the drawing.`)
   const many = '01 02 03 04' + (/"below"/.test(plan) ? ' 05 06 07 08' : '')
   if (eyes && eyes('room')?.round !== n) say(`5 of 7: fresh eyes, round ${n} of 3`, `
 Do not look for faults yourself yet: you know what everything is meant to be.

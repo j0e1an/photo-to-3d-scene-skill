@@ -49,7 +49,7 @@ Things without a model or kit get a "size" and a clear name: the construction dr
   },
   light: {
     who: 'one for LIGHT', files: ['room.json', 'src/scene.ts', 'src/config.ts'],
-    task: `Only light: in room.json "when", "lamps", "downlights", "outside" and lamps among the things; in src/scene.ts, function ownPieces, K.downlight and K.lightPanel; in src/config.ts only LEVELS (LEVELS.sign = how strongly signs glow: 0.2 to 0.4 for a painted board, 1 for a lit box) and KEY. How it works: the skill folder, references/light-and-water.md. Every light has a lamp one can see. Take number, place and warmth of the lamps from the photographs; often two kinds: warm over people, cool over work. Something is brightest and catches the eye, corners are darker, nothing is burnt out or black. A sign that must be read needs a lamp of its own. Move nothing, change no material.`,
+    task: `Only light: in room.json "when", "lamps", "downlights", "outside" and lamps among the things; in src/scene.ts, function ownPieces, K.downlight and K.lightPanel; in src/config.ts only LEVELS (LEVELS.sign = how strongly signs glow: 0.2 to 0.4 for a painted board, 1 for a lit box) and KEY. How it works: guides/light-and-water.md. Every light has a lamp one can see. Take number, place and warmth of the lamps from the photographs; often two kinds: warm over people, cool over work. Something is brightest and catches the eye, corners are darker, nothing is burnt out or black. A sign that must be read needs a lamp of its own. Move nothing, change no material.`,
     done: 'npm run room   says PASS. OPEN shots/01-hero-day.png beside the photograph: brightness, warmth, shadows.',
   },
 }

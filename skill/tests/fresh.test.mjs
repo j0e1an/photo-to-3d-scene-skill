@@ -49,3 +49,11 @@ test('who changes a file that is not its part is named; a silent helper is no an
 test('helpers start no helpers', (t) => {
   const { d } = project(t, 'subagent'), p = spawnSync(process.execPath, ['scripts/fresh.mjs', 'facts'], { cwd: d, encoding: 'utf8', env: { ...process.env, FRESH_HELPER: '1' } }); assert.match(p.stderr, /You are a helper yourself/)
 })
+test('the guides a helper reads are inside of the project and up to date', () => {
+  for (const f of ['light-and-water.md', 'engine-guide.md']) assert.equal(readFileSync(starter + 'guides/' + f, 'utf8'), readFileSync(new URL('../references/' + f, import.meta.url), 'utf8'), `copy references/${f} to starter/guides/`)
+})
+test('a helper that hangs is ended, with everything it started', { skip: process.platform === 'win32' }, (t) => {
+  const { d } = project(t, 'pi', 'echo "{}"; exec sleep 60'), t0 = Date.now()
+  const p = spawnSync(process.execPath, ['scripts/fresh.mjs', 'light'], { cwd: d, encoding: 'utf8', env: { ...process.env, FRESH_QUIET: '2', PATH: join(d, 'bin') + ':' + process.env.PATH } })
+  assert.match(p.stdout + p.stderr, /start the same helper again[\s\S]*no answer in time/); assert.ok(Date.now() - t0 < 20000)
+})

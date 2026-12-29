@@ -501,8 +501,10 @@ const viewsOf = (lv, first) => {
     // the camera stays where it was, or one cannot compare two pictures
     was = (() => { try { const s = readFileSync('src/room.ts', 'utf8'), c = JSON.parse(s.match(/^\/\/ camera (.*)$/m)[1]); return !lv && !(r.things ?? []).some((t) => t.kit === 'gates') && c.size === JSON.stringify(r.size) && !first && worth([c.hero.pos[0], c.hero.pos[2]], [c.hero.look[0], c.hero.look[2]]) > seen[0].s * 0.8 && free.some((p) => Math.hypot(p[0] - c.hero.pos[0], p[1] - c.hero.pos[2]) < 0.2) ? c.hero : null } catch { return null } })(),
     hero = first ? { name: 'Room', fov: 50, ...first } : was ?? view(lv ? 'Floor below' : 'Room', seen[0]),
+    // the views of room.json count too: the free cameras show something else
+    given = Object.values(r.views ?? {}).filter((v) => (v.level === 'below' ? 1 : 0) === lv && Array.isArray(v.at) && Array.isArray(v.look)).map((v) => { const d = Math.hypot(v.look[0] - v.at[0], v.look[1] - v.at[1]) || 1; return { pos: [v.at[0], 0, v.at[1]], look: [v.at[0] + (3 * (v.look[0] - v.at[0])) / d, 0, v.at[1] + (3 * (v.look[1] - v.at[1])) / d] } }),
     apart = (list) => seen.map((q) => ({ ...q, s: q.s * Math.min(1, Math.min(...list.map((v) => Math.hypot(v.pos[0] - q.p[0], v.pos[2] - q.p[1]) + 1.2 * Math.hypot(...[0, 2].map((k, i) => (v.look[k] - v.pos[k]) / 3 - (q.look[i] - q.p[i]) / 3)))) / (large ? 9 : 3.2)) })).sort((a, b) => b.s - a.s)[0],
-    other = view(lv ? 'Floor below, other side' : 'Other side', apart([hero])), side = view('From the side', apart([hero, other]))
+    other = view(lv ? 'Floor below, other side' : 'Other side', apart([hero, ...given])), side = view('From the side', apart([hero, other, ...given]))
   return { hero, other, side, middle: free.reduce((a, p) => (Math.hypot(...p) < Math.hypot(...a) ? p : a), free[0] ?? [0, 0]) }
 }
 const upper = viewsOf(0, r.camera ?? null), hero = upper.hero, low = B ? viewsOf(1) : null, f0 = flights[0],
@@ -521,24 +523,28 @@ if (gate) {
 // the gates are what one recognizes a station by: the first picture
 if (gate && !r.camera) { const g = views.gates; views.gates = { ...views.hero, name: 'Hall' }; views.hero = { ...g, name: 'Room' } }
 if (f0 && low && !at(gos[1], f0.x, f0.z1 + f0.d * 3)) delete views.up
-/** how much of the width of a picture (16:9) tall things close to the camera hide */
-function hiddenBy(lv, p, look, fov) {
+/** how much of a picture (16:9) things close to the camera hide. Its lowest third does not count: a counter or table may begin there */
+function hiddenBy(lv, p, look, fov, eye = 1.5, lookAt = 1.3) {
   const up = baseOf(lv), a = Math.atan2(look[0] - p[0], look[1] - p[1]), wide = Math.atan((Math.tan((fov * Math.PI) / 360) * 16) / 9), names = new Map(), N = 41,
-    tall = T.filter((q) => q.lv === lv && !['mosaic', 'picture'].includes(q.t.kit)).map((q) => ({ ...box(q), n: q.name })).filter((b) => b.y1 - up > 1.75 && b.y0 - up < 1.2)
+    tall = T.filter((q) => q.lv === lv && !['mosaic', 'picture'].includes(q.t.kit)).map((q) => ({ ...box(q), n: q.name })).filter((b) => b.y1 - up > 0.9)
       .concat(lv ? flights.map((f) => ({ n: 'the ' + f.kind, x0: f.x - f.w / 2 - SIDE, x1: f.x + f.w / 2 + SIDE, z0: Math.min(f.z0, f.z1), z1: Math.max(f.z0, f.z1), f })) : [])
       .concat([{ n: 'the left wall', x0: -W - 1, x1: -W, z0: -L, z1: L }, { n: 'the right wall', x0: W, x1: W + 1, z0: -L, z1: L }, { n: 'the back wall', x0: -W, x1: W, z0: -L - 1, z1: -L }, { n: 'the front wall', x0: -W, x1: W, z0: L, z1: L + 1 }])
+  const high = Math.tan((fov * Math.PI) / 360), pitch = Math.atan2(lookAt - eye, Math.hypot(look[0] - p[0], look[1] - p[1])), ROWS = 9
   let n = 0
-  for (let k = 0; k < N; k++) {
+  for (let k = 0; k < N; k++) for (let j = 0; j < ROWS; j++) {
+    const rise = Math.tan(pitch + Math.atan(high * (1 - (j / (ROWS - 1)) * 1.33)))
     const s = (k / (N - 1)) * 2 - 1, t = a + Math.atan(s * Math.tan(wide)), dx = Math.sin(t) || 1e-6, dz = Math.cos(t) || 1e-6
     let hit = null
     for (const b of tall) { const u = [(b.x0 - p[0]) / dx, (b.x1 - p[0]) / dx].sort((m, o) => m - o), w = [(b.z0 - p[1]) / dz, (b.z1 - p[1]) / dz].sort((m, o) => m - o)
       let near = Math.max(u[0], w[0], 0)
       // stairs are low at their foot: only where they are higher than the eyes they hide something
       if (b.f) while (near < Math.min(u[1], w[1]) && D * (1 - Math.abs(p[1] + dz * near - b.f.z0) / Math.abs(b.f.z1 - b.f.z0)) < 1.7) near += 0.1
+      // does the ray pass above or below it?
+      if (b.y1 !== undefined) { const y = up + eye + rise * near; if (y > b.y1 || y < b.y0) continue }
       if (near <= Math.min(u[1], w[1]) && Math.min(u[1], w[1]) > 0 && near < (4 * W * L > 150 ? 2.5 : 1) && (!hit || near < hit.near)) hit = { near, n: b.n } }
     if (hit) { n++; names.set(hit.n, (names.get(hit.n) ?? 0) + 1) }
   }
-  return { part: n / N, names: [...names].sort((x, y) => y[1] - x[1]).slice(0, 2).map(([m]) => m) }
+  return { part: n / N / ROWS, names: [...names].sort((x, y) => y[1] - x[1]).slice(0, 2).map(([m]) => m) }
 }
 for (const p of r.photos ?? []) if (!existsSync(`refs/${p.photo}.jpg`) || ![p.at, p.look].every((q) => Array.isArray(q) && q.length === 2 && q.every(num))) stop(`photos: needs "photo": "24" (refs/24.jpg), "at": [x, z] and "look": [x, z]: ${JSON.stringify(p)}`)
 const covered = []
@@ -551,10 +557,10 @@ for (const [k, v] of Object.entries(r.views ?? {})) {
   const own0 = v.photo !== undefined && !existsSync(`refs/${v.photo}.jpg`) && `views "${k}": refs/${v.photo}.jpg does not exist ("photo": "22")`
   if (own0) stop(own0)
   // is the picture hidden behind something close by?
-  const lens = Math.min(80, v.fov ?? 60), cover = hiddenBy(lv ? 1 : 0, v.at, v.look, lens)
+  const lens = Math.min(80, v.fov ?? 60), cover = hiddenBy(lv ? 1 : 0, v.at, v.look, lens, v.eye, v.lookAt)
   if (cover.part > 0.3) {
     let best = null
-    for (let i = -8; i <= 8; i++) for (let j = -8; j <= 8; j++) { const p = [+(v.at[0] + i * 0.5).toFixed(1), +(v.at[1] + j * 0.5).toFixed(1)], far = Math.hypot(i, j) * 0.5; if (!at(gos[lv ? 1 : 0], ...p) || (best && far >= best.far)) continue; if (hiddenBy(lv ? 1 : 0, p, v.look, lens).part < 0.12) best = { p, far } }
+    for (let i = -8; i <= 8; i++) for (let j = -8; j <= 8; j++) { const p = [+(v.at[0] + i * 0.5).toFixed(1), +(v.at[1] + j * 0.5).toFixed(1)], far = Math.hypot(i, j) * 0.5; if (!at(gos[lv ? 1 : 0], ...p) || (best && far >= best.far)) continue; if (hiddenBy(lv ? 1 : 0, p, v.look, lens, v.eye, v.lookAt).part < 0.12) best = { p, far } }
     covered.push(`views "${k}": ${Math.round(cover.part * 100)} % of the picture is hidden behind ${cover.names.join(', ')} close to the camera. ${best ? `Free is "at": [${best.p.join(', ')}] with the same "look"` : 'Stand somewhere else, or look another way'}`)
   }
   const own = { name: was.name, pos: [v.at[0], +(up + (v.eye ?? 1.5)).toFixed(2), v.at[1]], look: [v.look[0], +(up + (v.lookAt ?? 1.3)).toFixed(2), v.look[1]], fov: Math.min(80, v.fov ?? 60) }

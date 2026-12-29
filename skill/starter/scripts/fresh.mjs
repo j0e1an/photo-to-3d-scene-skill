@@ -96,7 +96,7 @@ Last line:  Mark: N of 10   (10 = I take it for the real thing)`
 Folder: ${process.cwd()}
 ${list(show, 1)}   = photographs of the real thing. OPEN them.
 Size: ${flag('size') ?? 'work it out:  npm run size -- "' + name + '"'}
-Way: ${way}. ${way === 'photo3d' ? `npm run photo3d -- "${name}" --photo=${pics[0]}   and do what it says` : `The file is models/${id}.${way === 'cad' ? 'cad.mjs' : 'sculta'} , built with  npm run ${way} -- ${id} .  The words:  npm run ${way}${way === 'sculta' ? ' -- --help-language' : ''}`}   (section "${SECTION[way]}" in the skill folder, references/engine-guide.md)
+Way: ${way}. ${way === 'photo3d' ? `npm run photo3d -- "${name}" --photo=${pics[0]}   and do what it says` : `The file is models/${id}.${way === 'cad' ? 'cad.mjs' : 'sculta'} , built with  npm run ${way} -- ${id} .  The words:  npm run ${way}${way === 'sculta' ? ' -- --help-language' : ''}`}   (section "${SECTION[way]}" in guides/engine-guide.md)
 1. Write down the parts you see and their sizes as a share of the whole height.
 2. FIRST outline and proportions, with few large parts. OPEN the picture the tool makes and compare it with the photograph from the same side. Go on only when the outline agrees.
 3. Then the small parts: joints, handles, screws, feet, labels. Every part touches another one.
@@ -105,6 +105,7 @@ Way: ${way}. ${way === 'photo3d' ? `npm run photo3d -- "${name}" --photo=${pics[
 At the end say in 5 lines: the file, the size, what is good, what is not good yet, and the path of the picture.`
 }
 const guard = () => Object.fromEntries(['room.json', 'rough.mjs', 'CHOICE.md', 'FACTS.md', 'POLISH.md', 'map.json', ...readdirSync('src').filter((f) => f.endsWith('.ts')).map((f) => 'src/' + f), ...readdirSync('scripts').map((f) => 'scripts/' + f).filter((f) => /\.(mjs|ts)$/.test(f))].filter((f) => existsSync(f)).map((f) => [f, createHash('sha256').update(readFileSync(f)).digest('hex')])), before = guard()
+if (tools) text += `\n\nEverything you need is inside of ${process.cwd()} . Never search the whole disk (no  find / ): it takes an hour.`
 if (!tools) text += `\n\nDo not change any file${who === 'subagent' ? `, except your answer: write it into fresh/${k}.txt` : ''}.`
 else if (who === 'subagent') text += `\nWrite these lines into fresh/${k}.txt .`
 rmSync(`fresh/${k}.txt`, { force: true })
@@ -117,7 +118,7 @@ It must not know what you did or what you think of it. Its answer comes into fre
 // Pi takes files with @, the others get the task through the standard input and open the pictures themselves
 const pi = cmd[0] === 'pi', a = pi ? [...cmd.slice(1), '-p', '--mode', 'json', '--no-session', '-ns', ...(tools ? [] : ['-nt']), `@fresh/${k}.md`, ...show.map((p) => '@' + p)] : cmd[0] === 'codex' ? ['exec', ...cmd.slice(1).filter((x) => x !== 'exec'), ...show.flatMap((p) => ['-i', p]), '-'] : cmd[0] === 'opencode' ? ['run', ...cmd.slice(1).filter((x) => x !== 'run')] : [...cmd.slice(1).filter((x) => x !== '-p'), '-p'],
   odd = a.find((x) => !/^[\w.:/=@ -]+$/.test(x)); if (odd) stop(`"${odd}": a file name with signs that a shell could misunderstand. Rename it: letters, digits, - and _`)
-const win = process.platform === 'win32', t0 = Date.now(), most = (tools ? 25 : 5) * 60000
+const win = process.platform === 'win32', t0 = Date.now(), most = (tools ? 25 : 5) * 60000, quiet = (+process.env.FRESH_QUIET || (tools ? 540 : 240)) * 1000
 console.log(`A helper with an empty memory looks at it${tools ? ' (it builds: up to 25 minutes, long timeout)' : ' (about 20 seconds to 2 minutes)'} ...`)
 const p = spawn(win ? [cmd[0], ...a.map((x) => `"${x}"`)].join(' ') : cmd[0], win ? [] : a, { shell: win, env: { ...process.env, FRESH_HELPER: '1' }, stdio: ['pipe', 'pipe', 'pipe'] })
 let out = '', err = '', late = false
@@ -139,13 +140,19 @@ const event = (line) => {
 }
 p.stdout.setEncoding('utf8'); p.stderr.setEncoding('utf8')
 p.stdout.on('data', (d) => { if (!pi) { out += d; live(d.trimEnd()); return } const a = (rest_ + d).split('\n'); rest_ = a.pop(); a.forEach(event) }); p.stderr.on('data', (d) => (err += d)); p.stdin.on('error', () => {}); p.stdin.end(pi ? '' : text)
-const clock = setTimeout(() => { late = true; p.kill() }, most)
+// Windows: ending the shell alone leaves the helper and its commands running, and this program would wait for them for ever
+const end = () => { late = true; if (win) spawn('taskkill', ['/PID', String(p.pid), '/T', '/F'], { stdio: 'ignore' }); else p.kill(); setTimeout(() => p.emit('close', 1), 5000).unref() }
+let heard = Date.now(), done = false; p.stdout.on('data', () => (heard = Date.now()))
+const clock = setInterval(() => { if (!late && (Date.now() - t0 > most || (pi && Date.now() - heard > quiet))) { live(`          no sign of life or too long: stopped`); end() } }, 2000)
 p.on('error', (e) => stop(`${cmd[0]} did not start (${e.message}). Correct the line "Helper" in CHOICE.md, or write none`))
 p.on('close', (code) => {
-  clearTimeout(clock)
+  if (done) return
+  done = true
+  clearInterval(clock)
   if (pi && rest_) event(rest_)
   live(`===== ${clockNow()}  ${k} finished after ${Math.round((Date.now() - t0) / 1000)} s =====`)
-  if (late || code || out.trim().length < 120) stop(`the helper gave no answer${late ? ' in time' : ` (end code ${code})`}. It said: ${(err + ' ' + out).trim().slice(-600) || 'nothing'}\nTry the command by hand. If it cannot work here, write none behind "Helper" in CHOICE.md.`)
+  if (late && tools) console.log('What it changed up to then stays. Look at the files, then start the same helper again: it goes on from there.')
+  if (late || code || out.trim().length < 120) stop(`the helper gave no answer${late ? ' in time' : ` (end code ${code})`}. It said: ${(err + ' ' + out).trim().slice(-600) || 'nothing'}\n${late ? 'It got stuck. Start the same command once more.' : 'Try the command by hand. If it cannot work here, write none behind "Helper" in CHOICE.md.'}`)
   writeFileSync(`fresh/${k}.txt`, out.trim() + '\n')
   // written by the tools themselves (npm run room, cad, find): nobody's fault
   const after = guard(), mine = ROLES[kind]?.files ?? [], strange = [...new Set([...Object.keys(before), ...Object.keys(after)])].filter((f) => before[f] !== after[f] && !mine.includes(f) && !/^src\/(?!scene|config|objects)/.test(f))
