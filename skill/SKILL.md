@@ -77,6 +77,27 @@ For each **large** thing: one clear picture of it (from the photograph, or cut o
 
 Resolve conflicts using original views, measured dimensions and the user’s explicit changes. A generated side is one possible design.
 
+### You lead, a team builds
+
+You are the one who LEADS: you talk with the user, keep their wishes, choose the photographs, start the helpers, check their work and decide. Each part is done by a helper with an **empty memory** who gets only what this part needs. `npm run next` says whose turn it is; `npm run fresh` writes the task and starts the helper. Who can help stands in CHOICE.md, line "Helper": `subagent`, a command like `pi --provider X --model Y`, or `none` (then you do every part yourself, one after the other).
+
+| Part | Command | What this helper does | May change |
+| --- | --- | --- | --- |
+| Counting | `npm run fresh -- facts` | says what the photographs show, without knowing your list | nothing |
+| Models | `npm run fresh -- build "<name>" refs/07.jpg --with=sculta` | builds this ONE thing; two or three may work at once | its own file |
+| Judge of a model | `npm run fresh -- object "<name>" <its picture> refs/07.jpg` | 6 worst faults and a mark | nothing |
+| Planning | `npm run fresh -- plan` | size, openings, camera, large things | `room.json` |
+| Construction | `npm run fresh -- construct` | draws what has no model, materials | `rough.mjs`, materials in `room.json` |
+| Placement | `npm run fresh -- place` | directions, small things, signs, people | `room.json` |
+| Light | `npm run fresh -- light` | lamps, warmth, brightness | `room.json`, `src/scene.ts` |
+| Judge of the room | `npm run fresh -- room` | 8 worst faults, every round | nothing |
+| First visitor | `npm run fresh -- final` | what one believes and what not; goes into your report | nothing |
+
+- **Only one at a time works on the room** (plan, construct, place, light): they share `room.json`. Models and judges may run beside them.
+- In a round of improving, start only the parts that have faults. Each gets the list of the judge by itself.
+- **Never tell a helper what you did or hope to hear, and never write its answer yourself.** A judge can be wrong: look at each fault in the picture before it is repaired.
+- A helper starts no helpers of its own.
+
 ### Each model by a helper with fresh eyes
 
 **Let a subagent build each model that has to be built**, and let another one judge it. Whoever builds five things in one long conversation gets careless with the last ones and no longer sees the faults of their own work: a model called its sewing machine finished; the same model with an empty memory saw at once that a ball floated in the air and the arm was missing.
@@ -84,7 +105,7 @@ Resolve conflicts using original views, measured dimensions and the user’s exp
 - **One helper, one thing.** Tell it only: the name, the real size, the photograph(s) to open, the way to build (`npm run sculta`, `cad`, `photo3d`), the project folder, and "read the section about this command in references/engine-guide.md". Not the story of the room. First the outline and the proportions, then the small parts.
 - **Another helper judges.** It gets the picture of the model and the photograph, not who built it nor what was tried: "Name the 6 worst faults, the worst first: outline, proportions, missing parts, parts that touch nothing. Then a mark from 0 to 10." Give the faults to a NEW builder together with the file. Up to three rounds; stop when the mark no longer rises.
 - **You** keep the plan, open the final picture yourself and place the thing. Two or three helpers at the same time are fine: every model is a file of its own, and the list of models can be written by several.
-- **No tool for subagents?** Your own program can usually be started once more from the shell, for example `pi -p --no-session "@task.txt"`, `claude -p "..."`, `codex exec "..."`; pictures for Pi: `pi -p --no-session "@model.png" "@photo.jpg" "Name the 6 worst faults ..."` (with the quotes, PowerShell needs them). Take the same model and settings as yours (for Pi `--provider` and `--model`).
+- **No tool for subagents?** `npm run fresh` starts your own program once more. By hand: `pi -p --no-session "@task.txt"`, `claude -p "..."`, `codex exec "..."`; pictures for Pi: `pi -p --no-session "@model.png" "@photo.jpg" "Name the 6 worst faults ..."` (with the quotes, PowerShell needs them). Take the same model and settings as yours (for Pi `--provider` and `--model`).
 - **Not possible at all?** One thing after the other, notes in a file, and judge it by the picture and the photograph only, as if a stranger had built it.
 
 Not needed for things that are downloaded, for ready pieces (`"kit"`), or for small things made in groups.

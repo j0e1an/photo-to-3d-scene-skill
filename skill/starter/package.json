@@ -31,6 +31,7 @@
     "learn": "node scripts/learn.mjs",
     "measure": "node scripts/measure.mjs",
     "like": "node scripts/like.mjs",
+    "fresh": "node scripts/fresh.mjs",
     "map": "node scripts/map.mjs",
     "tones": "node scripts/tones.mjs",
     "find": "node scripts/find.mjs",

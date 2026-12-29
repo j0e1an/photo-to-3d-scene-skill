@@ -5,13 +5,16 @@ import { layoutFirst, role, usable } from './evidence.mjs'
 import { existsSync, readFileSync, readdirSync, copyFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { record, result } from './status.mjs'
 import { changedTools } from './tools.mjs'
+import { helper } from './helpers.mjs'
 import { needText } from './facts.mjs'
 import { cadId } from './cad-start.mjs'
 import { bySculta, flat as thinThing, itemPicture, mainThings, missingSides, slug, thorough } from './items.mjs'
 
 const read = f => (existsSync(f) ? readFileSync(f, 'utf8').replace(/\r\n/g, '\n') : ''), blanks = t => (t.match(/___/g) ?? []).length
 let lead = '' // set as soon as the main picture is painted
-const say = (title, text) => { console.log(`\nSTEP ${title}\n${lead}\n${text.trim()}\n\nWhen this is done, run "npm run next" again. Do not start with a later step. This command is your only list: keep none of your own, also after your memory was summarized.`); process.exit(0) }
+/** where a helper with an empty memory helps in the nine steps */
+const freshEyes = title => helper() === 'none' ? '' : /^3 of 9/.test(title) ? '\n\nFRESH EYES: npm run fresh -- facts   A helper who does not know your list counts what the photographs show. Add what you missed.' : /^6 of 9.*(make|improve) ONE/.test(title) ? '\n\nFRESH EYES: npm run fresh -- build "<name>" <photograph> --with=cad   lets a new helper build this one thing.' : /^6 of 9: judge/.test(title) ? '\n\nFRESH EYES: npm run fresh -- object "<name>" <picture of the model> <photograph>   Another helper judges it, not you.' : /^8 of 9: (compare|turn|the main)/.test(title) ? '\n\nFRESH EYES: after npm run try, before you write down anything:  npm run fresh -- room   A stranger names the 8 worst faults. Repair these first.' : /^9 of 9/.test(title) ? '\n\nFRESH EYES: npm run fresh -- final   What the first visitor says goes into your report.' : ''
+const say = (title, text) => { console.log(`\nSTEP ${title}\n${lead}\n${text.trim()}${freshEyes(title)}\n\nWhen this is done, run "npm run next" again. Do not start with a later step. This command is your only list: keep none of your own, also after your memory was summarized.`); process.exit(0) }
 const candidates = existsSync('refs') ? readdirSync('refs').filter(f => /^\d+\.jpg$/.test(f)) : []
 const photos = candidates.filter(f => usable(f.slice(0, -4)))
 const scenes = photos.filter(f => usable(f.slice(0, -4), true)).map(f => f.slice(0, -4))

@@ -5,6 +5,7 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { readAssets } from './asset-list.mjs'
 import { readMap } from './mapped.mjs'
 import { FORM, counted, fact, items, measured } from './known.mjs'
+import { answer, command, helper, real, ROLES, rounds as roundsDone } from './helpers.mjs'
 import { look, result } from './status.mjs'
 import { changedTools } from './tools.mjs'
 
@@ -24,6 +25,13 @@ No picture: ask once, in their language: "Do you have a picture of a room you li
 Only if they said already that they have none, or that they cannot answer: do not ask.
 Write their words into CHOICE.md, line "Asked for own photographs", and fill in the line "Wishes": every thing and property they named, separated by ;`)
 if (open('Wishes')) say('1 of 7: the wishes', `Fill in the line "Wishes" in CHOICE.md: every thing and every property the user named, separated by ;   Each one must be in the room at the end.`)
+
+const who = helper(), eyes = who === 'none' ? null : (k) => answer(k), said = (k, n = 1800) => { const t = eyes?.(k)?.text; return t ? (t.length > n ? t.slice(0, n) + ' ... (all of it: fresh/' + k + '.txt)' : t) : '' }
+if (!who || (who !== 'none' && who !== 'subagent' && !command(who))) say('1 of 7: who looks with fresh eyes?', `
+Whoever has worked on a room for an hour no longer sees its faults. In several steps a helper with an EMPTY memory looks at the pictures; it takes 20 seconds. Fill in the line "- Helper: " in CHOICE.md (add it if it is missing):
+  subagent                               you have a tool that starts a subagent
+  pi --provider <yours> --model <yours>  you are Pi, or another program that can be started from the shell: pi, claude, codex, gemini, opencode. Your own provider and model
+  none                                   neither is possible. Then you look yourself, as if a stranger had made it${who ? `\nNow it says "${who}": that cannot be started.` : ''}`)
 
 const own = existsSync('refs/mine') && readdirSync('refs/mine').some((f) => !f.startsWith('.'))
 if (!own && !existsSync('refs/sheet.jpg')) say('2 of 7: see how such a room looks', `
@@ -82,9 +90,12 @@ ${existsSync('refs/plan.jpg') ? '' : `First its official map or floor plan:  npm
 3. npm run map        OPEN refs/map-room.jpg: it gives x and z in metres for room.json. npm run room compares them.
 There really is no map (three searches): write into FACTS.md  - Map: not possible: <what you searched>${M?.wrong.length ? '\nStill wrong: ' + M.wrong.join(' | ') : ''}`)
 }
+if (eyes && real().length && !eyes('facts')) say('2 of 7: fresh eyes count', `
+Run:  npm run fresh -- facts      A helper who does not know your list looks at the photographs (${real().join(', ')}) and says what is there and how many.
+Then compare: what it saw and you did not belongs into ${PUBLIC ? 'FACTS.md, line "Counted" or "Always there"' : 'the list of things of step 3'}. You disagree? OPEN the photograph again, the photograph decides.`)
 const HALL = /station|metro|subway|mtr|airport|terminal|mall|shop|store|hall|lobby|concourse|platform|two (floors|levels|storeys)|駅|站/i.test(line('Wishes')), found = result('find'), A = readAssets(), models = Object.keys(A.MODELS).length
 if (!found?.offline && ((found?.searches ?? []).filter((s) => s.startsWith('model')).length < (HALL ? 6 : 10) || models < (HALL ? 2 : 5))) say('3 of 7: take finished things', `${HALL ? '\nA station, shop or hall: signs, posters, screens, ticket gates and machines, shop fronts, service counters, railings, columns, trains, platform doors, stairs and escalators are READY ("kit" in room.json, step 4). Do not search or draw those. Search here only for the rest: benches, bins, plants, extinguishers, clocks, trolleys, vending machines. Visitors: run once  npm run people -- stand 8  and write "people": { "here": 8, "below": 10 } into room.json, they are placed by themselves.\n' : ''}
-List the 12 to 25 things of this room: the large ones, the lamps, and what makes it lived in (plants, bowls, books, kitchen things, pictures). Search ALL of them, several in one command:
+${said('facts') ? 'What fresh eyes saw in the photographs is in fresh/facts.txt: use it for the list.\n' : ''}List the 12 to 25 things of this room: the large ones, the lamps, and what makes it lived in (plants, bowls, books, kitchen things, pictures). Search ALL of them, several in one command:
   npm run find -- model "bar stool" "dining table" "pendant light" "plant" "bowl" "kettle"      (one or two common words each; ${(found?.searches ?? []).filter((s) => s.startsWith('model')).length} searches so far, 10 or more are needed)
 OPEN downloads/sheet.jpg after each command. Take what fits together in ONE style and age; nothing worn or antique in a modern room. The size is printed: does it fit?
   npm run add -- model <id> <id> <id>        all at once; ${models} so far
@@ -94,9 +105,17 @@ Machines and other things that are not round: one photograph does not show how d
   npm run refs -- "rubber plant in pot white background"      OPEN refs/sheet.jpg, choose a photograph with the WHOLE thing from the side on a quiet background, for example 07
   npm run evidence -- 07=detail      then   npm run photo3d -- "rubber plant" --photo=refs/07.jpg      and do what it says until PASS. Its model has the id  rubber_plant
 Several things: name them all in one photo3d command, then  npm run photo3d -- --all
-Nothing fitting for another thing after two words? You draw it in step 4. Fitted cabinets, wardrobes, sinks, ovens, fridges, taps, hoods: do not search long, rough.mjs has them ready.`)
+${eyes ? `A thing that has to be BUILT (machine, instrument, vehicle, furniture without a scan): one new helper for each, it sees nothing but this thing:  npm run fresh -- build "<name>" refs/NN.jpg --with=cad   (or sculta, photo3d; long timeout)
+  Then another one judges it:  npm run fresh -- object "<name>" <picture of the model> refs/NN.jpg      and a new builder repairs it, up to three times, as long as the mark rises.
+` : ''}Nothing fitting for another thing after two words? You draw it in step 4. Fitted cabinets, wardrobes, sinks, ovens, fridges, taps, hoods: do not search long, rough.mjs has them ready.`)
 
 const plan = read('room.json'), shapes = read('rough.mjs'), digest = createHash('sha256').update(plan).update(shapes).digest('hex'), room = result('room')
+const part = eyes && !(room?.ok && room.digest === digest) && !roundsDone().length ? Object.keys(ROLES).find((k) => !eyes(k)) : null
+if (part) say(`4 of 7: the room, by a team (${Object.keys(ROLES).indexOf(part) + 1} of 4: ${part})`, `
+You LEAD now: you do not draw or place anything yourself. One helper after the other, because they share room.json:  plan, construct, place, light.
+Run:  npm run fresh -- ${part}      (up to 25 minutes, long timeout)
+Then read its answer (fresh/${part}.txt), run  node scripts/room.mjs --check  and compare with the wishes: ${line('Wishes')}
+${part === 'plan' ? '' : `The one before said:\n${said(Object.keys(ROLES)[Object.keys(ROLES).indexOf(part) - 1], 900)}\n`}Something wrong in its part? Run the same command again. A thing that must be built as a model of its own: npm run fresh -- build "<name>" refs/NN.jpg`)
 if (!room?.ok || room.digest !== digest) say('4 of 7: the room, in one file', `
 ${room && !room.ok ? 'The last run said: ' + String(room.why ?? '').slice(0, 900) + '\n' : ''}1. room.json: size, floor, walls, openings and ALL things. Its form:  npm run room  (without the file).
    Finished models by their id; they know their size. "against", "on" and "hangs" work out the places: do not calculate them.
@@ -114,13 +133,18 @@ ${Object.keys(measured().things).length ? `   MEASURED in the photographs: ${Obj
    A finished model beats a drawn thing. Do not draw what step 3 could find.
 3. npm run room     checks the plan, builds, puts on the materials and takes the picture. Correct until it says PASS.`)
 
-const polish = read('POLISH.md'), rounds = polish.replace(/\n+(?![-*#\s]*\**Round \d)/gi, ' ').split('\n').filter((l) => /^[-*#\s]*\**Round \d/i.test(l) && !l.includes('___') && l.length > 90)
+const polish = read('POLISH.md'), rounds = roundsDone()
 const like = result('like'), likeNow = Object.values(like?.made ?? {}).filter((v) => v === look()).length
 if (rounds.length < 3) {
   if (!polish) writeFileSync('POLISH.md', '# What I saw in the pictures and changed\n\n- Round 1. Wrong or empty: ___ Changed: ___\n- Round 2. Wrong or empty: ___ Changed: ___\n- Round 3. Wrong or empty: ___ Changed: ___\n')
   const n = rounds.length + 1
+  const many = '01 02 03 04' + (/"below"/.test(plan) ? ' 05 06 07 08' : '')
+  if (eyes && eyes('room')?.round !== n) say(`5 of 7: fresh eyes, round ${n} of 3`, `
+Do not look for faults yourself yet: you know what everything is meant to be.
+1. npm run try -- ${many}      new pictures of the room as it is now
+2. npm run fresh -- room      a helper who has never seen it names the 8 worst faults and gives a mark`)
   say(`5 of 7: look and improve, round ${n} of 3`, `
-${n === 1 ? 'OPEN shots/01-hero-day.png' : 'Run:  npm run try -- 01 02 03 04' + (/"below"/.test(plan) ? ' 05 06 07 08' : '') + '     and OPEN all these pictures in shots/'} as a strict stranger would. Look for ALL of these, then change everything in one go:
+${eyes ? `FRESH EYES said:\n${said('room')}\n\nCheck each fault in the picture it names. Not true: say why in POLISH.md. True: give it to the one whose part it is, one after the other; each gets this list by itself:\n  npm run fresh -- construct   (shapes, materials)     npm run fresh -- place   (place, direction, missing things)     npm run fresh -- light     npm run fresh -- build "<name>" refs/NN.jpg   (one bad thing)\nA fault of one line you repair yourself. Then look yourself:\n` : ''}${n === 1 ? 'OPEN shots/01-hero-day.png' : 'Run:  npm run try -- 01 02 03 04' + (/"below"/.test(plan) ? ' 05 06 07 08' : '') + '     and OPEN all these pictures in shots/'} as a strict stranger would. Look for ALL of these, then change everything in one go:
 ${existsSync('refs/measure/measured.json') ? '  - FIRST lay your pictures beside photographs of the real place that show the same part:  npm run like     (all views with a "photo"; or -- 01=07 06=10)  and OPEN shots/like/*.jpg. Write down the 5 largest differences (what stands where, sizes, colours, ceiling, floor, missing things) and repair them\n' : ''}  - a thing that looks wrong: turned to the wrong side, too large, through another one, a plain box${n === 1 ? '   (a model shows its back? "turn" by 180)' : ''}
   - a drawn plant, fruit or cushion: it looks like a toy. Take a scanned one (npm run find) or build it out of a photograph (npm run photo3d, step 3)
   - a surface that looks false: wrong material, too large pattern, too dark, plastic. OPEN downloads/materials.jpg:  npm run materials -- --pick 3=B   or  --scale 3=0.5
@@ -133,6 +157,9 @@ Correct room.json / rough.mjs, npm run room. Then write into POLISH.md, line "Ro
 if (existsSync('refs/measure/measured.json') && likeNow < 4) say('5 of 7: beside the real place', `\n${likeNow} comparisons are still true, 4 are needed: the room was changed since the others were made. Views of both floors, each with its "photo" in room.json: the visitor sees them too.\nnpm run try -- <their numbers>, then lay at least 4 of your pictures beside photographs of the same part of the real place:  npm run like -- 01=07 06=10 02=14     OPEN shots/like/*.jpg, repair the largest differences, write them into POLISH.md.`)
 const final = result('final')
 if (!final?.ok || !final.fresh) say('6 of 7: the last test', `${final && !final.ok ? 'The last run failed.\n' : ''}Run:  npm run final     (1 to 3 minutes, long timeout). Correct what fails, then again.`)
+if (eyes && eyes('final')?.look !== look()) say('6 of 7: the first visitor', `
+Run:  npm run try -- 01 02 03 04    and    npm run fresh -- final
+A helper sees the finished room for the first time. Do not change the room any more, unless something is really broken: what it says goes into your report.`)
 console.log(`
 ALL STEPS DONE
 STEP 7 of 7: tell the user, in their language and in short sentences:
@@ -140,4 +167,4 @@ STEP 7 of 7: tell the user, in their language and in short sentences:
   - show shots/01-hero-day.png and the others
   - which things are finished models, which were built out of photographs (with Prisma by MDX, github.com/Mdx2025/prisma-render) and which you drew yourself. CREDITS.md must stay with the project
   - which floors and parts of the real place are left out (map.json), and that the picture in the corner of the page (key M) shows the real photograph of the place where one stands
-  - honestly: what is not good yet`)
+  - honestly: what is not good yet${said('final') ? `. Not your own opinion, but what the first visitor said, with the mark:\n${said('final', 1500)}` : ''}`)
