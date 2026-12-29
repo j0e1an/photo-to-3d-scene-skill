@@ -6,7 +6,8 @@ import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { readAssets } from './asset-list.mjs'
-import { fact, items, measured, never } from './known.mjs'
+import { counted, fact, items, measured, never } from './known.mjs'
+import { SMALL, pieces, sameKind, shelfPlan } from './small.mjs'
 import { loose, readMap } from './mapped.mjs'
 import { KITS, LEAF, PARTS, doorsOf, lanes } from './kits.mjs'
 import { modelSize } from './model-size.mjs'
@@ -129,7 +130,7 @@ if (!B && r.pits?.length) bad.push('"pits" need a floor below')
 // ---------------------------------------------------------------- things
 const rough = existsSync('rough.mjs') ? readFileSync('rough.mjs', 'utf8') : '', drawn = (n) => new RegExp(`(^|[\\s{,])(['"\`]?)${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\2\\s*(:|\\()`, 'm').test(rough),
   T = [], turnAt = { back: 0, front: 180, left: 90, right: -90 }
-const MOVING = [], needs = 4 * W * L > 150 ? 14 : 6
+const LATER = [], MOVING = [], needs = 4 * W * L > 150 ? 14 : 6
 if ((r.things ?? []).length < needs) bad.push(`only ${(r.things ?? []).length} things: a room that somebody lives in has 12 or more, a hall 14 or more`)
 for (const t of r.things ?? []) {
   const n = t.name
@@ -144,6 +145,14 @@ for (const t of r.things ?? []) {
   if (/\b(ticket|fare|security|entry) ?(gates?|barriers?)\b|\bturnstiles?\b/i.test(n) && t.kit !== 'gates' && !/sign|poster/i.test(n)) { bad.push(`${n}: one must be able to walk THROUGH them. Take "kit": "gates", it makes the lanes`); continue }
   if (!t.model && !t.kit && /\b(sign|poster|billboard|notice|advert\w*|banner|timetable|route map|system map|screen)s?$/i.test(n)) { bad.push(`${n}: a drawn block has no writing. Take "kit": "sign" or "kit": "picture" with "text": ["...", "..."]`); continue }
   if (t.kit) {
+    if (t.kit === 'small') {
+      if (!SMALL[t.what]) { bad.push(`${n}: "what": "${t.what}" is not ready. There are: ${Object.keys(SMALL).join(', ')}. Something else: draw it in rough.mjs`); continue }
+      if (!t.on) { bad.push(`${n}: "on": "<the counter, table, worktop it stands on>"`); continue }
+      const s = SMALL[t.what]; t.size = [s[0], s[1], s[2]]; t.reach = 'no'
+    }
+    if (t.kit === 'shelf') { const no = (t.fill ?? []).filter((f) => !SMALL[f]); if (no.length) { bad.push(`${n}: "fill" knows no ${no.join(', ')}. There are: ${Object.keys(SMALL).join(', ')}`); continue } t.reach ??= 'no' }
+    if (t.kit === 'rail') t.reach ??= 'no'
+    if (t.kit === 'papers' && !(Array.isArray(t.text) && t.text.length)) { bad.push(`${n}: papers need "text": ["one for each sheet", "..."]`); continue }
     if (!KITS[t.kit]) { bad.push(`${n}: there is no kit "${t.kit}". There are: ${Object.keys(KITS).join(', ')}`); continue }
     if (/^(sign|picture|machines|shop|booth)$/.test(t.kit) && !t.art && !(Array.isArray(t.text) && t.text.some((s) => String(s).trim()))) { bad.push(`${n}: a ${t.kit} without writing is a blank board. "text": ["...", "..."]`); continue }
     if (t.kit === 'mosaic' && !walls.length) { bad.push(`${n}: tiles need a wall: "against": "left"`); continue }
@@ -176,7 +185,7 @@ for (const t of r.things ?? []) {
     const side = Math.abs(turn) === 90
     own = across || t.kit === 'train' ? [t.size[2], t.size[1], t.size[0]] : t.size
     foot = side ? [own[2], own[1], own[0]] : own
-    const { name: _n, kit: _k, at: _a, size: _s, face: _f, level: _l, against: _g, on: _o, y: _y, hangs: _h, drop: _d, is: _i, reach: _r, signature: _q, measured: _m, map: _p, with: _w, doorsAt, every: _e, stay: _t, ...rest } = t
+    const { count: _c, each: _ea, name: _n, kit: _k, at: _a, size: _s, face: _f, level: _l, against: _g, on: _o, y: _y, hangs: _h, drop: _d, is: _i, reach: _r, signature: _q, measured: _m, map: _p, with: _w, doorsAt, every: _e, stay: _t, ...rest } = t
     opts = { ...rest, ...(doorsAt ? { at: doorsAt } : {}), ...(t.hangs ? { hung: t.drop ?? 0.001, both: t.both ?? true } : {}) }
     if (t.kit === 'gates') {
       if (own[0] < 1.1) { bad.push(`${n}: ${own[0]} m along its front is too short for one lane (1.2 m)`); continue }
@@ -203,6 +212,7 @@ for (const t of r.things ?? []) {
     if (t.turn !== undefined) bad.push(`${n}: "turn" is only for models. Draw it in rough.mjs as it stands in the room (k.cabinets, k.sofa: face)`)
     own = foot = t.size
   }
+  if (t.kit === 'small' && t.at === undefined) { LATER.push({ t, name: n, own, foot, turn, lv: t.level === 'below' ? 1 : 0, opts }); continue }
   const places = Array.isArray(t.at) && (Array.isArray(t.at[0]) || (walls.length === 1 && t.at.every(num) && (t.kit || t.at.length > 2))) ? t.at : [t.at ?? 0]
   for (const at of places) {
     let [x, z] = Array.isArray(at) ? at : [at, at]
@@ -218,6 +228,39 @@ for (const t of r.things ?? []) {
 }
 const box = (q) => ({ x0: q.x - q.foot[0] / 2, x1: q.x + q.foot[0] / 2, z0: q.z - q.foot[2] / 2, z1: q.z + q.foot[2] / 2, y0: q.y, y1: q.y + q.foot[1] }),
   over = (a, b, g) => Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > g && Math.min(a.z1, b.z1) - Math.max(a.z0, b.z0) > g
+// small things find their own place: along the thing they stand on, or before every seat
+for (const [k, s] of LATER.entries()) {
+  const hosts = T.filter((o) => o.name === s.t.on && o.lv === s.lv), put = (x, z, turn, i) => { const side = Math.abs(turn) === 90, q = { ...s, turn, foot: side ? [s.own[2], s.own[1], s.own[0]] : s.own, x, z, y: 0, blocks: null, opts: { ...s.opts, seed: i * 7 + k * 13 + 1 } }; return q }
+  if (!hosts.length) { bad.push(`${s.name}: there is no "${s.t.on}" to stand on`); continue }
+  const fits = (q, h) => { const b = box(q), o = box(h); return b.x0 > o.x0 + 0.01 && b.x1 < o.x1 - 0.01 && b.z0 > o.z0 + 0.01 && b.z1 < o.z1 - 0.01 && !T.some((p) => p.t.on === s.t.on && p.lv === s.lv && over(box(p), b, -0.012)) }
+  let missed = 0, i = 0
+  if (s.t.each) {
+    const seats = T.filter((o) => o.name === s.t.each && o.lv === s.lv)
+    if (!seats.length) { bad.push(`${s.name}: "each": there is no "${s.t.each}"`); continue }
+    for (const c of seats) {
+      const far = (h) => { const b = box(h); return Math.hypot(Math.max(b.x0 - c.x, 0, c.x - b.x1), Math.max(b.z0 - c.z, 0, c.z - b.z1)) }, h = hosts.slice().sort((a, b) => far(a) - far(b))[0], b = box(h)
+      if (far(h) > 0.6) continue // this seat belongs to another table
+      const alongX = c.z > b.z1 - 0.05 || c.z < b.z0 + 0.05, dir = alongX ? (c.z > h.z ? 1 : -1) : c.x > h.x ? 1 : -1, turn = alongX ? (dir > 0 ? 0 : 180) : dir > 0 ? 90 : -90
+      let ok = null
+      for (const inn of [0.05, 0.1, 0.16, 0.24, 0.32]) { for (const e of [0, 0.14, -0.14, 0.2, -0.2, 0.27, -0.27]) { const d = s.own[2] / 2 + inn, q = put(alongX ? c.x + e : (dir > 0 ? b.x1 : b.x0) - dir * d, alongX ? (dir > 0 ? b.z1 : b.z0) - dir * d : c.z + e, turn, i); if (fits(q, h)) { ok = q; break } } if (ok) break }
+      if (ok) { T.push(ok); i++ } else missed++
+    }
+    if (missed || !i) bad.push(`${s.name}: no room on "${s.t.on}" before ${missed || seats.length} of ${seats.length} "${s.t.each}". Take fewer things there, or a deeper table`)
+  } else {
+    const n = Math.max(1, Math.min(60, s.t.count ?? 1)), long = hosts.map((h) => Math.max(h.foot[0], h.foot[2])), all = long.reduce((a, b) => a + b, 0)
+    for (let c = 0; c < n; c++) {
+      // the c-th place along all of them, in the middle of its share, then farther away until something is free
+      let u = ((c + 0.5) / n) * all, g = 0; while (u > long[g] && g < hosts.length - 1) u -= long[g++]
+      let ok = null
+      for (let a = 0; a < 90 && !ok; a++) {
+        const h = hosts[g], alongX = h.foot[0] >= h.foot[2], w = alongX ? h.foot[2] : h.foot[0], shift = (a % 2 ? 1 : -1) * Math.ceil(a / 2) * 0.05, side = s.t.each === undefined && h.foot[0] >= 0
+        for (const v of [0, -0.22, 0.22, -0.34, 0.34, 0.1, -0.1]) { const l = u - long[g] / 2 + shift + (((c * 5 + k * 3) % 7) - 3) * 0.008, m = v * w, turn = side && alongX ? 0 : 90, q = put(h.x + (alongX ? l : m), h.z + (alongX ? m : l), turn, i); if (fits(q, h)) { ok = q; break } }
+      }
+      if (ok) { T.push(ok); i++ } else missed++
+    }
+    if (missed) bad.push(`${s.name}: "${s.t.on}" has room for ${i} of ${n}. Take fewer, or put some on another thing or into a "shelf"`)
+  }
+}
 for (let go = 0; go < 3; go++) for (const q of T) {
   if (q.t.hangs) q.y = topOf(q.lv) - q.foot[1] - (q.t.drop ?? 0)
   if (!q.t.on) continue
@@ -350,6 +393,12 @@ for (const q of T) if (q.t.rows !== undefined && !(Array.isArray(q.t.rows) && q.
     if (along < 3 && across < 0) bad.push(`${a.name} and ${c.name} hang behind each other (${along.toFixed(1)} m): that is ONE sign with two sides. Keep one: "${say(a)}" in front, "back": { "text": ${JSON.stringify([c.t.text].flat())} }`)
     else if (along < 0.6 && across < 1.5) bad.push(`${a.name} and ${c.name} hang side by side (${Math.max(0, across).toFixed(1)} m between them). Are they for people who come from two directions? Then it is ONE sign: "${say(a)}" in front, "${say(c)}" as its "back". Otherwise one wider board`)
   }
+}
+// as full as the real place: what was counted in the photographs is there too
+{
+  const have = (kind) => T.reduce((s, q) => s + (q.t.kit === 'shelf' ? shelfPlan(q.own, q.opts).things.reduce((m, [f]) => m + (sameKind(f, kind) ? pieces(f, kind) : 0), 0) : q.t.kit === 'papers' && /paper|menu|note|sheet|strip|poster/i.test(kind) ? q.t.text.length : sameKind(`${q.t.kit === 'small' ? q.t.what : ''} ${q.name}`, kind) ? pieces(q.t.what ?? q.name, kind) : 0), 0) + (/people|guest|customer|visitor|passenger|person|staff|cook/i.test(kind) ? 999 : 0)
+  const less = counted().flatMap((g) => g.things.map(([n, kind]) => ({ place: g.place, n, kind, got: have(kind) }))).filter((q) => q.got < Math.ceil(q.n * 0.7)).sort((a, b) => b.n - b.got - (a.n - a.got))
+  if (less.length) bad.push(`TOO EMPTY, the photograph shows more: ${less.slice(0, 10).map((q) => `${q.place}: ${q.n} ${q.kind}, you have ${q.got}`).join(' | ')}. The quick way: "kit": "small" with "count" or "each", "kit": "shelf" with "fill", "rail", "papers"; they stand by themselves. Another word for the same thing? Use the same word in FACTS.md and in "name"`)
 }
 // what the real place never has, and what everybody knows it by (FACTS.md)
 for (const q of T) { const no = never(q.t, q.lv); if (no) bad.push(`${q.name}: FACTS.md says that such a place never has "${no}". Take it out, or put there what the real place has`) }

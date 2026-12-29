@@ -11,6 +11,7 @@ Every fact with its source: [S3] = refs/facts.txt, [04] = photograph refs/04.jpg
 - How I build that: ___
 - Measured: ___
 - Real boards: ___
+- Counted: ___
 `
 const text = () => (existsSync('FACTS.md') ? readFileSync('FACTS.md', 'utf8') : '')
 export const fact = (k) => { const v = (text().split('\n').find((l) => l.replace(/\*/g, '').startsWith('- ' + k)) ?? '').replace(/\*/g, '').replace(/^[^:]*: */, '').trim(); return v.includes('___') ? '' : v }
@@ -34,3 +35,8 @@ export function never(t, lv) {
     return w.length > 0 && w.length < 6 && w.every((x) => has.has(x))
   })
 }
+/** "counter [16]: 6 glasses, 5 chopstick holders; shelf [16]: 20 bowls" -> [{ place, things: [[6, 'glasses'], ...] }] */
+export const counted = () => items('Counted').flatMap((s) => {
+  const m = /^([^:]+):(.+)$/.exec(s)
+  return m ? [{ place: m[1].replace(/\[[^\]]*\]/g, '').trim(), source: /\[\d\d/.test(s), things: [...m[2].replace(/\[[^\]]*\]|\([^)]*\)/g, '').matchAll(/(\d+)\s*x?\s+([^,\d]+)/g)].map((q) => [+q[1], q[2].trim()]) }] : []
+})

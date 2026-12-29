@@ -88,6 +88,7 @@ Go down the list and take the first that gives a thing that looks like the photo
 | **People** (visitors, staff, thousands on seats) | `npm run people -- sit 8 stand 2 clap 1`, then `K.crowd` or `K.model` (free, MIT) | `--as=sports`, `police`, `medical`, `chef` ... | source suitable licensed human models or report a missing requirement |
 | **Irregular solid object** (fried food, soft toy) | `npm run find -- model` | `npm run sculpt` (picture to model, ComfyUI) | model the full shape or report a missing requirement |
 | **Picture** (label, packet, poster, menu, view of the scene, picture of one thing) | an image generator, see below | a crop of the photograph, only as a model to build after | drawn in code |
+| **Small things in number** (bowls, glasses, bottles, jars, pots, papers) | ready in room.json: `"kit": "small"`, `shelf`, `rail`, `papers`; they place themselves | draw it | |
 | **Sky, view outside** | `npm run find -- sky` | an image generator | |
 
 **Image generators.** Any of these is right; use the one you have:

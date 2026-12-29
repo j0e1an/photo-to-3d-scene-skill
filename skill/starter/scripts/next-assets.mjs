@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { readAssets } from './asset-list.mjs'
 import { readMap } from './mapped.mjs'
-import { FORM, fact, items, measured } from './known.mjs'
+import { FORM, counted, fact, items, measured } from './known.mjs'
 import { look, result } from './status.mjs'
 import { changedTools } from './tools.mjs'
 
@@ -35,6 +35,12 @@ if (PUBLIC) {
   if (!existsSync('FACTS.md')) writeFileSync('FACTS.md', FORM)
   const shot = measured(), many = Object.keys(shot.things).length, cannot = /not possible/i.test(fact('Measured')), sources = existsSync('refs/sources.txt') ? readFileSync('refs/sources.txt', 'utf8') : '', together = (sources.match(/\| place: /g) ?? []).length
   const lack = [...['Real example', 'The part I build', 'Always there', 'Never there', 'Unmistakable', 'How I build that', ...(existsSync('refs/measure/measured.json') ? ['Real boards'] : [])].filter((k) => !fact(k)), ...(fact('Always there') && items('Always there').length < 6 ? ['Always there: 6 things or more'] : []), ...(fact('Never there') && items('Never there').length < 3 ? ['Never there: 3 things or more'] : []), ...(fact('Unmistakable') && !/\[(S?\d+|user)/i.test(fact('Unmistakable')) ? ['Unmistakable: its source, [S3] or [04]'] : [])]
+  const C = counted(), kinds = C.reduce((s, g) => s + g.things.length, 0)
+  if (!/not possible/i.test(fact('Counted')) && fact('Always there')) {
+    if (!fact('Counted')) lack.push('Counted')
+    else if (C.length < 3 || kinds < 10) lack.push(`Counted: 3 places and 10 kinds of things or more, each with its number (so far ${C.length} and ${kinds}). Form:  counter [16]: 6 glasses, 5 chopstick holders; shelf [16]: 20 bowls, 4 jars`)
+    else if (C.some((g) => !g.source)) lack.push('Counted: the number of the photograph behind each place, [16]')
+  }
   if (lack.length || !existsSync('refs/facts.txt')) say('2 of 7: look up ONE real place', `
 People know this kind of place. What it does not have in reality looks wrong at once, and what makes it unmistakable must be there. Do not write from memory: look it up.
 1. Choose ONE real example (the user named one? that one). All photographs must show THIS place: pictures of different places do not fit together, one cannot learn from them what stands where.
@@ -50,6 +56,9 @@ People know this kind of place. What it does not have in reality looks wrong at 
    Unmistakable      the feature by which people know THIS place: colour and material of its walls, huge lettering, an artwork. Say what one sees: colours, shapes, size, where it is
    How I build that  tiles, a huge name, a picture laid in tiles: "kit": "mosaic", columns with "mosaic": true (npm run room shows the form); ceilings of bars: "slats": true. An artwork: describe what you SEE in the photograph (shapes, colours, order) as "look" of a line in art.json, form "mural", npm run paint, then "kit": "mosaic", "art": "<id>"
    Real boards       maps, notice boards, directories and artworks that a photograph of this place shows well: name [26]; name [30]. You READ them there and make them anew: "kit": "picture" with "text" and "rows" and "from": "26"; artworks as "look" in art.json. Nothing is ever cut out of a photograph and put into the scene. No photograph shows one: none, and why
+   Counted           how FULL the place is. OPEN the photographs large and count what stands, lies and hangs there, place by place, also the small things and the papers at the walls:
+                     counter [16]: 6 glasses, 5 chopstick holders, 3 jars; kitchen shelf [16]: 20 bowls, 8 plates; wall [17]: 9 menu papers     (3 places, 10 kinds or more; one simple word for each thing)
+                     npm run room refuses a room that has much less. Glasses, bowls, bottles, jars, pots, papers ... are ready and place themselves: "kit": "small", "shelf", "rail", "papers"
 Names on signs (lines, directions, exits) must be true for the real example: look them up too.
 Missing: ${lack.join(' | ') || 'npm run learn was never used'}`)
   if (!cannot && (shot.photos.length < 4 || many < 8 || !fact('Measured'))) say('2 of 7: measure the real place', `
@@ -94,6 +103,7 @@ ${room && !room.ok ? 'The last run said: ' + String(room.why ?? '').slice(0, 900
    Ready kits, nothing to draw: signs and posters with writing, screens, ticket gates, machines, shops, counters, railings, columns, trains, platform doors: "kit": "...". Everything with writing on it is a kit.
    Two floors: "below", "joins" (stairs, moving escalators), "pits" (tracks). The form shows an example of each. Never draw stairs or gates yourself.
    Size of a kit: [how wide its front is, height, depth], at every wall the same.
+${counted().length ? `   COUNTED in the photographs, all of it must be there: ${counted().map((g) => g.place + ': ' + g.things.map(([n, k]) => `${n} ${k}`).join(', ')).join(' | ')}\n` : ''}   Small things in great number are ready and place themselves:  { "name": "water glasses", "kit": "small", "what": "glass", "on": "counter", "count": 6 }  or  "each": "bar stool" = one before every seat;  "kit": "shelf" with "fill" = a full shelf;  "rail" = hanging ladles and pans;  "papers" = a row of paper menus.
    A hall is filled: columns, hanging signs, benches, shops, adverts on every wall. The check refuses large empty places and small things that lie on the floor.
    Leave ways of 0.8 m or more. Every wish: ${line('Wishes')}
 ${Object.keys(measured().things).length ? `   MEASURED in the photographs: ${Object.entries(measured().things).slice(0, 24).map(([n, t]) => `${n} ${t.width ? `${t.width} x` : `(seen along its face, ${t.along} long)`} ${t.height} m`).join(' | ')}\n   Give each such thing its real size and  "measured": "<number and name>"  (npm run room compares). Put things side by side, in the order and at the distances of refs/measure/NN.jpg.\n   One view like each photograph: "views" in room.json with "photo": "22", see the form. Then npm run like lays your picture beside the real one, and the visitor sees the photograph of the place where he stands.\n` : ''}${readMap() ? `   THE MAP: ${Object.entries(readMap().floors).map(([f, t]) => f + ': ' + Object.entries(t).map(([n, [x, z]]) => `${n} x ${x} z ${z}`).join(', ')).join(' | ')}\n   Each of these stands there and says  "map": "<name>" . Place these FIRST, everything else afterwards round them.\n` : ''}   Say for every surface what it is MADE OF ("is"): floor, doors, worktops, fronts. Real materials make the room; "paint" only for smooth lacquer and walls.

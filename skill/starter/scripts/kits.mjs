@@ -1,7 +1,12 @@
 // Finished pieces that no collection has and that are hard to draw: in room.json a thing says  "kit": "sign"  and its options. No drawing needed.
 // Used by npm run room (which parts, what one cannot walk through) and by the scene (src/engine/rough.ts draws them with scripts/rough-kit.mjs).
 // Every kit is drawn with its front to +z in W (along its front) x H x D, foot at y = 0; "face" turns it.
+import { SMALL, drawSmall, shelfPlan } from './small.mjs'
 export const KITS = {
+  small: `{ "what": "glass", "count": 6 }  or  { "what": "noodle soup", "each": "bar stool" }   small things that make a place lived in, "on" a counter, table or worktop. No "size" and no "at": they get their real size and stand by themselves, spread along it ("count") or one before every seat ("each"). "colour" if you like. what: ${Object.keys(SMALL).join(', ')}`,
+  shelf: '{ "fill": ["stack of bowls", "jar", "canister"], "boards": 3, "colour": "#b9bcc0" }   shelf FULL of small things (the words of "small"), at a wall with "y", or as a rack on the floor with "legs": true',
+  rail: '{ "colour": "#b9bcc0" }   bar at a wall with ladles, strainers and pans hanging on it, its width is filled; "size": [1.4, 0.4, 0.12]',
+  papers: '{ "text": ["醤油ラーメン 850円", "Tonkotsu 900"], "colour": "#f1e8cf", "ink": "#1c1a18" }   row of paper menus or notes at a wall, one for each text; Japanese and Chinese from top to bottom; "size" = the whole row, "against" a wall or the front of a counter ("on" is not needed)',
   sign: '{ "text": ["出口 A", "Exit A"], "arrow": "left|right|up|down", "badge": "A", "colour": "#1c1e20", "ink": "#ffffff", "both": true, "back": { "text": ["往月台", "To platforms"], "arrow": "down" } }   lit sign, hanging ("hangs", "drop") or at a wall. A hanging sign is ONE board with two sides: "back" = what people read who come from the other side (false = blank). Never two signs for the two directions',
   picture: '{ "art": "<id of art.json>" }  or  { "text": ["headline", "second line", "more"], "colour": "#c8372d", "ink": "#ffffff" } , "glow": true = light box or screen   poster, map, screen, notice.  A real notice board or directory is SET ANEW: { "text": ["出口指南", "Exit directory"], "arrow": "up", "rows": [["A", "快富街", "Fife Street"], ["", "弼街", "Bute Street"], ["B", "工業貿易署大樓", "Trade and Industry Tower"]], "colour": "#eef0ee", "head": "#17233f", "badgeColour": "#17233f", "from": "26" } = the words that photograph 26 shows, up to 24 rows; "" = no badge',
   mosaic: '{ "colour": "#b3262e", "accents": ["#8f1d25", "#d8574a"], "tile": 0.025, "text": ["中環", "Central"], "letters": "brush" (or "plain", as printed), "ink": "#f4efe4", "every": 12 }   wall of small glazed tiles, "against" a wall; text = the name in huge brushed letters on it; or "art": "<id of art.json, form mural>" = that picture laid in tiles',
@@ -98,6 +103,16 @@ export const board = (o, w, h) => canvas(JSON.stringify(['board', lines(o), o.ro
     g.fillStyle = 'rgba(0,0,0,.16)'; g.fillRect(x, y + rh * 0.96, cw, Math.max(1, H * 0.0012))
   })
 })
+/** one hand written sheet: from top to bottom, a price in figures stays upright at its foot */
+const paper = (s, colour, ink, w, h) => canvas(JSON.stringify(['paper', s, colour, ink, (w / h).toFixed(2)]), 300 * Math.sqrt(w / h) + 40, 300 / Math.sqrt(w / h) + 40, (g, W, H) => {
+  g.fillStyle = colour; g.fillRect(0, 0, W, H); g.fillStyle = 'rgba(90,60,20,.10)'; g.fillRect(0, 0, W, 3); g.fillRect(0, H - 4, W, 4)
+  const m = Math.min(W, H) * 0.1, price = /[\d.,]+\s*[円¥元$€£]?\s*$/.exec(s)?.[0] ?? '', name = s.slice(0, s.length - price.length).trim()
+  if (H > W * 1.4 && /[\u3040-\u30ff\u3400-\u9fff]/.test(name)) {
+    const foot = price ? Math.min(H * 0.14, W * 0.4) : 0, q = [...name.replace(/\s+/g, '')], step = Math.min((H - 2 * m - foot) / q.length, (W - 2 * m) * 1.05), e = step * 0.95
+    q.forEach((z, i) => { if (z !== 'ー') return void fit(g, z, (W - e) / 2, m + i * step, e, e, ink, 700, 'center', fontOf(name)); g.fillStyle = ink; g.fillRect(W / 2 - e * 0.05, m + i * step + e * 0.12, e * 0.1, e * 0.76) })
+    if (price) fit(g, price.trim(), m * 0.6, H - m * 0.6 - foot, W - m * 1.2, foot, '#b3262e', 700, 'center')
+  } else { fit(g, name || s, m, H * 0.16, W - 2 * m, H * (price ? 0.4 : 0.66), ink, 700, 'center'); if (price && name) fit(g, price.trim(), m, H * 0.62, W - 2 * m, H * 0.26, '#b3262e', 700, 'center') }
+})
 /** the name over a shop, a board like one in a photograph: only writing. Ornaments belong to advertisements */
 export const nameBoard = (o, w, h) => !!o.from || lines(o).length === 1 || Math.max(w / h, h / w) > 2.4
 function nameplate(g, t, W, H, ink) {
@@ -180,6 +195,32 @@ export function drawKit(k, kit, [W, H, D], o = {}, part = '', art = null) {
     k.picture(art ?? (o.rows?.length ? board(o, W, H) : poster(o, W, H)), W - 0.05, H - 0.05, 0, 0.025, d / 2 + 0.003, { glow })
     if (o.both) k.picture(art ?? (o.rows?.length ? board(o, W, H) : poster(o, W, H)), W - 0.05, H - 0.05, 0, 0.025, -d / 2 - 0.003, { glow, back: true })
     if (o.hung) for (const s of [-1, 1]) k.bar([s * W * 0.36, H - 0.01, 0], [s * W * 0.36, H + o.hung, 0], 0.012, '#8d9194', steel)
+  } else if (kit === 'small') {
+    drawSmall(k, o.what, 0, 0, 0, { colour: o.colour, pic: o.what === 'menu stand' ? poster({ ...o, text: o.text ?? ['おすすめ', 'Today'], colour: o.colour ?? '#efe6d2', ink: o.ink ?? '#7c2f28' }, 0.146, 0.194) : null }, o.seed ?? 1)
+  } else if (kit === 'shelf') {
+    const { boards, things } = shelfPlan([W, H, D], o), col = c('colour', '#b9bcc0'), m = /^#[4-9a-d][0-9a-f]{5}$/i.test(col) && !o.wood ? steel : { roughness: 0.5 }, t = 0.022
+    for (const y of boards) { k.box(W, t, D, col, 0, y, 0, m); k.box(W, 0.035, 0.006, col, 0, y - (y > 0.02 ? 0.012 : 0), D / 2 - 0.003, m) }
+    for (const s of [-1, 1]) if (o.legs) for (const e of [-1, 1]) k.box(0.025, H, 0.025, col, s * (W / 2 - 0.0125), 0, e * (D / 2 - 0.0125), m)
+      else for (const y of boards) k.bar([s * (W / 2 - 0.12), y, D / 2 - 0.05], [s * (W / 2 - 0.12), Math.max(0, y - 0.14) + (y < 0.14 ? 0 : 0), -D / 2 + 0.01], y < 0.14 ? 0.0005 : 0.006, col, m)
+    for (const [f, x, y, z, seed] of things) drawSmall(k, f, x, y, z, f === 'menu stand' ? {} : {}, seed)
+  } else if (kit === 'rail') {
+    const col = c('colour', '#b9bcc0'), top = H - 0.02, n = Math.max(2, Math.floor((W - 0.1) / 0.13))
+    k.bar([-W / 2, top, D / 2 - 0.03], [W / 2, top, D / 2 - 0.03], 0.008, col, steel)
+    for (const s of [-1, 1]) k.bar([s * (W / 2 - 0.05), top, D / 2 - 0.03], [s * (W / 2 - 0.05), top, -D / 2], 0.007, col, steel)
+    for (let i = 0; i < n; i++) {
+      const x = -W / 2 + 0.05 + ((W - 0.1) * (i + 0.5)) / n, z = D / 2 - 0.03, l = Math.min(H - 0.12, 0.24 + 0.05 * ((i * 7) % 3)), y = top - l, kind = (i * 5) % 4, e = kind === 1 ? '#8d5f38' : col, q = kind === 1 ? { roughness: 0.6 } : steel
+      k.bar([x, top + 0.008, z], [x, y, z], 0.0055, e, q)
+      if (kind === 0) k.ball(0.036, col, x, y - 0.01, z, steel, 0.75)
+      else if (kind === 1) k.box(0.05, 0.085, 0.007, e, x, y - 0.08, z, q)
+      else if (kind === 2) { k.cyl(0.048, 0.012, col, x, y - 0.03, z, steel); k.cyl(0.045, 0.045, '#8f9498', x, y - 0.075, z, steel, 0.048) }
+      else { k.box(0.075, 0.075, 0.004, col, x, y - 0.07, z, steel); for (const g of [-1, 0, 1]) k.box(0.008, 0.05, 0.005, '#4b4e51', x + g * 0.02, y - 0.058, z) }
+    }
+  } else if (kit === 'papers') {
+    const t = lines(o), n = Math.max(1, t.length), w = W / n, col = c('colour', '#f1e8cf')
+    t.forEach((s, i) => {
+      const x = -W / 2 + w * (i + 0.5), pw = Math.min(w * 0.88, H * 1.5), lean = ((i * 37) % 7 - 3) * 0.004
+      k.picture(paper(s, col, c('ink', '#1c1a18'), pw, H * 0.97), pw, H * 0.97, x, 0.01 + lean, -D / 2 + 0.004 + (i % 2) * 0.0015, { rough: 0.85 })
+    })
   } else if (kit === 'marking') {
     const form = c('form', 'hatch'), col = c('colour', form === 'ribs' ? '#3a3c3d' : '#e8792b'), t = c('line', 0.06), gap = Math.max(t * 2, c('gap', 0.35)), X = W / 2, Z = D / 2
     // cuts an outline to the rectangle, so that the ends are as straight as masked paint
