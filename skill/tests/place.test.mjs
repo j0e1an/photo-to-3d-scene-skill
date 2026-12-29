@@ -101,3 +101,20 @@ test('a frame on the map that is squeezed several times is refused', async () =>
   assert.ok(longer([[655, 573], [672, 597], [425, 678], [408, 647]], 1800 / 1273) > 9)
   assert.ok(longer([[851, 593], [907, 664], [361, 884], [316, 777]], 1800 / 1273) < 7.5)
 })
+test('nothing hangs at head height over free floor', (t) => {
+  const j = base.joins[0], free = { name: 'shop board', kit: 'picture', text: ['風雲児'], size: [2, 0.5, 0.1], hangs: true, at: [gate.at[0], gate.at[1] + 2.2] }, H = base.size[1]
+  assert.ok(j && H > 2.6)
+  assert.match(check(t, (r) => r.things.push({ ...free, drop: H - 0.5 - 1.5 })), /shop board hangs in the way: its lower edge is 1\.50 m/)
+  assert.doesNotMatch(check(t, (r) => r.things.push({ ...free, drop: Math.max(0.05, H - 0.5 - 2.3) })), /hangs in the way/)
+})
+test('a place at night says so', (t) => {
+  assert.match(check(t, (r) => (r.style = 'small shop at night, warm lamps')), /"when": "night"/)
+  assert.match(check(t, (r) => { r.style = 'small shop at night'; r.when = 'night' }), /PASS/)
+  assert.match(check(t, (r) => { r.when = 'night'; r.lamps = 'evening' }), /nothing would give light/)
+})
+test('a name board carries only the name, Japanese writing its own font', async () => {
+  const { nameBoard, japanese } = await import('../starter/scripts/kits.mjs')
+  assert.ok(nameBoard({ text: ['風雲児'] }, 2, 0.6) && nameBoard({ text: ['a', 'b'], from: '16' }, 1, 1))
+  assert.ok(!nameBoard({ text: ['Summer sale', 'from Monday'] }, 1, 1.4))
+  assert.ok(japanese('風雲児') && japanese('ラーメン') && !japanese('旺角站'))
+})

@@ -57,6 +57,7 @@ for (const [id, v] of list)
   console.log(
     `  ${id.padEnd(36)} ${v.size ? v.size.map((n) => n.toFixed(2)).join(' x ') + ' m' : kind === 'sky' ? '' : 'size: see after add'}  ${v.tris ? `${Math.ceil(v.tris / 1000)}k triangles  ` : ''}${v.about}${/^(abo|gso)_/.test(id) ? `  "${v.title.slice(0, 60)}"` : ''}`,
   )
+if (kind === 'sky' && list.length) console.log('  (each shows a REAL place: houses, cars and signs of another country are seen at once through a window or in the street. None fits? Take one without houses, or "outside": false and build the fronts across the road)')
 if (kind === 'model' && list.length) console.log('  (sizes: wide x high x deep)')
 record('find', true, { searches: [...new Set([...(result('find')?.searches ?? []), ...searches.map((s) => `${kind}: ${s}`)])] })
 if (!list.length) process.exit(0)

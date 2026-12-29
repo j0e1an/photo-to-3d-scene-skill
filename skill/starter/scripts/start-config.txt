@@ -65,12 +65,13 @@ export const LEVELS: Record<Fixture, [number[], number[]]> = {
   ],
   // the surroundings from K.sky(), if you use them
   sky: [
-    [1, 1, 1],
+    SUN && SUN.path[0][1] < 0 ? [0.1, 0.11, 0.14] : [1, 1, 1],
     [0.02, 0.028, 0.055],
   ],
 }
 // The FIRST mood is the normal, bright one, also for a place that is shown at night: a shop at 23:00 has all its lamps on.
-export const MOODS = ['10:30', '20:30'] // label of each mood
+const NIGHT = !!SUN && SUN.path[0][1] < 0 // "when": "night" in room.json
+export const MOODS = NIGHT ? ['21:00', '23:30'] : ['10:30', '20:30'] // label of each mood
 
 /** Horizontal polished surfaces that get screen-space reflections. */
 export const REFLECTORS = [{ y: 0, x0: -PLAN.x, x1: PLAN.x, z0: -PLAN.z, z1: PLAN.z }, ...(PLAN.levels ? [{ y: -PLAN.levels.depth, x0: -PLAN.x, x1: PLAN.x, z0: -PLAN.z, z1: PLAN.z }] : [])]

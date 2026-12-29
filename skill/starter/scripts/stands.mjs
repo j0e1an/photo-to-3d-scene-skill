@@ -2,6 +2,7 @@
 //  FLOATS: pieces that touch nothing: lamps without a pole, signs without a wall, roofs without posts.
 //  BURIED: flat things (lines on the floor, signs, mats) that lie in or behind the surface they belong on, so that nobody sees them.
 //  STUCK CAMERA: views of src/config.ts whose camera stands inside or right in front of something.
+//  PERSON: somebody stands before the camera or inside a counter.
 //  BLANK: signs and screens that glow and show nothing. NOT HUNG: pictures that were made and are nowhere.
 // A thing that really hangs free (a balloon, a bird, a thrown ball): give it "floats": "why" in panel.json, or in its line of src/layout.ts.
 import { existsSync, readFileSync } from 'node:fs'
@@ -42,9 +43,10 @@ for (const f of bad.slice(0, 12))
 if (bad.length) console.log('      What carries it in the photograph? Build that (pole, rod, bracket, beam, wall), or move it to what carries it.')
 for (const f of out.buried.slice(0, 8)) console.log(`FAIL  BURIED: ${f.name}: ${Math.round(f.part * 100)} % of it lies in or under another surface, for example at ${p(f.at)}. One does not see it, or it flickers. Lift it to 3 to 7 mm in FRONT of that surface. Is the same thing built there twice (once in src/scene.ts or its functions, once in src/layout.ts)? Then take one away, and OPEN the picture: the other one must still be seen.`)
 for (const c of out.cameras) console.log(`FAIL  STUCK CAMERA: view "${c.name}" at ${p(c.at)} ${c.why}. Move it to a place where a visitor can stand, about 1.6 m above the floor there.`)
+for (const f of out.crowded.slice(0, 8)) console.log(`FAIL  PERSON: the person at ${p(f.at)} ${f.why}. Move the person (src/scene.ts, or "people" in room.json)`)
 for (const f of out.empty) console.log(`FAIL  BLANK: ${f.name} glows (${f.area.toFixed(1)} m2) and shows nothing. A sign or screen has writing or a picture: "kit": "sign" or "picture" (room.json, or kit and opts in src/layout.ts), or k.picture(k.write(['...', '...'], w, h), w, h, x, y, z, { glow: 0.75 }) in rough.mjs`)
 if (out.unhung.length) console.log(`FAIL  NOT HUNG: these pictures were made and nobody sees them: ${out.unhung.join(', ')}. Hang them ("kit": "picture", "art": "<id>") or take them out of art.json and src/assets.ts`)
-const ok = !bad.length && !out.cameras.length && !out.buried.length && !out.empty.length && !out.unhung.length
+const ok = !bad.length && !out.crowded.length && !out.cameras.length && !out.buried.length && !out.empty.length && !out.unhung.length
 console.log(ok ? `PASS  everything is carried by something, ${out.views} cameras stand free` : 'FAILED')
-record('stands', ok, { floats: bad.length, buried: out.buried.map((f) => f.name), cameras: out.cameras.length, blank: out.empty.map((f) => f.name), unhung: out.unhung })
+record('stands', ok, { floats: bad.length, buried: out.buried.map((f) => f.name), cameras: out.cameras.length, people: out.crowded.length, blank: out.empty.map((f) => f.name), unhung: out.unhung })
 process.exit(ok ? 0 : 1)

@@ -48,12 +48,15 @@ function canvas(key, w, h, draw, most = 1024) {
   seen.set(key, c)
   return c
 }
+/** Japanese writing (kana, or characters only Japan writes so) in the Japanese font of the skill: a Chinese font lacks some and mixes a thin one in */
+export const japanese = (t) => /[\u3040-\u30ff児駅営気売広図読両対発変浜沢渋辺関帰塩麺焼竜斎桜栄楽続転伝価円]/.test(t)
+const fontOf = (t) => (japanese(t) ? 'Lat, Jp, ' : '') + FONT
 /** writes a text as large as it fits into a box */
-function fit(g, t, x, y, w, h, colour, weight = 700, align = 'left') {
+function fit(g, t, x, y, w, h, colour, weight = 700, align = 'left', face = fontOf(t)) {
   let s = h
-  g.font = `${weight} ${s}px ${FONT}`
+  g.font = `${weight} ${s}px ${face}`
   s = Math.min(s, (s * w) / Math.max(1, g.measureText(t).width))
-  g.font = `${weight} ${s}px ${FONT}`
+  g.font = `${weight} ${s}px ${face}`
   g.fillStyle = colour; g.textAlign = align; g.textBaseline = 'middle'
   g.fillText(t, align === 'center' ? x + w / 2 : align === 'right' ? x + w : x, y + h / 2)
   return Math.min(w, g.measureText(t).width)
@@ -95,10 +98,24 @@ export const board = (o, w, h) => canvas(JSON.stringify(['board', lines(o), o.ro
     g.fillStyle = 'rgba(0,0,0,.16)'; g.fillRect(x, y + rh * 0.96, cw, Math.max(1, H * 0.0012))
   })
 })
+/** the name over a shop, a board like one in a photograph: only writing. Ornaments belong to advertisements */
+export const nameBoard = (o, w, h) => !!o.from || lines(o).length === 1 || Math.max(w / h, h / w) > 2.4
+function nameplate(g, t, W, H, ink) {
+  const cjk = /^[\u3040-\u30ff\u3400-\u9fff]+$/, m = Math.min(W, H) * 0.12
+  if (H > W * 1.6 && cjk.test(t[0] ?? '')) { // written from top to bottom, further lines as columns to the left
+    const cols = t.slice(0, 3), cw = (W - 2 * m) / cols.length
+    cols.forEach((s, c) => { const q = [...s], step = (H - 2 * m) / q.length, e = Math.min(step, cw * (c ? 0.6 : 1)) * 0.94; q.forEach((z, i) => fit(g, z, W - m - cw * (c + 1) + (cw - e) / 2, m + i * step + (step - e) / 2, e, e, ink, 800, 'center', fontOf(t.join('')))) })
+    return
+  }
+  const sum = t.slice(0, 5).reduce((s, _, i) => s + (i ? 0.45 : 1), 0), unit = (H - 2 * m) / Math.max(1, sum)
+  let y = m
+  for (const [i, s] of t.slice(0, 5).entries()) { const h = unit * (i ? 0.45 : 1); fit(g, s, m, y + h * 0.06, W - 2 * m, h * 0.88, ink, i ? 500 : 800, 'center'); y += h }
+}
 /** poster made of type and simple shapes; every text gives another one */
-export const poster = (o, w, h) => canvas(JSON.stringify(['poster', lines(o), o.colour, o.ink, (w / h).toFixed(2)]), 640 * Math.sqrt(w / h), 640 / Math.sqrt(w / h), (g, W, H) => {
+export const poster = (o, w, h) => canvas(JSON.stringify(['poster', lines(o), o.colour, o.ink, !!o.from, (w / h).toFixed(2)]), 640 * Math.sqrt(w / h), 640 / Math.sqrt(w / h), (g, W, H) => {
   const t = lines(o), ink = o.ink ?? '#ffffff', n = [...t.join('')].reduce((s, c) => (s * 31 + c.codePointAt(0)) % 9973, 7), m = Math.min(W, H) * 0.08
   g.fillStyle = o.colour ?? '#2b5f8c'; g.fillRect(0, 0, W, H)
+  if (nameBoard(o, w, h)) return void nameplate(g, t, W, H, ink)
   const wide = W > H, bx = wide ? W * 0.52 : 0, by = wide ? 0 : H * 0.36, bw = W - bx, bh = wide ? H : H * 0.44
   g.save(); g.beginPath(); g.rect(bx, by, bw, bh); g.clip()
   g.globalAlpha = 0.2; g.fillStyle = ink

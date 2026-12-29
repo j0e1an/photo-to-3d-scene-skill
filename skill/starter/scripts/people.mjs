@@ -46,7 +46,7 @@ function ahead(q) {
   const name = q.who.split('/')[1]
   file(`Animations/all_animations_max_motextr_static/${/Female/.test(name) ? 'f' : 'm'}_${q.move}.max.fbx`).catch(() => {})
   file(`Avatars/${q.who}/Export/${name}.fbx`)
-    .then((d) => Promise.all([...new Set(d.toString('latin1').match(/\w+_(body|head|opacity)_color/g) ?? [])].map((n) => file(`Avatars/${q.who}/Textures/${n}.tga`))))
+    .then((d) => Promise.all([...new Set(d.toString('latin1').match(/\w+_(body|head|opacity)_color(_[a-z])?\b/g) ?? [])].map((n) => file(`Avatars/${q.who}/Textures/${n}.tga`))))
     .catch(() => {})
 }
 const A = readAssets(), list = []

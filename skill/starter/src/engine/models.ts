@@ -170,10 +170,18 @@ export interface Placed {
   /** Give the solid list and people cannot walk through it. */
   solid?: { x0: number; x1: number; z0: number; z1: number }[]
 }
+/** Where people were placed, for npm run stands */
+export const PEOPLE: { x: number; y: number; z: number; sits: boolean }[] = []
+const placed = (b: Builder, x: number, y: number, z: number, sits: boolean) => {
+  const v = new THREE.Vector3(x, y, z).applyMatrix4(b.top)
+  PEOPLE.push({ x: v.x, y: v.y, z: v.z, sits })
+}
+let crowding = false
 /** Puts a downloaded model with the middle of its foot at (x, y, z), turned by ry. Returns its size in metres. */
 export function model(b: Builder, id: string, x: number, y: number, z: number, ry = 0, o: Placed = {}) {
   const all = models.get(id)
   if (!all) throw new Error(`model "${id}" is not in src/assets.ts. Run: npm run add -- model ${id}`)
+  if (id.startsWith('person_') && !crowding) placed(b, x, y, z, id.startsWith('person_sit_'))
   const names = [...new Set(all.map((p) => p.part))],
     list = o.part ? all.filter((p) => p.part === o.part) : all
   if (!list.length) throw new Error(`model "${id}" has no part "${o.part}". It has: ${names.join(', ')}`)
@@ -210,9 +218,12 @@ export function crowd(b: Builder, name: string, places: { x: number; y: number; 
     let k = Math.floor(b.rand() * ids.length)
     if (k === last) k = (k + 1) % ids.length
     last = k
+    placed(b, p.x, p.y, p.z, ids[k].startsWith('person_sit_'))
     groups[k].push({ x: p.x, y: p.y, z: p.z, ry: (p.ry ?? 0) + (b.rand() - 0.5) * 0.3, size: 0.96 + b.rand() * 0.07 })
   }
+  crowding = true
   ids.forEach((id, k) => b.many(`${name} ${id}`, groups[k], (c) => model(c, id, 0, 0, 0)))
+  crowding = false
 }
 
 const tiled = new Map<string, HTMLCanvasElement>(),

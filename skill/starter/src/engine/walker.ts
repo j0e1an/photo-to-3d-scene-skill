@@ -35,7 +35,7 @@ export class Walker {
   view(name: string | View, exact = false) {
     const v: View = typeof name === 'string' ? (VIEWS[name] ?? VIEWS[VIEW_KEYS[0]]) : name,
       d = new THREE.Vector3(...v.look).sub(new THREE.Vector3(...v.pos))
-    let [x, z] = exact ? [v.pos[0], v.pos[2]] : stepIn(v)
+    let [x, z] = exact || floorAt(v.pos[0], v.pos[2], v.pos[1] - EYE) !== null ? [v.pos[0], v.pos[2]] : stepIn(v)
     this.floorY = floorAt(x, z, v.pos[1] - EYE) ?? 0
     // the camera stood against a wall or over a table: a visitor who starts there could never move. Begin at the nearest free place
     if (!exact && this.ground(x, z) === null)

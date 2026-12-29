@@ -8,6 +8,8 @@ still.setURLModifier(() => 'data:image/gif;base64,R0lGODlhAQABAAAAACw=') // pict
 still.addHandler(/./, { setPath() { return this }, load: () => new THREE.Texture() })
 const fbx = new FBXLoader(still), b64 = (a) => { const u = new Uint8Array(a.buffer); let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(s) }
 const pictures = new Map()
+// the surface "f110_A_head" has the picture f110_head_color_a, all others <surface>_color
+const pictureOf = (n) => (/^\w+?_[A-Za-z]_(head|body)$/.test(n) ? n.replace(/^(\w+?)_([A-Za-z])_(head|body)$/, (_, a, v, k) => `${a}_${k}_color_${v.toLowerCase()}`) : n + '_color')
 async function picture(path, size, cut) {
   if (pictures.has(path)) return pictures.get(path)
   const t = new TGALoader().parse(await bytes(path)), c = Object.assign(document.createElement('canvas'), { width: t.width, height: t.height }), s = Object.assign(document.createElement('canvas'), { width: size, height: size })
@@ -63,7 +65,7 @@ window.freeze = async ({ model, tex, move, at, sit }) => {
     round.y += 0.06
     // hair is made of thin strips seen from both sides: lit like the round head below it
     for (let i = 0; i < pos.length; i += 3) (cut ? n.fromArray(pos, i).sub(round) : n.copy(sum.get(at3(i)))).normalize().toArray(nor, i)
-    parts.push({ cut, pos: b64(pos), nor: b64(nor), uv: b64(new Float32Array(f.uv)), pic: await picture(`${tex}${name}_color.tga`, cut || head ? 512 : 1024, cut) })
+    parts.push({ cut, pos: b64(pos), nor: b64(nor), uv: b64(new Float32Array(f.uv)), pic: await picture(`${tex}${pictureOf(name)}.tga`, cut || head ? 512 : 1024, cut) })
   }
   return { parts, size: hi.map((q, k) => q - lo[k]) }
 }

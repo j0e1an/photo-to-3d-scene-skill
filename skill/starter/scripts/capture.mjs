@@ -14,7 +14,9 @@ if (gpu && width % 64) {
 mkdirSync(out, { recursive: true })
 const h = await open({ query: 'freeze&clean&pr=1', width, height, webgpu: gpu }),
   { page, bad } = h,
-  stat = {}
+  stat = {},
+  // a place at night ("when": "night"): dark corners are right there
+  least = existsSync('src/room.ts') && /export const SUN\b[^\n]*path: \[\[-?\d+,-/.test(readFileSync('src/room.ts', 'utf8')) ? 38 : 70
 try {
   await h.frames(1)
   if (gpu && !(await page.evaluate(() => !!window.app.renderer.backend.isWebGPUBackend)))
@@ -91,7 +93,7 @@ try {
     if (s.sd < 12) bad(`${name}: blank or nearly uniform`)
     if (s.white > 9) bad(`${name}: ${s.white.toFixed(1)}% of the picture is clipped white; lower emissive gains or exposure`)
     if (s.black > 15) bad(`${name}: ${s.black.toFixed(1)}% is crushed black; light does not reach part of the scene`)
-    if (!night && (s.mean < 70 || s.mean > 205)) bad(`${name}: day exposure mean ${s.mean.toFixed(0)} is outside 70-205`)
+    if (!night && (s.mean < least || s.mean > 205)) bad(`${name}: ${least < 70 ? '' : 'day '}exposure mean ${s.mean.toFixed(0)} is outside ${least}-205`)
   }
   const list = await page.evaluate(() => window.app.shots),
     lampsOff = existsSync('src/room.ts') && /\blamps"?: ?false|export const SUN\b.*= null/.test(readFileSync('src/room.ts', 'utf8')) // windows by day, lamps in the evening: either may be the brighter one. Without windows (SUN = null, underground) day and evening are the same

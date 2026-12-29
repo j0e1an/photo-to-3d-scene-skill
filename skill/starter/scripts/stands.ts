@@ -4,6 +4,7 @@ import { MeshBVH } from 'three-mesh-bvh'
 import { VIEWS } from '../src/config'
 import { loadPrintAssets } from '../src/engine/draw'
 import { arts, type Builder } from '../src/engine/kit'
+import { PEOPLE } from '../src/engine/models'
 import { LAYOUT } from '../src/layout'
 import { buildMoving, buildStatic, floorAt } from '../src/scene'
 
@@ -211,5 +212,19 @@ export async function stands() {
     if (back / n > 0.12) cameras.push({ name: w.name, at: w.pos as number[], why: 'stands inside something: one sees its inner side' })
     else if (close / n > 0.25) cameras.push({ name: w.name, at: w.pos as number[], why: `has something less than 0.7 m before it on ${Math.round((close / n) * 100)} % of the picture` })
   }
-  return { floats: [...floats.values()].sort((a, c) => Math.max(...c.size) * c.count - Math.max(...a.size) * a.count), cameras, buried, empty, unhung, views: views.length, cell }
+  // people: not before the lens, not inside the furniture
+  const crowded: { why: string; at: number[] }[] = []
+  for (const w of views) for (const q of PEOPLE) {
+    const dx = q.x - w.pos[0], dz = q.z - w.pos[2], d = Math.hypot(dx, dz), lx = w.look[0] - w.pos[0], lz = w.look[2] - w.pos[2],
+      turn = (Math.acos(Math.max(-1, Math.min(1, (dx * lx + dz * lz) / (d * Math.hypot(lx, lz) || 1)))) * 180) / Math.PI
+    if (Math.abs(w.pos[1] - q.y - (q.sits ? 0.6 : 1.4)) < 0.9 && (d < 0.4 || (d < (q.sits ? 1.1 : 1.6) && turn < 52))) crowded.push({ at: [q.x, q.y, q.z], why: `stands ${d.toFixed(1)} m before the camera of the view "${w.name}" and fills the picture: ${q.sits ? 1.2 : 1.7} m or more, or out of its sight` })
+  }
+  for (const q of PEOPLE) if (!q.sits) for (const p of LAYOUT as { name: string; x: number; z: number; y?: number; ry: number; size: number[]; blocks?: number[][]; through?: boolean; kit?: string; model?: string }[]) {
+    const foot = p.y ?? 0
+    if (p.through || p.size[1] < 0.3 || p.model?.startsWith('person_') || ['gates', 'train', 'shop', 'mosaic', 'marking'].includes(p.kit ?? '') || foot > q.y + 1.7 || foot + p.size[1] < q.y + 0.25) continue
+    const c = Math.cos(p.ry), s = Math.sin(p.ry), dx = q.x - p.x, dz = q.z - p.z,
+      inside = p.blocks ? p.blocks.some((k) => dx > k[0] - 0.08 && dx < k[1] + 0.08 && dz > k[2] - 0.08 && dz < k[3] + 0.08) : Math.abs(dx * c - dz * s) < p.size[0] / 2 + 0.08 && Math.abs(dx * s + dz * c) < p.size[2] / 2 + 0.08
+    if (inside) { crowded.push({ at: [q.x, q.y, q.z], why: `stands inside "${p.name}"` }); break }
+  }
+  return { crowded, floats: [...floats.values()].sort((a, c) => Math.max(...c.size) * c.count - Math.max(...a.size) * a.count), cameras, buried, empty, unhung, views: views.length, cell }
 }

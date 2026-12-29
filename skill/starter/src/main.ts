@@ -5,7 +5,7 @@ import { ClippingGroup, WebGPURenderer } from 'three/webgpu'
 import { rough } from './engine/rough'
 import { openings, shiftLens } from './engine/view'
 import { LENS, ENV, LIGHT, MOODS, ROOMS, SHOTS, VIEWS, type View } from './config'
-import { animate, buildMoving, buildStatic, doorOpen } from './scene'
+import { animate, buildMoving, buildStatic, doorOpen, floorAt } from './scene'
 import { OBJECTS } from './objects'
 import { Builder, S, plan, studio } from './engine/kit'
 import { loadPrintAssets } from './engine/draw'
@@ -186,8 +186,8 @@ async function start() {
     walker.view(v, true)
     lens = v.fov ?? 0
     shift = v.shift ?? 0
-    // the measured camera may stand behind a wall
-    all.clippingPlanes = alone ? [] : openings(v)
+    // the measured camera may stand behind a wall; in the street before the house one stands on a floor and sees its front
+    all.clippingPlanes = alone || floorAt(v.pos[0], v.pos[2], v.pos[1] - 1.6) !== null ? [] : openings(v)
     all.enabled = all.clippingPlanes.length > 0
   }
   const layout = () => {

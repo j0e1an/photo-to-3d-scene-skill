@@ -36,6 +36,7 @@ Smooth walls of a home are "paint"; "plaster" is rough. Light woods: colour #c9a
 The room: x to the right, z towards you, 0,0 = its middle. back = the wall far ahead (-z), front = behind you (+z), left (-x), right (+x).
 openings  kind: window, door, glass door. at = middle along its wall. The sun shines through the first window.
 lamps     "evening" = off by day: only the windows light the room, deep natural shadows (needs large windows). Left out: on by day too.
+when      "night" = this place is wished at night: dark outside in every picture, only lamps give light. Left out: day, and evening with the key T
 signature the ONE thing by which everybody knows this place (its wall, its artwork) says "signature": true ; see FACTS.md
 things    model  = a downloaded thing (npm run add); its real size is known: give no size. "height": 0.9 only to correct it.
           no model = a function with the SAME name in rough.mjs draws it. size = [along x, height, along z] as it stands in the room.
@@ -248,6 +249,14 @@ for (const q of T) {
   if (b.y1 > top + e) bad.push(`${q.name} reaches ${(b.y1 - floor).toFixed(2)} m high, the room ${(top - floor).toFixed(2)}`)
   const wall = Math.min(b.x0 + W, W - b.x1, b.z0 + L, L - b.z1) < 0.06
   if (b.y0 - floor > 0.05 && !q.t.on && !wall && b.y1 < top - 0.03 && !q.t.drop) bad.push(`${q.name} floats at ${(b.y0 - floor).toFixed(2)} m: "on" a thing, "against" a wall, or "hangs": true`)
+  // what hangs lower than a door over free floor hits the visitor's head and stops him; over a table or counter it may
+  const low = b.y0 - floor
+  if (low < 2 && low > 0.3 && !q.t.on && !wall && !/curtain|blind|noren|banner|swing|punch/i.test(q.name)) {
+    const under = T.filter((o) => o !== q && !!o.lv === !!q.lv && !o.t.hangs).map(box).filter((c) => c.y0 - floor < 0.3 && c.y1 - floor > 0.3)
+    let n = 0, open = 0
+    for (let i = 0; i < 10; i++) for (let j = 0; j < 4; j++) { const x = b.x0 + ((b.x1 - b.x0) * (i + 0.5)) / 10, z = b.z0 + ((b.z1 - b.z0) * (j + 0.5)) / 4; n++; if (!under.some((c) => x > c.x0 - 0.15 && x < c.x1 + 0.15 && z > c.z0 - 0.15 && z < c.z1 + 0.15)) open++ }
+    if (open / n > 0.35) bad.push(`${q.name} hangs in the way: its lower edge is ${low.toFixed(2)} m above free floor, people hit their heads and cannot walk there. 2.0 m or more: smaller "drop", lower board, against a wall, or over a counter`)
+  }
   if (q.lv) continue
   for (const o of openings) {
     const side = o.wall === 'back' || o.wall === 'front', u0 = side ? b.x0 : b.z0, u1 = side ? b.x1 : b.z1,
@@ -394,6 +403,9 @@ if (!r.open) for (const [lv, w] of gos.entries()) {
   }
   if (n && empty / n > 0.15) bad.push(`EMPTY: on ${Math.round((100 * empty) / n)} % of the ${lv ? 'lower' : 'upper'} floor nothing stands or hangs within 3 m, most of all round x ${worst.x.toFixed(0)}, z ${worst.z.toFixed(0)}. Such a place has columns, hanging signs, benches, shops, machines, adverts: add them there, or make the room smaller. (Really an open field: "open": true)`)
 }
+if (r.when !== undefined && !['night', 'day'].includes(r.when)) bad.push('"when": "night" or "day"')
+if (!r.when && /\b(at|by) night\b|\bnight(time)?\b|\bmidnight\b/i.test(r.style ?? '')) bad.push('"style" speaks of the night, but the pictures would be taken by day. "when": "night" (or "when": "day", if the day is meant)')
+if (r.when === 'night' && r.lamps === 'evening') bad.push('"when": "night" with "lamps": "evening": nothing would give light. Leave "lamps" out')
 if ((r.things ?? []).some((t) => ['gates', 'train', 'shop'].includes(t.kit)) && r.people === undefined) bad.push('NOBODY IS HERE: such a place lives by its visitors. "people": { "here": 8, "below": 10 } and once  npm run people -- stand 8     (0 = really nobody, or when the download fails)')
 else if (r.people && (r.people.here || r.people.below) && !Object.keys(A.MODELS).some((k) => k.startsWith('person_stand_')) && !process.argv.includes('--check')) bad.push('"people": they are not made yet. Run once:  npm run people -- stand 8')
 if (bad.length) {
@@ -504,7 +516,7 @@ if (outside && !readAssets().SKIES?.[outside]) {
 }
 const lamp = r.downlights === false ? 0 : num(r.downlights) ? r.downlights : r.things.some((t) => t.hangs) ? 0.7 : 1, // a lamp that hangs over the table is the main light
   win = openings.find((o) => o.kind !== 'door'),
-  sun = win ? { path: [[{ back: 28, front: 208, left: 298, right: 118 }[win.wall] % 360, r.sunHeight ?? 34], [300, -5]], evening: true, strength: 5, sky: 4, ...(r.lamps === 'evening' ? { lamps: false } : {}) } : null,
+  sun = win ? { path: [r.when === 'night' ? [300, -5] : [{ back: 28, front: 208, left: 298, right: 118 }[win.wall] % 360, r.sunHeight ?? 34], [300, -5]], evening: true, strength: 5, sky: 4, ...(r.lamps === 'evening' ? { lamps: false } : {}) } : null,
   wallCol = Object.fromEntries(sides.map((s) => [s, col(r.walls?.[s], col(r.walls, '#eeebe4'))])),
   plan = { x: W, z: L, h: H, floor: col(r.floor, '#b08a5e'), ...STONES[0], ceiling: col(r.ceiling, '#f7f6f3'), ...(r.ceiling?.slats ? { slats: true } : {}), trim: HEX.test(r.trim ?? '') ? r.trim : '#f3f2ee', outside, walls: wallCol, openings, downlights: lamp, ...(r.lights === 'strips' ? { strips: true } : {}),
     ...(B ? { levels: { depth: D, h: lowH, flights: flights.map(({ d, n, map: _map, ...f }) => f), holes, pits }, below: { floor: col(B.floor, '#8d8a86'), ...STONES[1], ceiling: col(B.ceiling, '#dfe0df'), ...(B.ceiling?.slats ? { slats: true } : {}), walls: Object.fromEntries(sides.map((s) => [s, col(B.walls?.[s], col(B.walls, '#e4e2dc'))])), pit: col(B.pit, '#6b6966') } } : {}) }
