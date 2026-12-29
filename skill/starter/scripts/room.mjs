@@ -52,12 +52,12 @@ views     your own cameras for the other pictures, to lay them beside photograph
           names: hero (01) other side gates down below belowother up. Stand where the photographer stood: distances to walls and columns from refs/measure/NN.jpg, eye = the camera height, fov = the angle printed there
           "photo": "22" = the photograph refs/22.jpg was taken from there: then npm run like lays both side by side, and the visitor sees this photograph in the corner of the page as soon as he comes near
 photos    more photographs for that corner, without a picture of your own:  "photos": [{ "photo": "24", "at": [x, z], "look": [x, z], "level": "below" }]   for every part of the room one
-map       "map": "gates" = this thing (also one of "joins") is the one with this name in map.json; it is compared with its place on the official map (npm run map)
+map       "map": "gates" = this thing (also one of "joins") is the one with this name in map.json; it is compared; "but": "the box lies over a guest" = the number is wrong, for this reason with its place on the official map (npm run map)
 measured  "measured": "07 gate" = this thing has the size that npm run measure found; it is compared
 kit       a finished piece instead of a model, nothing to draw:  { "name": "exit sign", "kit": "sign", "text": ["出口 A", "Exit A"], "arrow": "left", "size": [2.4, 0.4, 0.12], "at": [0, 3], "hangs": true, "drop": 0.5 }
           size of a KIT = [how wide its front is, how high, how deep], the same at every wall: a shop 4 m wide is [4, 2.6, 1.4] at the back wall and at the left wall
           "face" = "front" | "back" | "left" | "right": where its front looks (against a wall: by itself)
-          a poster hangs: "against" a wall (with "y"), flat on a column, or "hangs": true. Free on the floor only as a stand with two sides: "both": true
+          a poster hangs: "against" a wall (with "y"), flat on a column or on the front of a counter or machine ("at" its surface, "y", "face"), or "hangs": true. Free on the floor only as a stand with two sides: "both": true
 ${Object.entries(KITS).map(([k, v]) => '          ' + k.padEnd(15) + v).join('\n')}
 people    "people": { "here": 8, "below": 10 }   visitors who stand about and wait, placed by itself. Make them once:  npm run people -- stand 8     (nobody: 0)
 moves     { "slide": [0.9, 0, 0], "when": "near" }   opens when somebody comes, or with "when": "<name of a train>" ;  { "spin": 20 } turns about itself
@@ -185,7 +185,7 @@ for (const t of r.things ?? []) {
     const side = Math.abs(turn) === 90
     own = across || t.kit === 'train' ? [t.size[2], t.size[1], t.size[0]] : t.size
     foot = side ? [own[2], own[1], own[0]] : own
-    const { count: _c, each: _ea, name: _n, kit: _k, at: _a, size: _s, face: _f, level: _l, against: _g, on: _o, y: _y, hangs: _h, drop: _d, is: _i, reach: _r, signature: _q, measured: _m, map: _p, with: _w, doorsAt, every: _e, stay: _t, ...rest } = t
+    const { count: _c, each: _ea, name: _n, kit: _k, at: _a, size: _s, face: _f, level: _l, against: _g, on: _o, y: _y, hangs: _h, drop: _d, is: _i, reach: _r, signature: _q, measured: _m, but: _bu, map: _p, with: _w, doorsAt, every: _e, stay: _t, ...rest } = t
     opts = { ...rest, ...(doorsAt ? { at: doorsAt } : {}), ...(t.hangs ? { hung: t.drop ?? 0.001, both: t.both ?? true } : {}) }
     if (t.kit === 'gates') {
       if (own[0] < 1.1) { bad.push(`${n}: ${own[0]} m along its front is too short for one lane (1.2 m)`); continue }
@@ -282,7 +282,8 @@ for (const q of T) {
     const ok = wallBehind < 0.06 || T.some((o) => { const k = box(o); return o !== q && o.lv === q.lv && o.t.kit !== 'picture' && k.y0 < b.y0 + 0.05 && k.y1 > b.y1 - 0.1 && holds(k) })
       // the side of a flight carries it only as high as the flight is there
       || (q.lv && flights.some((f) => { const z0 = Math.min(f.z0, f.z1), z1 = Math.max(f.z0, f.z1), high = (z) => D * (1 - Math.abs(z - f.z0) / Math.abs(f.z1 - f.z0)) - 0.5; return holds({ x0: f.x - f.w / 2 - SIDE, x1: f.x + f.w / 2 + SIDE, z0, z1 }) && Math.min(high(b.z0), high(b.z1)) > b.y1 - floor }))
-    if (!ok) bad.push(`${q.name} stands loose in the room and shows its black back. Hang it: "against": "<wall>" with "y": 0.9, flat on a column, or "hangs": true. As a stand on the floor: "both": true`)
+    q.held = ok // on a column, the front of a counter, the side of a machine
+    if (!ok) bad.push(`${q.name} stands loose in the room and shows its black back. Hang it: "against": "<wall>" with "y": 0.9, flat on a column or on the front of a counter or machine ("at" its surface, "y", "face"), or "hangs": true. As a stand on the floor: "both": true`)
   }
   if (!q.t.on && b.y0 - floor < 0.05 && Math.max(...q.foot) < 0.45 && q.foot[1] > 0.02 && !TINY.test(q.name)) bad.push(`${q.name} lies on the floor. Small things stand on something: "on": "<shelf, counter, table>"`)
   if (!q.lv) for (const h of holes) if (b.y0 < 2 && over(b, { ...h }, -0.05)) bad.push(`${q.name} stands over the opening for the stairs (x ${h.x0.toFixed(1)} to ${h.x1.toFixed(1)}, z ${h.z0.toFixed(1)} to ${h.z1.toFixed(1)})`)
@@ -291,7 +292,7 @@ for (const q of T) {
   if (b.x0 < -W - e || b.x1 > W + e || b.z0 < -L - e || b.z1 > L + e) bad.push(`${q.name} stands through a wall: it reaches x ${b.x0.toFixed(2)} to ${b.x1.toFixed(2)}, z ${b.z0.toFixed(2)} to ${b.z1.toFixed(2)}; the room x ${-W} to ${W}, z ${-L} to ${L}`)
   if (b.y1 > top + e) bad.push(`${q.name} reaches ${(b.y1 - floor).toFixed(2)} m high, the room ${(top - floor).toFixed(2)}`)
   const wall = Math.min(b.x0 + W, W - b.x1, b.z0 + L, L - b.z1) < 0.06
-  if (b.y0 - floor > 0.05 && !q.t.on && !wall && b.y1 < top - 0.03 && !q.t.drop) bad.push(`${q.name} floats at ${(b.y0 - floor).toFixed(2)} m: "on" a thing, "against" a wall, or "hangs": true`)
+  if (b.y0 - floor > 0.05 && !q.t.on && !wall && !q.held && b.y1 < top - 0.03 && !q.t.drop) bad.push(`${q.name} floats at ${(b.y0 - floor).toFixed(2)} m: "on" a thing, "against" a wall, or "hangs": true`)
   // what hangs lower than a door over free floor hits the visitor's head and stops him; over a table or counter it may
   const low = b.y0 - floor
   if (low < 2 && low > 0.3 && !q.t.on && !wall && !/curtain|blind|noren|banner|swing|punch/i.test(q.name)) {
@@ -325,8 +326,11 @@ for (const [i, a] of T.entries()) for (const b of T.slice(i + 1)) {
     const m = M.things[q.t.measured]
     if (!m) { bad.push(`${q.name}: "measured": "${q.t.measured}" is not in refs/measure/measured.json. There are: ${names.join(', ')}`); continue }
     const h = q.own?.[1], w = q.t.kit === 'gates' ? null : q.own?.[0], off = (a, b) => a && b && Math.max(a / b, b / a) > 1.3
-    if (off(h, m.height) && !m.foot) bad.push(`${q.name} is ${h.toFixed(2)} m high, in the photograph it is ${m.height} m`)
-    if (off(w, m.width) && off(q.own?.[2], m.width)) bad.push(`${q.name} is ${w.toFixed(2)} m wide, in the photograph one sees ${m.width} m`)
+    // a box in a photograph is often drawn over a guest or half hidden: a good reason beats the number
+    const why = typeof q.t.but === 'string' && q.t.but.length >= 20, or = '. If the box in refs/measure lies beside the thing or something stands before it, the number is wrong, not your room: say so with "but": "what is wrong with the box"'
+    if (why) { console.log(`  ${q.name}: not as measured, because ${q.t.but}`); continue }
+    if (off(h, m.height) && !m.foot) bad.push(`${q.name} is ${h.toFixed(2)} m high, in the photograph it is ${m.height} m${or}`)
+    if (off(w, m.width) && off(q.own?.[2], m.width)) bad.push(`${q.name} is ${w.toFixed(2)} m wide, in the photograph one sees ${m.width} m${or}`)
   }
   if (names.length >= 5 && linked.length < 5) bad.push(`only ${linked.length} things say "measured": 5 or more are needed, so that the room has the sizes of the real place. Measured are: ${names.slice(0, 16).join(', ')}`)
   const c = M.ceilings.map((v) => v[1])

@@ -69,6 +69,7 @@
   },
   "dependencies": {
     "@fontsource/noto-sans-jp": "^6.0.0",
+    "@fontsource/yuji-boku": "^6.0.0",
     "three": "~0.188.0",
     "three-mesh-bvh": "^0.10.1"
   },

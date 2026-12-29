@@ -476,6 +476,7 @@ export class Builder {
 function splitLong(g: THREE.BufferGeometry, L = 12): THREE.BufferGeometry {
   g.computeBoundingBox()
   const s = g.boundingBox!.getSize(new THREE.Vector3())
+  if (!Number.isFinite(s.x + s.y + s.z)) throw new Error('a shape has a point that is not a number (NaN): a size or place is missing or undefined')
   if (Math.max(s.x, s.y, s.z) <= L) return g
   if (!g.attributes.normal) g.computeVertexNormals()
   const at = ['position', 'normal', 'uv']

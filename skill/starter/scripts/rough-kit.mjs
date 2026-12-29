@@ -98,7 +98,7 @@ export function kit(group) {
       const side = face[1] === 'x', W = side ? d : w, D = side ? w : d
       facing(face, (q) => {
         const steel = { metalness: 0.85, roughness: 0.28 }, black = { roughness: 0.08 }, f0 = plinth ? foot : 0, t = top ? thick : 0, zb = -D / 2 + over[1], zf = D / 2 - over[0] - 0.02, deep = zf - zb, H = h - f0 - t, gap = 0.004
-        const list = units.map((u) => (Array.isArray(u) ? u : [u, 0])), rest = list.filter((u) => !u[1]).length, given = list.reduce((s, u) => s + u[1], 0), one = rest ? (W - given) / rest : 0, scale = rest ? 1 : W / given
+        const list = units.map((u) => (Array.isArray(u) ? [u[0], u[1] ?? 0] : [u, 0])), rest = list.filter((u) => !u[1]).length, given = list.reduce((s, u) => s + u[1], 0), one = rest ? (W - given) / rest : 0, scale = rest ? 1 : W / given
         if (rest && one < 0.15) throw new Error('k.cabinets: the units are wider than the furniture')
         if (!rest && Math.abs(given - W) > 0.08) throw new Error(`k.cabinets: the units are ${given.toFixed(2)} m wide together, the furniture ${W.toFixed(2)} m. Leave the width out for one of them ('doors' instead of ['doors', 0.6]): it takes the rest`)
         if (plinth) q.box(W - 0.01, f0, deep - 0.08, plinth, 0, 0, zb + 0.03 + (deep - 0.08) / 2)
@@ -233,6 +233,18 @@ export function kit(group) {
       m.position.set(x, y + h / 2, z)
       m.rotation.y = turn
       group.add(m)
+      return m
+    },
+    /** food in a bowl or on a plate: a round picture taken from above, laid over a low hill; bright parts stand out a little. r = radius, high = height of its middle, rough = its bumps in metres */
+    dish: (pic, r, high = 0.01, x = 0, y = 0, z = 0, { bump = 0.004, rough = 0.3 } = {}) => {
+      const N = 26, M = 52, P = [], U = [], I = [], n = 104, s = Object.assign(document.createElement('canvas'), { width: n, height: n }), g2 = s.getContext('2d', { willReadFrequently: true })
+      g2.drawImage(pic, 0, 0, n, n)
+      const px = g2.getImageData(0, 0, n, n).data, light = (u, v) => { const i = (Math.min(n - 1, Math.floor((1 - v) * n)) * n + Math.min(n - 1, Math.floor(u * n))) * 4; return (px[i] + px[i + 1] + px[i + 2]) / 765 }
+      for (let i = 0; i <= N; i++) for (let j = 0; j <= M; j++) { const q = i / N, a = (j / M) * Math.PI * 2, cx = Math.cos(a) * q, cz = Math.sin(a) * q, u = 0.5 + cx * 0.47, v = 0.5 - cz * 0.47; P.push(cx * r, high * (1 - q * q) + bump * (light(u, v) - 0.4) * (1 - q ** 6), cz * r); U.push(u, v) }
+      for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const a = i * (M + 1) + j, b = a + M + 1; I.push(a, a + 1, b, a + 1, b + 1, b) }
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals()
+      const t = new T.CanvasTexture(pic); t.colorSpace = T.SRGBColorSpace
+      const m = new T.Mesh(g, new T.MeshStandardMaterial({ color: '#ffffff', map: t, roughness: rough, side: T.FrontSide })); m.position.set(x, y, z); group.add(m)
       return m
     },
     /** writing for k.picture: sign (default) or a poster with { poster: true } */

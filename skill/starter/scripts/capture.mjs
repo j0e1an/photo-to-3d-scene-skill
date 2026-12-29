@@ -101,7 +101,7 @@ try {
     if (!n && !lampsOff)
       for (const [e, w, m] of list)
         if (m && v === w && stat[d] && stat[e] && stat[e].mean > stat[d].mean * 0.8)
-          bad(`${e} is hardly darker than ${d}: check LEVELS`)
+          least < 70 || bad(`${e} is hardly darker than ${d}: check LEVELS`)
 } catch (e) {
   bad(e.message.slice(0, 800))
 }

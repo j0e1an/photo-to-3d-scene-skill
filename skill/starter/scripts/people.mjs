@@ -1,5 +1,8 @@
 // npm run people -- sit 6 stand 2 clap 2 cheer 1        People with photographed faces and clothes, frozen in natural postures.
+//   sit_eat = eating with chopsticks at a table or counter, sit_desk = hands on the table, stand_work = hands busy on a worktop (cooks, staff), stand_phone = looking at a telephone (queues)
+//   --table=0.33   height of the table above the seat, for sit_eat and sit_desk
 //   --as=sports   only these: adult business sports police security medical chef construction delivery pilot fire party   (default: adult)
+//   --who=Male_Adult_09,Business_Male_03   exactly these. What they wear: references/people.jpg. Choose clothes that fit the season, the country and the place
 // Source: Microsoft Rocketbox (MIT licence). Two thirds of the pictures and motions are shared, so the second call is faster.
 // Then in the scene:   K.crowd(b, 'visitors', places, 'sit')   or one of them:   K.model(b, 'person_sit_01', x, seatTop, z, ry)
 // Standing people: y = the floor. Sitting people: y = the TOP OF THE SEAT, x and z = where they sit; their feet hang about 0.45 m below.
@@ -18,6 +21,24 @@ const RAW = 'https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/mas
     stand: ['idle_breathe_01', 'idle_look_around_01'],
     clap: ['claphands_01'],
     cheer: ['cheer_03'],
+    // with something to do: [own side, up, ahead] of the hands in cm from the hip. They count as sitting or standing people (person_sit_eat_01)
+    sit_eat: ['sit_chair_breathe_01', 'sit_chair_idle_look_around'],
+    sit_desk: ['sit_chair_breathe_01'],
+    stand_work: ['idle_breathe_01'],
+    stand_phone: ['idle_breathe_01'],
+  },
+  // table = its height above the seat, --table=0.33 (bar counter with stool); a dining table over a chair 0.29
+  T = +(process.argv.find((a) => a.startsWith('--table='))?.slice(8) ?? 0.31) * 100 - 9,
+  HOLD = { palmR: [-0.6, -0.8, 0], closeR: 30, palmL: [-1, 0.1, 0], closeL: 18 }, DOWN = { palmR: [-0.3, -1, 0], palmL: [-0.3, -1, 0], closeR: 16, closeL: 16 },
+  POSES = {
+    sit_eat: [
+      { hold: 'chopsticks', lean: 24, nod: 16, R: [5, T + 10, 42], L: [13, T + 5, 44], ...HOLD },
+      { hold: 'chopsticks', lean: 30, nod: 8, R: [5, T + 16, 40], L: [12, T + 5, 44], elbow: 0.7, ...HOLD },
+      { hold: 'chopsticks', lean: 16, nod: 26, R: [8, T + 9, 42], L: [17, T + 4, 38], ...HOLD, palmL: [-0.2, -1, 0], closeL: 8 },
+    ],
+    sit_desk: [{ lean: 14, nod: 20, R: [13, T + 4, 38], L: [13, T + 4, 38], ...DOWN, closeR: 6, closeL: 6 }, { lean: 20, nod: 8, R: [6, T + 6, 34], L: [6, T + 8, 36], elbow: 1 }],
+    stand_work: [{ lean: 12, nod: 24, R: [12, 10, 42], L: [15, 9, 40], ...DOWN }, { lean: 16, nod: 14, R: [20, 18, 48], L: [10, 8, 38], ...DOWN }],
+    stand_phone: [{ lean: 2, nod: 28, R: [6, 32, 26], L: [9, 24, 24] }, { hold: 'phone', lean: 3, nod: 24, R: [9, 30, 27] }],
   },
   n = (a, k) => Array.from({ length: k }, (_, i) => `${a}_${String(i + 1).padStart(2, '0')}`),
   mix = (a, b) => a.flatMap((v, i) => (b[i] ? [v, b[i]] : [v])),
@@ -27,6 +48,7 @@ const RAW = 'https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/mas
     business: prof('Business', 4, 7), sports: prof('Sports', 2, 4), police: prof('Police', 1, 7), security: prof('Security', 1, 1), medical: prof('Medical', 3, 5),
     chef: prof('Chef', 1, 0), construction: prof('Construction', 1, 8), pilot: prof('Pilot', 2, 3), fire: prof('Fire', 3, 7), delivery: ['Professions/Delivery_Male_01'], party: n('Adults/Female_Party', 2),
   }
+const chosen = process.argv.find((a) => a.startsWith('--who='))?.slice(6).split(',').map((n) => (n.includes('/') ? n : /^(Fe)?male_Adult|Party/i.test(n) ? 'Adults/' + n : 'Professions/' + n))
 const args = process.argv.slice(2), as = args.find((a) => a.startsWith('--as='))?.slice(5) ?? 'adult', want = {}
 for (const [i, a] of args.entries()) if (MOVES[a]) want[a] = Math.min(12, Math.max(1, +args[i + 1] || 1))
 if (!Object.keys(want).length || !WHO[as]) {
@@ -52,8 +74,8 @@ function ahead(q) {
 const A = readAssets(), list = []
 let turn = Object.keys(A.MODELS).filter((k) => k.startsWith('person_')).length
 for (const [how, count] of Object.entries(want)) {
-  const old = Object.keys(A.MODELS).filter((k) => k.startsWith(`person_${how}_`)).length
-  for (let i = 0; i < count; i++) list.push({ id: `person_${how}_${String(old + i + 1).padStart(2, '0')}`, how, who: WHO[as][turn++ % WHO[as].length], move: MOVES[how][i % MOVES[how].length], at: 0.15 + ((i * 0.37) % 0.7) })
+  const old = Object.keys(A.MODELS).filter((k) => new RegExp(`^person_${how}_\\d`).test(k)).length
+  for (let i = 0; i < count; i++) list.push({ id: `person_${how}_${String(old + i + 1).padStart(2, '0')}`, how, who: chosen ? chosen[i % chosen.length] : WHO[as][turn++ % WHO[as].length], move: MOVES[how][i % MOVES[how].length], at: 0.15 + ((i * 0.37) % 0.7), pose: POSES[how]?.[i % POSES[how].length] })
 }
 // which pictures belong to a person is written in the model file itself; their names differ from the name of the person
 const server = await createServer({ logLevel: 'silent', server: { host: '127.0.0.1', port: 0, hmr: false } })
@@ -70,7 +92,7 @@ try {
       for (const q of list.slice(k + 1, k + 3)) ahead(q)
       const name = p.who.split('/')[1], sex = /Female/.test(name) ? 'f' : 'm'
       await Promise.all([file(`Avatars/${p.who}/Export/${name}.fbx`), file(`Animations/all_animations_max_motextr_static/${sex}_${p.move}.max.fbx`)])
-      const r = await page.evaluate((q) => window.freeze(q), { model: `Avatars/${p.who}/Export/${name}.fbx`, tex: `Avatars/${p.who}/Textures/`, move: `Animations/all_animations_max_motextr_static/${sex}_${p.move}.max.fbx`, at: p.at, sit: p.how === 'sit' })
+      const r = await page.evaluate((q) => window.freeze(q), { model: `Avatars/${p.who}/Export/${name}.fbx`, tex: `Avatars/${p.who}/Textures/`, move: `Animations/all_animations_max_motextr_static/${sex}_${p.move}.max.fbx`, at: p.at, sit: p.how.startsWith('sit'), pose: p.pose, hold: p.pose?.hold ?? (p.how === 'stand_phone' ? 'phone' : '') })
       const { tris, bytes } = save(p.id, r.parts)
       A.MODELS[p.id] = { file: `models/${p.id}/${p.id}.gltf`, name: `${name}, ${p.how}`, own: true }
       writeAssets(A)
@@ -107,8 +129,8 @@ function save(id, parts) {
     // equal corners become one, so that the surface can be reduced
     const seen = new Map(), idx = all.map((k) => { const key = [pos[k * 3], pos[k * 3 + 1], pos[k * 3 + 2], uv[k * 2], uv[k * 2 + 1]].map((v) => Math.round(v * 5000)).join(); if (!seen.has(key)) seen.set(key, k); return seen.get(key) })
     for (let k = 0; k < pos.length / 3; k++) attr.set([nor[k * 3], nor[k * 3 + 1], nor[k * 3 + 2], uv[k * 2], uv[k * 2 + 1]], k * 5)
-    const goal = Math.floor(idx.length / 3 * (p.cut ? 1 : 0.45)) * 3,
-      ix = p.cut ? idx : MeshoptSimplifier.simplifyWithAttributes(idx, pos, 3, attr, 5, [0.05, 0.05, 0.05, 0.3, 0.3], null, goal, 0.05, ['Permissive'])[0]
+    const goal = Math.floor(idx.length / 3 * (p.cut || p.prop ? 1 : 0.45)) * 3,
+      ix = p.cut || p.prop ? idx : MeshoptSimplifier.simplifyWithAttributes(idx, pos, 3, attr, 5, [0.05, 0.05, 0.05, 0.3, 0.3], null, goal, 0.05, ['Permissive'])[0]
     const map = new Map(), P = [], N = [], T = [], I = []
     for (const k of ix) { if (!map.has(k)) { map.set(k, P.length / 3); P.push(...pos.subarray(k * 3, k * 3 + 3)); N.push(...nor.subarray(k * 3, k * 3 + 3)); T.push(uv[k * 2], 1 - uv[k * 2 + 1]) } I.push(map.get(k)) }
     const lo = [0, 1, 2].map((k) => P.reduce((m, v, q) => (q % 3 === k ? Math.min(m, v) : m), 1e9)), hi = [0, 1, 2].map((k) => P.reduce((m, v, q) => (q % 3 === k ? Math.max(m, v) : m), -1e9))

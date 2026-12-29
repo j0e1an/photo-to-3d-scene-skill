@@ -13,16 +13,46 @@ const bowl = (k, r, h, c, x, y, z) => k.lathe([[0, 0], [r * 0.45, 0], [r * 0.46,
   bottle = (k, r, h, c, cap, x, y, z, o) => { k.lathe([[0, 0], [r, 0], [r, h * 0.58], [r * 0.85, h * 0.68], [r * 0.36, h * 0.8], [r * 0.34, h * 0.93], [0, h * 0.93]], c, x, y, z, o); k.cyl(r * 0.42, h * 0.08, cap, x, y + h * 0.92, z, { roughness: 0.4 }) },
   handle = (k, x, y, z, w, h, c, o) => k.tube([[x, y + h, z], [x + w, y + h * 0.95, z], [x + w, y + h * 0.15, z], [x, y, z]], 0.007, c, o)
 /** what: [width, height, depth, colour, how it is drawn (k, x, y, z, colour, chance)], sizes in metres */
+const FOOD = new Map()
+/** Food seen from above, drawn: for k.dish when no picture was made with npm run paint. kind: 'soup' | 'noodles'. d = dice, three different ones of each */
+export function foodPicture(kind, d) {
+  const key = kind + Math.floor(d() * 3)
+  if (FOOD.has(key)) return FOOD.get(key)
+  const N = 512, c = Object.assign(document.createElement('canvas'), { width: N, height: N }), g = c.getContext('2d'), R = dice(key.length * 97 + key.charCodeAt(key.length - 1) * 31), pick = (a) => a[Math.floor(R() * a.length)]
+  const line = (p, w, col, dx = 0) => { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(p[0] + dx, p[1] + dx); g.bezierCurveTo(p[2] + dx, p[3] + dx, p[4] + dx, p[5] + dx, p[6] + dx, p[7] + dx); g.stroke() }
+  const strands = (n, cx, cy, reach, w) => { g.lineCap = 'round'; for (let i = 0; i < n; i++) { const a = R() * 6.28, q = Math.sqrt(R()) * reach, x = cx + Math.cos(a) * q, y = cy + Math.sin(a) * q, t = a + 1.57 + (R() - 0.5) * 1.5, l = reach * (0.35 + R() * 0.5), b = (R() - 0.5) * reach * 0.7, p = [x - Math.cos(t) * l, y - Math.sin(t) * l, x - Math.sin(t) * b, y + Math.cos(t) * b, x + Math.sin(t) * b * 0.6, y - Math.cos(t) * b * 0.6, x + Math.cos(t) * l, y + Math.sin(t) * l]; line(p, w + 5, 'rgba(112,78,24,.55)', 1.5); line(p, w, pick(['#ecd894', '#e6ce82', '#f0dfa4', '#dfc476'])); line(p, w * 0.28, 'rgba(255,250,222,.6)', -w * 0.2) } }
+  if (kind === 'noodles') { g.fillStyle = '#b48f45'; g.fillRect(0, 0, N, N); strands(210, N / 2, N / 2, N * 0.52, 15) }
+  else {
+    const q = g.createRadialGradient(N / 2, N / 2, 20, N / 2, N / 2, N * 0.55); q.addColorStop(0, '#b9783a'); q.addColorStop(0.75, '#a2612a'); q.addColorStop(1, '#7c4419'); g.fillStyle = q; g.fillRect(0, 0, N, N)
+    for (let i = 0; i < 26; i++) { g.fillStyle = `rgba(${pick(['224,170,96', '120,64,22'])},.16)`; g.beginPath(); g.ellipse(R() * N, R() * N, 30 + R() * 60, 14 + R() * 30, R() * 3, 0, 7); g.fill() }
+    strands(26, N * 0.42, N * 0.62, N * 0.2, 13)
+    for (let i = 0; i < 90; i++) { const r = 2 + R() * 9, x = R() * N, y = R() * N; g.fillStyle = 'rgba(232,160,66,.34)'; g.strokeStyle = 'rgba(255,214,140,.5)'; g.lineWidth = 1.4; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.stroke() }
+    // nori at the edge
+    g.save(); g.translate(N * 0.8, N * 0.3); g.rotate(0.35); g.fillStyle = '#17231a'; g.fillRect(-62, -92, 124, 184); for (let i = 0; i < 420; i++) { g.fillStyle = pick(['rgba(62,88,58,.5)', 'rgba(6,12,8,.5)']); g.fillRect(-62 + R() * 120, -92 + R() * 180, 2 + R() * 7, 1 + R() * 3) } g.restore()
+    // two slices of pork
+    for (const [x, y, a] of [[N * 0.36, N * 0.33, 0.3], [N * 0.5, N * 0.41, 0.7]]) { g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = 'rgba(50,22,8,.45)'; g.beginPath(); g.ellipse(4, 6, 92, 64, 0, 0, 7); g.fill(); g.fillStyle = '#8f5a3a'; g.beginPath(); g.ellipse(0, 0, 90, 62, 0, 0, 7); g.fill(); g.fillStyle = '#d3a184'; g.beginPath(); g.ellipse(0, 0, 82, 54, 0, 0, 7); g.fill(); for (let i = 0; i < 9; i++) { g.strokeStyle = pick(['rgba(247,226,206,.8)', 'rgba(168,104,80,.5)']); g.lineWidth = 3 + R() * 6; g.beginPath(); g.ellipse(R() * 10 - 5, R() * 8 - 4, 18 + i * 6.5, 10 + i * 4.4, 0, R() * 6, R() * 6 + 1.4); g.stroke() } g.restore() }
+    // half an egg
+    g.fillStyle = 'rgba(50,22,8,.4)'; g.beginPath(); g.ellipse(N * 0.665, N * 0.68, 62, 50, 0.5, 0, 7); g.fill(); g.fillStyle = '#f1e2c8'; g.beginPath(); g.ellipse(N * 0.66, N * 0.67, 60, 47, 0.5, 0, 7); g.fill()
+    const y = g.createRadialGradient(N * 0.645, N * 0.655, 3, N * 0.66, N * 0.67, 33); y.addColorStop(0, '#ffc255'); y.addColorStop(0.7, '#ee8a1c'); y.addColorStop(1, '#c9630f'); g.fillStyle = y; g.beginPath(); g.ellipse(N * 0.66, N * 0.67, 34, 29, 0.5, 0, 7); g.fill()
+    // spring onions
+    for (let i = 0; i < 60; i++) { const a = R() * 6.28, r = Math.sqrt(R()) * 74, w = 5 + R() * 6; g.strokeStyle = pick(['#6fa341', '#8dbb55', '#cfe0a6', '#4d8431']); g.lineWidth = 3.4; g.beginPath(); g.ellipse(N * 0.4 + Math.cos(a) * r, N * 0.6 + Math.sin(a) * r, w, w * (0.5 + R() * 0.5), R() * 3, 0, 7); g.stroke() }
+  }
+  FOOD.set(key, c)
+  return c
+}
 export const SMALL = {
-  'noodle soup': [0.21, 0.1, 0.21, '#1f2a3a', (k, x, y, z, c, d) => {
-    bowl(k, 0.105, 0.085, c, x, y, z); k.cyl(0.088, 0.003, '#a9672b', x, y + 0.062, z, { roughness: 0.08 }); strands(k, 0.085, y + 0.067, x, z, 5, '#ecd596', d)
+  'noodle soup': [0.21, 0.1, 0.21, '#1f2a3a', (k, x, y, z, c, d, o) => {
+    bowl(k, 0.105, 0.085, c, x, y, z)
+    const m = k.dish(o.dish ?? foodPicture('soup', d), 0.09, 0.004, x, y + 0.064, z, { rough: 0.16 }); m.rotation.y = d() * 6.28
+    if (o.dish || !o.plain) return
+    k.cyl(0.088, 0.003, '#a9672b', x, y + 0.062, z, { roughness: 0.08 }); strands(k, 0.085, y + 0.067, x, z, 5, '#ecd596', d)
     for (const s of [0, 1]) k.cyl(0.027, 0.006, s ? '#b98063' : '#a96d52', x - 0.03 + s * 0.022, y + 0.068 + s * 0.005, z + 0.032 - s * 0.012, { roughness: 0.5 })
     egg(k, x + 0.038, y + 0.07, z + 0.028); k.box(0.045, 0.055, 0.0016, '#17231a', x + 0.012, y + 0.058, z - 0.066, { roughness: 0.6 })
     for (let i = 0; i < 9; i++) k.cyl(0.0045, 0.004, i % 3 ? '#7fae4c' : '#c9dc9a', x - 0.045 + d() * 0.04, y + 0.07, z - 0.035 + d() * 0.035)
   }],
-  noodles: [0.24, 0.07, 0.24, '#f0ede5', (k, x, y, z, c, d) => { bowl(k, 0.12, 0.045, c, x, y, z); k.ball(0.07, '#e9d08d', x, y + 0.03, z, { roughness: 0.5 }, 0.32); strands(k, 0.1, y + 0.045, x, z, 7, '#efdba3', d) }],
-  'rice bowl': [0.12, 0.08, 0.12, '#2f4a66', (k, x, y, z, c) => { bowl(k, 0.06, 0.06, c, x, y, z); k.ball(0.05, '#f6f4ec', x, y + 0.05, z, { roughness: 0.8 }, 0.5) }],
-  'plate of food': [0.24, 0.06, 0.24, '#f0ede5', (k, x, y, z, c, d) => { plate(k, 0.12, c, x, y, z); for (let i = 0; i < 5; i++) k.ball(0.022, ['#b8722c', '#c98a3c', '#a65f26'][i % 3], x - 0.045 + (i % 3) * 0.042, y + 0.02, z - 0.02 + Math.floor(i / 3) * 0.045, { roughness: 0.6 }, 0.65); for (let i = 0; i < 6; i++) k.ball(0.014, i % 2 ? '#5d8f3a' : '#7dab4c', x + 0.03 + d() * 0.04, y + 0.016, z - 0.07 + d() * 0.03, { roughness: 0.7 }, 0.6) }],
+  noodles: [0.24, 0.07, 0.24, '#f0ede5', (k, x, y, z, c, d, o) => { bowl(k, 0.12, 0.045, c, x, y, z); k.dish(o.dish ?? foodPicture('noodles', d), 0.103, 0.03, x, y + 0.031, z, { bump: 0.013, rough: 0.35 }).rotation.y = d() * 6.28; if (o.dish || !o.plain) return; k.ball(0.07, '#e9d08d', x, y + 0.03, z, { roughness: 0.5 }, 0.32); strands(k, 0.1, y + 0.045, x, z, 7, '#efdba3', d) }],
+  'rice bowl': [0.12, 0.08, 0.12, '#2f4a66', (k, x, y, z, c, d, o) => { bowl(k, 0.06, 0.06, c, x, y, z); if (o.dish) return void k.dish(o.dish, 0.05, 0.014, x, y + 0.045, z); k.ball(0.05, '#f6f4ec', x, y + 0.05, z, { roughness: 0.8 }, 0.5) }],
+  'plate of food': [0.24, 0.06, 0.24, '#f0ede5', (k, x, y, z, c, d, o) => { plate(k, 0.12, c, x, y, z); if (o.dish) return void k.dish(o.dish, 0.09, 0.02, x, y + 0.012, z, { bump: 0.012 }); for (let i = 0; i < 5; i++) k.ball(0.022, ['#b8722c', '#c98a3c', '#a65f26'][i % 3], x - 0.045 + (i % 3) * 0.042, y + 0.02, z - 0.02 + Math.floor(i / 3) * 0.045, { roughness: 0.6 }, 0.65); for (let i = 0; i < 6; i++) k.ball(0.014, i % 2 ? '#5d8f3a' : '#7dab4c', x + 0.03 + d() * 0.04, y + 0.016, z - 0.07 + d() * 0.03, { roughness: 0.7 }, 0.6) }],
   bowl: [0.15, 0.07, 0.15, '#efece4', (k, x, y, z, c) => bowl(k, 0.075, 0.07, c, x, y, z)],
   plate: [0.22, 0.026, 0.22, '#efece4', (k, x, y, z, c) => plate(k, 0.11, c, x, y, z)],
   'stack of bowls': [0.19, 0.27, 0.19, '#efece4', (k, x, y, z, c, d) => { for (let i = 0; i < 7; i++) bowl(k, 0.092, 0.078, c, x + (d() - 0.5) * 0.004, y + i * 0.032, z + (d() - 0.5) * 0.004) }],

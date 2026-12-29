@@ -4,6 +4,7 @@ import jp500 from '@fontsource/noto-sans-jp/files/noto-sans-jp-japanese-500-norm
 import jp700 from '@fontsource/noto-sans-jp/files/noto-sans-jp-japanese-700-normal.woff2?url'
 import la500 from '@fontsource/noto-sans-jp/files/noto-sans-jp-latin-500-normal.woff2?url'
 import la700 from '@fontsource/noto-sans-jp/files/noto-sans-jp-latin-700-normal.woff2?url'
+import boku from '@fontsource/yuji-boku/files/yuji-boku-japanese-400-normal.woff2?url'
 import { rng } from './state'
 import { PHOTOS } from '../config'
 
@@ -26,6 +27,7 @@ export async function loadPrintAssets() {
     face('Jp', jp700, '700'),
     face('Lat', la500, '500'),
     face('Lat', la700, '700'),
+    face('Boku', boku, '400'),
     ...PHOTOS.map(
       (k) =>
         new Promise<void>((ok, no) => {

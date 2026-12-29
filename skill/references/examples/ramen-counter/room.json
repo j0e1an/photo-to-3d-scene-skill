@@ -1,0 +1,166 @@
+{
+ "style": "tiny Tokyo ramen counter, late evening, dark wood, steel kitchen in cold light",
+ "when": "night",
+ "size": [
+  5,
+  2.4,
+  8.4
+ ],
+ "floor": {
+  "is": "dark concrete",
+  "colour": "#4c4742"
+ },
+ "walls": {
+  "is": "paint",
+  "colour": "#6e5142",
+  "left": {
+   "is": "paint",
+   "colour": "#a6abac"
+  }
+ },
+ "ceiling": {
+  "is": "paint",
+  "colour": "#6a4f4a"
+ },
+ "trim": "#241812",
+ "downlights": 0,
+ "people": {
+  "here": 0
+ },
+ "openings": [
+  {
+   "kind": "glass door",
+   "wall": "front",
+   "at": 1.45,
+   "width": 1.6,
+   "top": 2.05,
+   "frame": "#1d130d"
+  }
+ ],
+ "outside": "cobblestone_street_night",
+ "camera": {
+  "pos": [
+   0.3,
+   1.5,
+   3.62
+  ],
+  "look": [
+   -0.62,
+   1.16,
+   0.2
+  ],
+  "fov": 56
+ },
+ "views": {
+  "other": {
+   "at": [
+    1.3,
+    -3.3
+   ],
+   "look": [
+    -0.5,
+    1.4
+   ],
+   "eye": 1.55,
+   "lookAt": 1.05,
+   "fov": 58
+  },
+  "side": {
+   "at": [
+    1.75,
+    0.38
+   ],
+   "look": [
+    -1.6,
+    -0.9
+   ],
+   "eye": 1.55,
+   "lookAt": 1.15,
+   "fov": 58
+  },
+  "entrance": {
+   "at": [
+    -1.3,
+    -3.2
+   ],
+   "look": [
+    -0.6,
+    2.4
+   ],
+   "eye": 1.6,
+   "lookAt": 1.1,
+   "fov": 60
+  }
+ },
+ "things": [
+  {"name":"long ledge","size":[0.34,1.16,5.2],"at":[-0.52,-0.6],"reach":"no","is":{"#a56e2e":"varnished wood","#2e1c13":"dark wood"}},
+  {"name":"long counter","measured":"16 counter front","but":"the box shows only the strip above the desk and is half hidden by a guest","size":[0.48,0.93,6],"at":[-0.11,-0.2],"is":{"#7a5232":"dark varnished wood","#2a1a12":"dark wood"}},
+  {"name":"front ledge","size":[2.14,1.16,0.34],"at":[-1.42,2.17],"reach":"no","is":{"#a56e2e":"varnished wood","#2e1c13":"dark wood"}},
+  {"name":"front counter","size":[2.14,0.93,0.46],"at":[-1.42,2.57],"is":{"#7a5232":"dark varnished wood","#2a1a12":"dark wood"}},
+  {"name":"bar stool","size":[0.36,0.6,0.36],"at":[[0.44,1.5],[0.44,0.85],[0.44,0.2],[0.44,-0.45],[0.44,-1.1],[0.44,-1.75],[0.44,-2.4]]},
+  {"name":"front stool","size":[0.36,0.6,0.36],"at":[[-1.95,3.06],[-1.25,3.06],[-0.55,3.06]]},
+  {"name":"kitchen run","size":[0.66,0.88,4.6],"against":"left","at":-1,"reach":"no"},
+  {"name":"steel wall","size":[0.012,1.5,5.4],"against":"left","at":-0.9,"y":0.88,"reach":"no","is":{"#aeb3b6":"brushed steel"}},
+  {"name":"back run","size":[1.2,0.88,0.6],"against":"back","at":-1.2,"reach":"no"},
+  {"name":"steel back","size":[2,1.5,0.012],"against":"back","at":-1.45,"y":0.88,"reach":"no","is":{"#aeb3b6":"brushed steel"}},
+  {"name":"fridge","size":[0.62,1.75,0.6],"against":"left","at":1.66,"reach":"no"},
+  {"name":"extractor","size":[0.8,0.5,2.5],"against":"left","at":-1.6,"y":1.85,"reach":"no"},
+  {"name":"near shelf","measured":"16 bowl shelf","but":"the box lies over a guest with a grey hood, not over the shelf","kit":"shelf","fill":["stack of bowls","bowl","stack of plates","stack of bowls","plate","jar"],"boards":2,"size":[1.35,0.7,0.34],"against":"left","at":0.6,"y":1.25},
+  {"name":"back shelf","kit":"shelf","fill":["canister","box","jar","bottle","stack of bowls"],"boards":2,"size":[1.5,0.75,0.32],"against":"back","at":-1.6,"y":1.4},
+  {"name":"ladle rail","kit":"rail","size":[2.2,0.42,0.12],"against":"left","at":-1.7,"y":1.3},
+  {"name":"soffit","size":[1.05,0.26,5.9],"at":[-0.38,-0.75],"hangs":true,"drop":0.001,"reach":"no"},
+  {"name":"shop board","measured":"16 pass sign","but":"the box also holds the soffit beside the board","kit":"picture","text":["風雲児"],"letters":"brush","from":"16","size":[1.5,0.385,0.05],"at":[-1.69,1.15],"hangs":true,"drop":0.005,"colour":"#15120e","ink":"#f3d27a","frame":"#0d0b09","reach":"no","signature":true},
+  {"name":"air conditioner","size":[0.3,0.42,0.9],"against":"right","at":0.9,"y":1.9,"reach":"no"},
+  {"name":"back air conditioner","size":[1,0.26,0.24],"against":"back","at":1.2,"y":2.05,"reach":"no"},
+  {"name":"back door","size":[0.85,2,0.05],"against":"back","at":0.55,"is":{"#5a3a22":"dark wood"}},
+  {"name":"store cupboard","size":[0.75,1.85,0.45],"against":"back","at":2.05,"is":{"#4a2e1c":"dark wood"}},
+  {"name":"wall panelling","size":[0.02,1.05,6.6],"against":"right","at":-0.9,"reach":"no","through":true,"is":{"#3b2518":"dark wood"}},
+  {"name":"ticket machine","measured":"17 ticket machine","but":"the machine stands turned, its width and depth are added together","size":[0.5,1.75,0.55],"against":"right","at":2.55},
+  {"name":"menu papers","kit":"papers","text":["つけめん 900円","特製つけめん 1100円","らーめん 850円","特製らーめん 1050円","味玉 100円","大盛 無料","生ビール 500円"],"size":[1.5,0.5,0.02],"against":"right","at":-0.75,"y":1.3},
+  {"name":"ramen poster","kit":"picture","size":[0.5,0.71,0.012],"against":"right","at":0.4,"y":1.12,"frame":"#241812","text":["つけめん","特製 1100円"],"colour":"#14110f","ink":"#e8bf57","letters":"brush"},
+  {"name":"festival poster","kit":"picture","size":[0.5,0.71,0.012],"against":"right","at":-2.1,"y":1.2,"frame":"#241812","text":["秋祭り","十一月三日"],"colour":"#8e1f1a","ink":"#f6e3b0","letters":"brush"},
+  {"name":"beer poster","kit":"picture","size":[0.42,0.6,0.012],"against":"back","at":1.35,"y":1.3,"frame":"#241812","text":["生ビール","500円"],"colour":"#17406f","ink":"#fff6dc"},
+  {"name":"vertical board","measured":"17 vertical sign","but":"the box reaches past the board to the wall behind it","kit":"picture","text":["風雲児"],"letters":"brush","wood":true,"from":"23","size":[0.34,1.15,0.04],"against":"right","at":-3.2,"y":1,"colour":"#4a2a18","ink":"#f0e2c4","frame":"#20130c"},
+  {"name":"coat hooks","size":[0.12,1.15,1.1],"against":"right","at":1.75,"y":0.72,"reach":"no","through":true},
+  {"name":"bag basket","size":[0.36,0.3,0.36],"at":[2.25,1.42],"reach":"no"},
+  {"name":"umbrella stand","size":[0.3,0.8,0.3],"at":[0.3,3.95],"reach":"no"},
+  {"name":"counter notice 1","kit":"picture","size":[0.24,0.17,0.006],"face":"front","at":[-2.2,2.345],"y":0.95,"frame":"#15100c","reach":"no","text":["風雲児","つけめん"],"colour":"#15120f","ink":"#ead9a8","letters":"brush"},
+  {"name":"counter notice 2","kit":"picture","size":[0.24,0.17,0.006],"face":"front","at":[-1.75,2.345],"y":0.95,"frame":"#15100c","reach":"no","text":["味玉 100円","大盛 無料"],"colour":"#ece6d6","ink":"#7a1712"},
+  {"name":"counter notice 3","kit":"picture","size":[0.24,0.17,0.006],"face":"front","at":[-1.2,2.345],"y":0.95,"frame":"#15100c","reach":"no","text":["風雲児","つけめん"],"colour":"#15120f","ink":"#ead9a8","letters":"brush"},
+  {"name":"ledge notice 1","kit":"picture","size":[0.24,0.17,0.006],"face":"right","at":[-0.345,1.3],"y":0.95,"frame":"#15100c","reach":"no","text":["味玉 100円","大盛 無料"],"colour":"#ece6d6","ink":"#7a1712"},
+  {"name":"ledge notice 2","kit":"picture","size":[0.24,0.17,0.006],"face":"right","at":[-0.345,0.1],"y":0.95,"frame":"#15100c","reach":"no","text":["風雲児","つけめん"],"colour":"#15120f","ink":"#ead9a8","letters":"brush"},
+  {"name":"ledge notice 3","kit":"picture","size":[0.24,0.17,0.006],"face":"right","at":[-0.345,-1.2],"y":0.95,"frame":"#15100c","reach":"no","text":["味玉 100円","大盛 無料"],"colour":"#ece6d6","ink":"#7a1712"},
+  {"name":"ledge notice 4","kit":"picture","size":[0.24,0.17,0.006],"face":"right","at":[-0.345,-2.3],"y":0.95,"frame":"#15100c","reach":"no","text":["風雲児","つけめん"],"colour":"#15120f","ink":"#ead9a8","letters":"brush"},
+  {"name":"tsukemen soup","kit":"small","what":"noodle soup","on":"long counter","each":"bar stool","colour":"#ece7dc"},
+  {"name":"noodle plates","kit":"small","what":"noodles","on":"front counter","each":"front stool"},
+  {"name":"dipping soup","kit":"small","what":"noodle soup","on":"front counter","at":[[-1.7,2.56],[-1,2.56]],"colour":"#ece7dc"},
+  {"name":"glasses","kit":"small","what":"glass","on":"long counter","each":"bar stool"},
+  {"name":"front glasses","kit":"small","what":"glass","on":"front counter","each":"front stool"},
+  {"name":"chopsticks","kit":"small","what":"chopstick holder","on":"long counter","count":4},
+  {"name":"front chopsticks","kit":"small","what":"chopstick holder","on":"front counter","count":2},
+  {"name":"pepper","kit":"small","what":"shaker","on":"long counter","count":6,"colour":"#6b2a18"},
+  {"name":"front pepper","kit":"small","what":"shaker","on":"front counter","count":3,"colour":"#2d2a28"},
+  {"name":"vinegar","kit":"small","what":"sauce bottle","on":"long counter","count":4},
+  {"name":"napkins","kit":"small","what":"napkins","on":"long counter","count":2},
+  {"name":"front napkins","kit":"small","what":"napkins","on":"front counter","count":1},
+  {"name":"more noodles","kit":"small","what":"noodles","on":"long counter","count":3},
+  {"name":"rice jar","kit":"small","what":"rice cooker","on":"front ledge","at":[-1.95,2.17]},
+  {"name":"towel","kit":"small","what":"towel","on":"front ledge","at":[-1.52,2.18],"colour":"#4a2a1c"},
+  {"name":"front pitcher","kit":"small","what":"pitcher","on":"front ledge","at":[-1.08,2.16],"colour":"#6b4a3a"},
+  {"name":"steel pitcher","kit":"small","what":"pitcher","on":"front ledge","at":[-0.86,2.13]},
+  {"name":"pitchers","kit":"small","what":"pitcher","on":"long ledge","count":4},
+  {"name":"ledge bowls","kit":"small","what":"stack of bowls","on":"long ledge","count":3},
+  {"name":"ledge glasses","kit":"small","what":"stack of glasses","on":"long ledge","count":5},
+  {"name":"ledge towels","kit":"small","what":"towel","on":"long ledge","count":2,"colour":"#e4e0d6"},
+  {"name":"ledge jars","kit":"small","what":"jar","on":"long ledge","count":3,"colour":"#5a3a22"},
+  {"name":"utensils","kit":"small","what":"utensils","on":"long ledge","count":2},
+  {"name":"big pots","kit":"small","what":"pot","on":"kitchen run","at":[[-2.14,-2.7],[-2.14,-2.2],[-2.14,-1.72]]},
+  {"name":"kitchen bowls","kit":"small","what":"bowl","on":"kitchen run","at":[[-2,0.95],[-2.2,0.75],[-1.98,0.7]]},
+  {"name":"kitchen stacks","kit":"small","what":"stack of bowls","on":"kitchen run","at":[[-2.3,1],[-2.32,0.5]]},
+  {"name":"board","kit":"small","what":"cutting board","on":"kitchen run","at":[-2.1,0.2]},
+  {"name":"sauce pans","kit":"small","what":"saucepan","on":"kitchen run","at":[-2.1,-0.95]},
+  {"name":"tins","kit":"small","what":"canister","on":"kitchen run","at":[[-2.35,-0.35],[-2.35,-0.2],[-2.35,-0.05]]},
+  {"name":"kitchen jars","kit":"small","what":"jar","on":"kitchen run","at":[[-2.35,-0.6],[-2.2,-0.6]]},
+  {"name":"back pots","kit":"small","what":"pot","on":"back run","at":[[-1.5,-3.9],[-0.95,-3.9]]}
+ ]
+}

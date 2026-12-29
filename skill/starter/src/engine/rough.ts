@@ -5,6 +5,20 @@ import type { Place } from '../layout'
 import { KITS, drawKit } from '../../scripts/kits.mjs'
 import { three } from './models'
 
+/** A missing number in a shape gives points that are nowhere. Say which piece it is, before anything else breaks on it. */
+function whole(g: THREE.Group, name: string, where: string) {
+  g.updateMatrixWorld(true)
+  let n = 0
+  g.traverse((x) => {
+    const m = x as THREE.Mesh
+    if (!m.isMesh) return
+    n++
+    const p = m.geometry.attributes.position?.array ?? []
+    let ok = m.matrixWorld.elements.every(Number.isFinite)
+    for (let i = 0; ok && i < p.length; i++) ok = Number.isFinite(p[i])
+    if (!ok) throw new Error(`"${name}" (${where}): piece ${n} (${m.geometry.type}, colour #${(m.material as THREE.MeshStandardMaterial).color?.getHexString()}) has a size or place that is not a number. A number is missing in its line, stands at the wrong position, or comes from an undefined name`)
+  })
+}
 type Make = (k: unknown, size?: [number, number, number]) => void
 const shapes = Object.values(import.meta.glob('../../rough.mjs', { eager: true, import: 'default' }))[0] as Record<string, Make> | undefined,
   kit = Object.values(import.meta.glob('../../scripts/rough-kit.mjs', { eager: true, import: 'kit' }))[0] as ((g: THREE.Group) => unknown) | undefined,
@@ -15,6 +29,7 @@ export function rough(b: Builder, name: string, [w, h, d]: [number, number, numb
   if (!make || !kit) return b.box(S(0xb9b7b0, 0.7), 0, h / 2, 0, w, h, d, 0.004)
   const g = new THREE.Group()
   make(kit(g), [w, h, d])
+  whole(g, name, 'rough.mjs')
   three(b, g)
 }
 /**
@@ -59,5 +74,6 @@ export function kitPiece(b: Builder, p: Place) {
     id = p.opts?.art as string | undefined
   if (id && !arts.has(id)) throw new Error(`${p.name}: picture "${id}" does not exist. Write it into art.json and run: npm run paint`)
   drawKit(kit(g), p.kit!, p.size, p.opts ?? {}, p.part ?? '', id ? arts.get(id) : null)
+  whole(g, p.name, `kit ${p.kit}`)
   three(b, g)
 }

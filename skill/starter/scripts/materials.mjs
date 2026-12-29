@@ -69,6 +69,7 @@ for (const m of list) if (!seen.some((v) => v.key === m.on)) {
   if (twin >= 0) list[twin].gone = true
   if (skins[m.on]) (skins[v.key] = skins[m.on]), delete skins[m.on]
   m.on = v.key
+  m.again = true // its scan is coloured anew below, or the correction would never be seen
 }
 list = list.filter((m) => !m.gone && seen.some((v) => v.key === m.on)) // things that are gone or got another material in src/
 
@@ -145,6 +146,7 @@ const patternOf = (data, size) => page.evaluate(async ([d, size]) => {
 }, [data, size])
 // cloth, wood, stone: one SEES what they are. Smooth plaster is meant to be quiet
 const CLOTH = /\b(fabric|cloth|linen|cotton|wool|knit\w*|jute|sisal|rug|carpet|velvet|tweed|canvas|woven|upholster\w*|felt|burlap|textile)\b/i
+const WOOD = /\b(wood\w*|oak|walnut|pine|beech|birch|maple|cherry|teak|bamboo)\b/i
 const MOTIF = /\b(check\w*|plaid|tartan|strip\w*|flower\w*|floral|pattern\w*|persian|oriental|kilim|motif|ornament\w*|print\w*)\b/i
 const LIVELY = /\b(fabric|cloth|linen|cotton|wool|knit\w*|jute|sisal|rug|carpet|velvet|tweed|canvas|woven|weave|upholster\w*|felt|burlap|wood|oak|walnut|pine|beech|birch|maple|cherry|teak|bamboo|cork|rattan|wicker|bricks?|gravel|grass)\b/i, SEEN = 0.05, LOUD = 0.15
 const colourOf = (m) => m.on.split('|').at(-1), A = readAssets(), jpg = (b) => 'data:image/jpeg;base64,' + b.toString('base64')
@@ -171,6 +173,7 @@ async function putOn(m, id) {
 }
 for (const p of opt('--off')) { const m = by(p); delete skins[m.on]; delete m.scan; delete m.skin; delete m.art; m.is = 'paint' }
 for (const p of opt('--scale')) { const [i, v] = p.split('='), m = by(i); if (!m.scan || !(+v > 0.02 && +v < 50)) { console.error('STOP: --scale 3=0.5, for a surface that has a material'); process.exit(1) } m.scale = +v; await putOn(m, m.scan) }
+for (const m of list) { if (m.again && m.scan) await putOn(m, m.scan).catch(() => {}); delete m.again }
 for (const p of opt('--pick')) { const [i, v] = p.split('='), m = by(i), id = m.found?.includes(v) ? v : /^[a-z]$/i.test(v ?? '') ? m.found?.[v.toUpperCase().charCodeAt(0) - 65] : undefined; if (!id) { console.error(`STOP: surface ${i} has no ${v}`); process.exit(1) } await putOn(m, id) }
 // ---------------------------------------------------------------- pictures, glass and metal are no scans
 const PIC = /^\s*(glowing |lit |bright )?(picture|billboard|poster|screen|advert\w*|sign|display|photo\w*)\b\s*:?\s*/i, pics = []
@@ -224,13 +227,15 @@ for (const m of list.filter((q) => q.is && !q.scan && !q.skin && !PIC.test(q.is)
   const twin = list.find((q) => q !== m && q.scan && q.is === m.is && q.on.split('|')[0] === m.on.split('|')[0] && !(strain(q.mean ?? [128, 128, 128], colourOf(m)) >= 0.8))
   if (twin) { await putOn(m, twin.scan); m.found = twin.found; continue }
   // a blue denim cannot become beige: what needs a strong other colour turns green or violet. The small pictures show it before anything large is loaded
-  if (CLOTH.test(m.is) || (known && !OWN.test(m.is) && !/grass|lawn/.test(m.is))) {
+  if (CLOTH.test(m.is) || WOOD.test(m.is) || (known && !OWN.test(m.is) && !/grass|lawn/.test(m.is))) {
     const cloth = CLOTH.test(m.is), mark = new Map()
     for (const [i, v] of best.entries()) {
       const f = `downloads/thumbs/${v.id}.img`
       if (!existsSync(f) || !readFileSync(f).length) { mark.set(v.id, 50 + i); continue }
       const mean = await meanOf(jpg(readFileSync(f)), true).catch(() => null), coarse = /terrazzo/i.test(m.is) && !/large|coarse|big/i.test(m.is) ? Math.max(0, (await coarseOf(jpg(readFileSync(f))).catch(() => 0)) - 0.08) * 60 : 0
-      mark.set(v.id, mean ? coarse + i * (cloth ? 0.15 : 0.5) + 4 * strain(mean, colourOf(m)) + (/denim|jeans|leather|lace|sequin/i.test(v.id + v.title) && !/denim|jeans|leather|lace/i.test(m.is) ? 4 : 0) : 50 + i)
+      // wood that is red in one place and black in the next keeps this, whatever colour it is given
+      const motley = mean && !cloth && WOOD.test(m.is) ? 5 * (await patternOf(jpg(readFileSync(f)), null).catch(() => ({ motif: 0 }))).motif : 0
+      mark.set(v.id, mean ? motley + coarse + i * (cloth ? 0.15 : 0.5) + 4 * strain(mean, colourOf(m)) + (/denim|jeans|leather|lace|sequin/i.test(v.id + v.title) && !/denim|jeans|leather|lace/i.test(m.is) ? 4 : 0) : 50 + i)
     }
     best.sort((a, b) => mark.get(a.id) - mark.get(b.id)).splice(6)
   }
