@@ -16,6 +16,8 @@ const project = (t, who, fake) => {
   const run = (s, ...a) => { const p = spawnSync(process.execPath, ['scripts/' + s, ...a], { cwd: d, encoding: 'utf8', env: { ...process.env, PATH: join(d, 'bin') + ':' + process.env.PATH } }); return p.stdout + p.stderr }
   return { d, run }
 }
+/** what Pi prints with --mode json */
+const says = (t) => `cat <<'X'\n{"type":"tool_execution_start","toolName":"bash","args":{"command":"npm run room"}}\n${JSON.stringify({ type: 'message_end', message: { role: 'assistant', content: [{ type: 'text', text: t }] } })}\nX`
 const LONG = 'picture 1, left: the arm is missing, it must reach to the needle. '.repeat(4)
 test('the guide asks who helps, then sends the photographs to somebody who counts', (t) => {
   assert.match(project(t).run('next.mjs'), /who looks with fresh eyes/)
@@ -31,15 +33,16 @@ test('a subagent gets a task; only its answer lets the guide go on', (t) => {
   run('fresh.mjs', 'facts'); assert.ok(!existsSync(join(d, 'fresh/facts.txt')), 'an old answer does not count for a new question')
 })
 test('a command is started, judges get no tools and the pictures, builders get tools', { skip: process.platform === 'win32' }, (t) => {
-  const { d, run } = project(t, 'pi --provider p --model m-1', `echo "$@" > args.txt\necho "${LONG}Mark: 3 of 10"`)
+  const { d, run } = project(t, 'pi --provider p --model m-1', `echo "$@" > args.txt\n${says(LONG + 'Mark: 3 of 10')}`)
   assert.match(run('fresh.mjs', 'object', 'sewing machine', 'refs/07.jpg', 'refs/mine/a.jpg'), /Mark: 3 of 10[\s\S]*NEW helper/)
-  assert.match(readFileSync(join(d, 'args.txt'), 'utf8'), /--provider p --model m-1 -p --no-session -ns -nt @fresh\/object-sewing-machine\.md @refs\/07\.jpg @refs\/mine\/a\.jpg/)
+  assert.match(readFileSync(join(d, 'args.txt'), 'utf8'), /--provider p --model m-1 -p --mode json --no-session -ns -nt @fresh\/object-sewing-machine\.md @refs\/07\.jpg @refs\/mine\/a\.jpg/)
+  assert.match(readFileSync(join(d, 'fresh/live.log'), 'utf8'), /HELPER: object-sewing-machine[\s\S]*bash: npm run room[\s\S]*finished after/, 'people can watch')
   run('fresh.mjs', 'build', 'sewing machine', 'refs/07.jpg', '--with=sculta')
   assert.doesNotMatch(readFileSync(join(d, 'args.txt'), 'utf8'), /-nt/)
   assert.match(readFileSync(join(d, 'fresh/build-sewing-machine.md'), 'utf8'), /models\/sewing_machine\.sculta[\s\S]*stranger found these faults[\s\S]*the arm is missing/)
 })
 test('who changes a file that is not its part is named; a silent helper is no answer', { skip: process.platform === 'win32' }, (t) => {
-  const a = project(t, 'pi', `echo x >> src/scene.ts; echo '{}' > room.json; echo "${LONG}"`)
+  const a = project(t, 'pi', `echo x >> src/scene.ts; echo '{}' > room.json; ${says(LONG)}`)
   const said = a.run('fresh.mjs', 'plan'); assert.match(said, /also changed src\/scene\.ts/); assert.doesNotMatch(said, /changed[^\n]*room\.json/)
   const b = project(t, 'pi', 'echo no'); assert.match(b.run('fresh.mjs', 'plan'), /gave no answer/); assert.ok(!existsSync(join(b.d, 'fresh/plan.txt')))
 })

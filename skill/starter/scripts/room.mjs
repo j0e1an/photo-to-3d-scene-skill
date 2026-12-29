@@ -644,6 +644,8 @@ if (/SAMPLE START/.test(readFileSync('src/scene.ts', 'utf8'))) {
 const models = T.filter((q) => q.t.model).length, kits = T.filter((q) => q.t.kit).length
 console.log(`Room written: ${T.length} things, ${models} of them finished models${kits ? `, ${kits} ready kits` : ''}${visitors.length ? `, ${visitors.length} visitors` : ''}. One walks over ${gos.map((g) => g.reached.toFixed(1)).join(' + ')} m2.`)
 const run = (...a) => { const p = spawnSync(process.execPath, a, { encoding: 'utf8' }); return { ok: !p.status, text: (p.stdout + p.stderr).split('\n').filter((l) => l.trim() && !/Permissions-Policy|DEP0190|trace-deprecation/.test(l)) } }
+// the photographs and scans every project starts with (npm run assets): without them the page never opens
+if (!existsSync('public/photo') || !existsSync('public/tex')) { const a = run('scripts/fetch-assets.mjs'); if (!a.ok) stop('npm run assets:\n' + a.text.slice(-8).join('\n')) }
 const m = run('scripts/materials.mjs')
 if (!m.ok) stop('materials:\n' + m.text.slice(-12).join('\n'))
 for (const l of m.text.filter((l) => /^(NOTE|FAIL)|->/.test(l))) console.log(l.slice(0, 170))

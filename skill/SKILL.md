@@ -97,6 +97,7 @@ You are the one who LEADS: you talk with the user, keep their wishes, choose the
 - In a round of improving, start only the parts that have faults. Each gets the list of the judge by itself.
 - **Never tell a helper what you did or hope to hear, and never write its answer yourself.** A judge can be wrong: look at each fault in the picture before it is repaired.
 - A helper starts no helpers of its own.
+- The user wants to watch? `npm run fresh -- watch` in a terminal of its own shows live what the helpers do. Tell them so.
 
 ### Each model by a helper with fresh eyes
 

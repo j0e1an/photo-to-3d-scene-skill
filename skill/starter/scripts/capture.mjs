@@ -16,7 +16,7 @@ const h = await open({ query: 'freeze&clean&pr=1', width, height, webgpu: gpu })
   { page, bad } = h,
   stat = {},
   // a place at night ("when": "night"): dark corners are right there
-  least = existsSync('src/room.ts') && /export const SUN\b[^\n]*path: \[\[-?\d+,-/.test(readFileSync('src/room.ts', 'utf8')) ? 38 : 70
+  least = (existsSync('room.json') && /"when"\s*:\s*"night"/.test(readFileSync('room.json', 'utf8'))) || existsSync('src/room.ts') && /export const SUN\b[^\n]*path: \[\[-?\d+,-/.test(readFileSync('src/room.ts', 'utf8')) ? 38 : 70
 try {
   await h.frames(1)
   if (gpu && !(await page.evaluate(() => !!window.app.renderer.backend.isWebGPUBackend)))

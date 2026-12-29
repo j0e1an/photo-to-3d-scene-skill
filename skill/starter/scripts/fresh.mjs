@@ -4,15 +4,27 @@
 // npm run fresh -- object "sewing machine" shots/sculta/sewing_machine.png refs/55.jpg      another one judges it
 // npm run fresh -- plan | construct | place | light          one helper for each part of the work on the room, in this order, never two at once
 // npm run fresh -- final                                    a first visitor, before the user sees it
+// npm run fresh -- watch                                    for people: shows live, in a terminal of its own, what the helpers are doing
 // Who helps stands in CHOICE.md, line "Helper". A command is started from here; for "subagent" you hand over the task.
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { answer, ask, command, helper, key, KNOWN, real, ROLES, rounds } from './helpers.mjs'
 import { look, result } from './status.mjs'
 
 const stop = (t) => { console.error('STOP: ' + t); process.exit(1) }, args = process.argv.slice(2), flag = (n) => args.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3), [kind, ...rest] = args.filter((a) => !a.startsWith('--')),
   pics = rest.filter((a) => /\.(jpe?g|png|webp)$/i.test(a)), name = rest.find((a) => !pics.includes(a))
+const LIVE = 'fresh/live.log'
+if (kind === 'watch') {
+  console.log('Waiting for helpers. Everything they do appears here (stop: Ctrl+C).\n')
+  let at = 0
+  for (;;) {
+    const size = existsSync(LIVE) ? statSync(LIVE).size : 0
+    if (size < at) at = 0
+    if (size > at) { process.stdout.write(readFileSync(LIVE).subarray(at, size)); at = size }
+    await new Promise((r) => setTimeout(r, 400))
+  }
+}
 if (process.env.FRESH_HELPER) stop('You are a helper yourself. Do your task alone, without another helper.')
 if (!['room', 'facts', 'build', 'object', 'final', ...Object.keys(ROLES)].includes(kind)) stop('Which one?  facts | plan | construct | place | light | room | build "<name>" <photo> | object "<name>" <picture> <photo> | final')
 for (const p of pics) if (!existsSync(p)) stop(`${p} does not exist`)
@@ -103,17 +115,36 @@ It must not know what you did or what you think of it. Its answer comes into fre
   process.exit(0)
 }
 // Pi takes files with @, the others get the task through the standard input and open the pictures themselves
-const pi = cmd[0] === 'pi', a = pi ? [...cmd.slice(1), '-p', '--no-session', '-ns', ...(tools ? [] : ['-nt']), `@fresh/${k}.md`, ...show.map((p) => '@' + p)] : cmd[0] === 'codex' ? ['exec', ...cmd.slice(1).filter((x) => x !== 'exec'), ...show.flatMap((p) => ['-i', p]), '-'] : cmd[0] === 'opencode' ? ['run', ...cmd.slice(1).filter((x) => x !== 'run')] : [...cmd.slice(1).filter((x) => x !== '-p'), '-p'],
+const pi = cmd[0] === 'pi', a = pi ? [...cmd.slice(1), '-p', '--mode', 'json', '--no-session', '-ns', ...(tools ? [] : ['-nt']), `@fresh/${k}.md`, ...show.map((p) => '@' + p)] : cmd[0] === 'codex' ? ['exec', ...cmd.slice(1).filter((x) => x !== 'exec'), ...show.flatMap((p) => ['-i', p]), '-'] : cmd[0] === 'opencode' ? ['run', ...cmd.slice(1).filter((x) => x !== 'run')] : [...cmd.slice(1).filter((x) => x !== '-p'), '-p'],
   odd = a.find((x) => !/^[\w.:/=@ -]+$/.test(x)); if (odd) stop(`"${odd}": a file name with signs that a shell could misunderstand. Rename it: letters, digits, - and _`)
 const win = process.platform === 'win32', t0 = Date.now(), most = (tools ? 25 : 5) * 60000
 console.log(`A helper with an empty memory looks at it${tools ? ' (it builds: up to 25 minutes, long timeout)' : ' (about 20 seconds to 2 minutes)'} ...`)
 const p = spawn(win ? [cmd[0], ...a.map((x) => `"${x}"`)].join(' ') : cmd[0], win ? [] : a, { shell: win, env: { ...process.env, FRESH_HELPER: '1' }, stdio: ['pipe', 'pipe', 'pipe'] })
 let out = '', err = '', late = false
-p.stdout.on('data', (d) => (out += d)); p.stderr.on('data', (d) => (err += d)); p.stdin.on('error', () => {}); p.stdin.end(pi ? '' : text)
+// what the helper does goes line by line into fresh/live.log, so that people can watch; only its last words are the answer
+mkdirSync('fresh', { recursive: true })
+const live = (t) => appendFileSync(LIVE, t + '\n'), clip = (t, n) => { const s = String(t ?? '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n) + ' ...' : s }, clockNow = () => new Date().toTimeString().slice(0, 8)
+live(`\n===== ${clockNow()}  HELPER: ${k} =====`)
+let rest_ = ''
+const event = (line) => {
+  if (!line.startsWith('{') || line.startsWith('{"type":"message_update"')) return
+  let e; try { e = JSON.parse(line) } catch { return }
+  if (e.type === 'tool_execution_start') live(`${clockNow()}  ${e.toolName}: ${clip(e.args?.command ?? e.args?.path ?? JSON.stringify(e.args), 220)}`)
+  if (e.type === 'tool_execution_end' && e.isError) live(`          failed: ${clip(e.result?.content?.map((c) => c.text ?? '').join(' '), 200)}`)
+  if (e.type !== 'message_end' || e.message?.role !== 'assistant') return
+  const parts = e.message.content ?? [], text = parts.filter((c) => c.type === 'text').map((c) => c.text).join('\n').trim(), thought = clip(parts.filter((c) => c.type === 'thinking').map((c) => c.thinking).join(' '), 260)
+  if (thought) live(`          thinks: ${thought}`)
+  if (text) { live(text); out = text }
+  if (e.message.errorMessage) err += e.message.errorMessage
+}
+p.stdout.setEncoding('utf8'); p.stderr.setEncoding('utf8')
+p.stdout.on('data', (d) => { if (!pi) { out += d; live(d.trimEnd()); return } const a = (rest_ + d).split('\n'); rest_ = a.pop(); a.forEach(event) }); p.stderr.on('data', (d) => (err += d)); p.stdin.on('error', () => {}); p.stdin.end(pi ? '' : text)
 const clock = setTimeout(() => { late = true; p.kill() }, most)
 p.on('error', (e) => stop(`${cmd[0]} did not start (${e.message}). Correct the line "Helper" in CHOICE.md, or write none`))
 p.on('close', (code) => {
   clearTimeout(clock)
+  if (pi && rest_) event(rest_)
+  live(`===== ${clockNow()}  ${k} finished after ${Math.round((Date.now() - t0) / 1000)} s =====`)
   if (late || code || out.trim().length < 120) stop(`the helper gave no answer${late ? ' in time' : ` (end code ${code})`}. It said: ${(err + ' ' + out).trim().slice(-600) || 'nothing'}\nTry the command by hand. If it cannot work here, write none behind "Helper" in CHOICE.md.`)
   writeFileSync(`fresh/${k}.txt`, out.trim() + '\n')
   // written by the tools themselves (npm run room, cad, find): nobody's fault

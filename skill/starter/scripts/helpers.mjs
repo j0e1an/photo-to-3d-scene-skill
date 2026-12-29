@@ -33,7 +33,7 @@ export const real = () => {
 export const ROLES = {
   plan: {
     who: 'PLANNER', files: ['room.json'],
-    task: `Write room.json (its form: npm run room without the file): size, height, walls, openings, camera and views, and the LARGE things: furniture, counters, machines, partitions. Use finished models (src/assets.ts) and ready kits first. As small and as full as the real place; ways of 0.8 m or more; layers from front to back; the camera where the photographer stood. Every wish of the user has its place. No small things, no lamps.
+    task: `Write room.json (its form: npm run room without the file): size, height, walls, openings, camera and views, and the LARGE things: furniture, counters, machines, partitions. Use finished models (src/assets.ts) and ready kits first. As small and as full as the real place; ways of 0.8 m or more, but not wider than in the photographs: a narrow bar stays narrow (count: seat 0.45 m, person 0.5 m, ledge or counter for one bowl 0.35 to 0.45 m deep), a low ceiling low; no empty floor the photographs do not show; layers from front to back; the camera where the photographer stood. Every wish of the user has its place. No small things, no lamps.
 Things without a model or kit get a "size" and a clear name: the construction draws them.`,
     done: 'node scripts/room.mjs --check   complains only about missing functions in rough.mjs, missing small things (TOO EMPTY) or bare places. Everything else is repaired.',
   },
@@ -44,12 +44,12 @@ Things without a model or kit get a "size" and a clear name: the construction dr
   },
   place: {
     who: 'one for PLACEMENT AND SMALL THINGS', files: ['room.json'],
-    task: `Check place and direction of every thing: fronts face the people who use them, chairs stand at tables, nothing blocks a way or a door. Then fill the room as full as the photographs show: small things on every surface ("kit": "small", "shelf", "rail", "papers", "on"), signs and pictures on the walls, people if the place has some. In groups and a little untidy, not in rows. Do not change walls, materials or lamps.`,
+    task: `Check place and direction of every thing: fronts face the people who use them, chairs stand at tables, nothing blocks a way or a door. Then fill the room as full as the photographs show: small things on every surface ("kit": "small", "shelf", "rail", "papers", "on"), signs and pictures on the walls, people if the place has some (npm run people without anything shows how; as "things" with "on": the seat, or "people"). People face what they do: staff behind a counter look at the guests or at their work, guests at the counter. Nobody nearer than 1.5 m before the camera, nobody covers the sign or what makes this place recognizable, no two of the same person side by side. In groups and a little untidy, not in rows. Do not change walls, materials, lamps or files in src. The picture may still be dark: the one for light comes after you.`,
     done: 'npm run room   says PASS (it builds and takes a picture, 1 to 2 minutes). OPEN shots/01-hero-day.png and repair what lies, hangs or faces wrong.',
   },
   light: {
-    who: 'one for LIGHT', files: ['room.json', 'src/scene.ts'],
-    task: `Only light: in room.json "when", "lamps", "downlights", "outside" and lamps among the things; in src/scene.ts, function ownPieces, K.downlight and K.lightPanel. How it works: the skill folder, references/light-and-water.md. Every light has a lamp one can see. Take number, place and warmth of the lamps from the photographs; often two kinds: warm over people, cool over work. Something is brightest and catches the eye, corners are darker, nothing is burnt out or black. A sign that must be read needs a lamp of its own. Move nothing, change no material.`,
+    who: 'one for LIGHT', files: ['room.json', 'src/scene.ts', 'src/config.ts'],
+    task: `Only light: in room.json "when", "lamps", "downlights", "outside" and lamps among the things; in src/scene.ts, function ownPieces, K.downlight and K.lightPanel; in src/config.ts only LEVELS (LEVELS.sign = how strongly signs glow: 0.2 to 0.4 for a painted board, 1 for a lit box) and KEY. How it works: the skill folder, references/light-and-water.md. Every light has a lamp one can see. Take number, place and warmth of the lamps from the photographs; often two kinds: warm over people, cool over work. Something is brightest and catches the eye, corners are darker, nothing is burnt out or black. A sign that must be read needs a lamp of its own. Move nothing, change no material.`,
     done: 'npm run room   says PASS. OPEN shots/01-hero-day.png beside the photograph: brightness, warmth, shadows.',
   },
 }
