@@ -77,6 +77,18 @@ For each **large** thing: one clear picture of it (from the photograph, or cut o
 
 Resolve conflicts using original views, measured dimensions and the user’s explicit changes. A generated side is one possible design.
 
+### Each model by a helper with fresh eyes
+
+**Let a subagent build each model that has to be built**, and let another one judge it. Whoever builds five things in one long conversation gets careless with the last ones and no longer sees the faults of their own work: a model called its sewing machine finished; the same model with an empty memory saw at once that a ball floated in the air and the arm was missing.
+
+- **One helper, one thing.** Tell it only: the name, the real size, the photograph(s) to open, the way to build (`npm run sculta`, `cad`, `photo3d`), the project folder, and "read the section about this command in references/engine-guide.md". Not the story of the room. First the outline and the proportions, then the small parts.
+- **Another helper judges.** It gets the picture of the model and the photograph, not who built it nor what was tried: "Name the 6 worst faults, the worst first: outline, proportions, missing parts, parts that touch nothing. Then a mark from 0 to 10." Give the faults to a NEW builder together with the file. Up to three rounds; stop when the mark no longer rises.
+- **You** keep the plan, open the final picture yourself and place the thing. Two or three helpers at the same time are fine: every model is a file of its own, and the list of models can be written by several.
+- **No tool for subagents?** Your own program can usually be started once more from the shell, for example `pi -p --no-session "@task.txt"`, `claude -p "..."`, `codex exec "..."`; pictures for Pi: `pi -p --no-session "@model.png" "@photo.jpg" "Name the 6 worst faults ..."` (with the quotes, PowerShell needs them). Take the same model and settings as yours (for Pi `--provider` and `--model`).
+- **Not possible at all?** One thing after the other, notes in a file, and judge it by the picture and the photograph only, as if a stranger had built it.
+
+Not needed for things that are downloaded, for ready pieces (`"kit"`), or for small things made in groups.
+
 ## Where each thing comes from
 
 Go down the list and take the first that gives a thing that looks like the photograph. Mix them freely in one scene.
